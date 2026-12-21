@@ -11,9 +11,13 @@
   "scripts": {
     "build": "tsup src/index.ts --format esm --clean && tsc -p tsconfig.build.json",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "size": "node scripts/size-check.mjs"
   },
   "dependencies": {
     "@freemium-guard/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4"
   }
 }
