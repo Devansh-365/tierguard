@@ -1,0 +1,18 @@
+{
+  "name": "freemium-guard",
+  "version": "0.1.0",
+  "description": "Protect your SaaS from free trial abuse, credit farming, multiple accounts, and signup fraud. Self-hosted, MIT-licensed, Postgres-backed.",
+  "skills": [
+    "../../skills/freemium-guard-setup",
+    "../../skills/freemium-guard-tune-policy",
+    "../../skills/freemium-guard-investigate",
+    "../../skills/freemium-guard-explain-decision"
+  ],
+  "mcpServers": {
+    "freemium-guard": {
+      "command": "npx",
+      "args": ["@freemium-guard/mcp"],
+      "description": "Read-only inspection tools and gated write tools for the freemium-guard database. Run against your own Postgres instance. Set DATABASE_URL before starting."
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "freemium-guard",
+  "owner": "freemium-guard",
+  "plugins": [
+    {
+      "name": "freemium-guard",
+      "description": "Protect your SaaS from free trial abuse, credit farming, and multiple accounts. Includes setup, policy tuning, cluster investigation, and decision explanation skills plus the freemium-guard MCP server.",
+      "source": "."
+    }
+  ]
+}
