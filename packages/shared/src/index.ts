@@ -52,6 +52,15 @@ export type {
   AuthAdapterContract,
   EvaluateInput,
 } from './ports/auth-adapter.js'
+export type {
+  CreditPolicyEngine,
+  GrantPlan,
+  GrantPlanInput,
+  ModelTier,
+  TierGrantRule,
+  TierGrantRules,
+  VerificationRequirement,
+} from './ports/credit-policy.js'
 // Ports
 export type {
   DatabasePort,
@@ -70,15 +79,6 @@ export type {
   TxSignals,
 } from './ports/database.js'
 export type { HashingPort, HmacKey } from './ports/hashing.js'
-export type {
-  CreditPolicyEngine,
-  GrantPlan,
-  GrantPlanInput,
-  ModelTier,
-  TierGrantRule,
-  TierGrantRules,
-  VerificationRequirement,
-} from './ports/credit-policy.js'
 export type { OtpProvider, OtpSendResult, OtpVerifyResult } from './ports/otp.js'
 export type { SignalSourceContext, SignalSourcePort } from './ports/signal-source.js'
 // Domain types
