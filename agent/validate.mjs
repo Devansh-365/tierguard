@@ -13,8 +13,8 @@
  * Exits 0 on success, 1 on any failure.
  */
 
-import { readFileSync, readdirSync, existsSync, statSync } from 'fs'
-import { join, dirname, basename } from 'path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
+import { basename, dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -97,7 +97,7 @@ if (!existsSync(skillsDir)) {
       fail(`skills/${skillName}/SKILL.md frontmatter is missing the 'name' field`)
     } else if (fm.name !== skillName) {
       fail(
-        `skills/${skillName}/SKILL.md frontmatter name '${fm.name}' does not match directory name '${skillName}'`
+        `skills/${skillName}/SKILL.md frontmatter name '${fm.name}' does not match directory name '${skillName}'`,
       )
     }
 
@@ -107,7 +107,7 @@ if (!existsSync(skillsDir)) {
       fail(`skills/${skillName}/SKILL.md description is empty`)
     } else if (fm.description.length > 1024) {
       fail(
-        `skills/${skillName}/SKILL.md description is ${fm.description.length} characters (max 1024)`
+        `skills/${skillName}/SKILL.md description is ${fm.description.length} characters (max 1024)`,
       )
     }
 

@@ -13,7 +13,8 @@
       "!**/coverage",
       "!**/.changeset",
       "!**/*.d.ts",
-      "!docs/**"
+      "!docs",
+      "!**/*.md"
     ]
   },
   "linter": {
