@@ -1,0 +1,508 @@
+import type {
+  AsyncJob,
+  CreditPolicyEngine,
+  DatabasePort,
+  DecisionResponse,
+  EvaluateInput,
+  FreemiumGuardConfig,
+  HashingPort,
+  InsertDecisionData,
+  InsertGrantData,
+  RawSignalInput,
+  SignalSourcePort,
+  Tx,
+  UpsertSignalData,
+} from '@freemium-guard/shared'
+import {
+  HARD_SIGNAL_TYPES,
+  normalizeEmail,
+  normalizePhone,
+  ReasonCode,
+  SCORING_MODEL_VERSION,
+  SIGNAL_CATALOGUE_MAP,
+  stableId,
+} from '@freemium-guard/shared'
+import type { SignalScore } from '../scoring/scorer.js'
+import { computeScore } from '../scoring/scorer.js'
+import { scoreToTier } from '../scoring/tiers.js'
+import { buildBuiltinSignals } from './build-signals.js'
+import { checkBurst } from './burst.js'
+
+type Trigger = 'signup' | 'benefit_claim' | 'manual'
+
+interface Phase2JobPayload {
+  appId: string
+  accountId: string
+  decisionId: string
+  softSignals: Array<{
+    signalType: string
+    valueHash: string
+    confidence: number
+    linkTier: 'hard' | 'soft'
+    source: string
+    linkable: boolean
+    valueMeta?: Record<string, unknown> | null
+    hmacKeyVersion: number
+  }>
+}
+
+/**
+ * Phase 1 of two-phase evaluation (opt-in, twoPhase: true in config).
+ *
+ * Processes only hard signals and uses the account's precomputed risk_score.
+ * Enqueues a job for phase 2 (soft signal enrichment and full rescore).
+ * Returns a preliminary decision immediately (< 30ms p99 target).
+ */
+export async function evaluateTwoPhase(
+  evaluateInput: EvaluateInput,
+  options: {
+    config: FreemiumGuardConfig
+    db: DatabasePort
+    creditPolicy: CreditPolicyEngine
+    hasher: HashingPort
+    signalSources?: SignalSourcePort[]
+    trigger?: Trigger
+  },
+): Promise<DecisionResponse> {
+  const startTime = Date.now()
+  const { config, db, creditPolicy, hasher, signalSources = [], trigger = 'signup' } = options
+  const appId = evaluateInput.appId ?? config.appId
+  const mode = config.mode
+
+  // Build all signals then filter to hard-only for phase 1
+  const builtinRaw = buildBuiltinSignals(evaluateInput)
+  const sourceRaw: RawSignalInput[] = []
+  for (const source of signalSources) {
+    try {
+      const signals = await source.collectSignals({
+        appId,
+        accountId: '',
+        ipAddress: evaluateInput.ipAddress ?? null,
+        email: evaluateInput.email ?? null,
+        phone: evaluateInput.phone ?? null,
+        userAgent: evaluateInput.userAgent ?? null,
+        browserPayload: evaluateInput.browserPayload ?? null,
+        extra: evaluateInput.extra ?? null,
+      })
+      sourceRaw.push(...signals)
+    } catch {
+      // Signal sources must not throw
+    }
+  }
+
+  const allRaw = [...builtinRaw, ...sourceRaw]
+  const keyVersion = hasher.activeKeyVersion
+
+  // Separate hard and soft signals
+  const hardRaw = allRaw.filter(
+    (r) => HARD_SIGNAL_TYPES.has(r.signalType) || (r.linkTier ?? 'soft') === 'hard',
+  )
+  const softRaw = allRaw.filter(
+    (r) => !HARD_SIGNAL_TYPES.has(r.signalType) && (r.linkTier ?? 'soft') !== 'hard',
+  )
+
+  const normalizedEmail = evaluateInput.email ? normalizeEmail(evaluateInput.email) : null
+  const normalizedPhone = evaluateInput.phone ? normalizePhone(evaluateInput.phone) : null
+  const emailNormHash = hasher.hash(
+    normalizedEmail ?? `NO_EMAIL:${appId}:${evaluateInput.externalId}`,
+    keyVersion,
+  )
+  const phoneHash = normalizedPhone ? hasher.hash(normalizedPhone, keyVersion) : null
+
+  // Pre-hash hard signals
+  const hashedHard = hardRaw.map((raw) => ({
+    raw,
+    valueHash: hasher.hash(raw.rawValue, keyVersion),
+    signalType: raw.signalType,
+  }))
+
+  // Pre-hash soft signals for the job payload (no raw values stored)
+  const hashedSoft = softRaw.map((raw) => {
+    const entry = SIGNAL_CATALOGUE_MAP.get(raw.signalType)
+    return {
+      signalType: raw.signalType,
+      valueHash: hasher.hash(raw.rawValue, keyVersion),
+      confidence: raw.confidence ?? entry?.confidence ?? 0.5,
+      linkTier: (raw.linkTier ?? entry?.linkTier ?? 'soft') as 'hard' | 'soft',
+      source: raw.source ?? 'builtin',
+      linkable: raw.linkable ?? entry?.linkable ?? true,
+      valueMeta: raw.valueMeta ?? null,
+      hmacKeyVersion: keyVersion,
+    }
+  })
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      // Idempotency replay
+      if (evaluateInput.idempotencyKey) {
+        const existing = await tx.decisions.findByIdempotencyKey(
+          appId,
+          evaluateInput.idempotencyKey,
+        )
+        if (existing) {
+          return {
+            decisionId: existing.id,
+            tier: existing.decision,
+            score: existing.finalScore,
+            reasons: existing.reasons,
+            phase: existing.phase,
+            evaluationDurationMs: Date.now() - startTime,
+            mode: existing.mode,
+            grant: null,
+            error: null,
+          } satisfies DecisionResponse
+        }
+      }
+
+      // Burst check on hard signals
+      const burstResult = await checkBurst(
+        tx,
+        appId,
+        hashedHard.map((s) => ({ signalType: s.signalType, valueHash: s.valueHash })),
+        config.scoring.burstRateLimit,
+        config.scoring.burstWindowSeconds,
+      )
+
+      if (burstResult.fired) {
+        const account = await tx.accounts.upsert({
+          appId,
+          externalId: evaluateInput.externalId,
+          provider: evaluateInput.provider ?? null,
+          providerSub: evaluateInput.providerSub ?? null,
+          emailNormHash,
+          phoneHash: phoneHash ?? undefined,
+          hmacKeyVersion: keyVersion,
+        })
+        const decisionData: InsertDecisionData = {
+          appId,
+          accountId: account.id,
+          trigger,
+          phase: 'sync',
+          decision: 'hold',
+          scoringModelVersion: SCORING_MODEL_VERSION,
+          reasons: [burstResult.reason!],
+          rawScore: 0,
+          finalScore: 0,
+          mode,
+          idempotencyKey: evaluateInput.idempotencyKey ?? null,
+          durationMs: Date.now() - startTime,
+        }
+        const decision = await tx.decisions.insert(decisionData)
+        return {
+          decisionId: decision.id,
+          tier: 'hold',
+          score: 0,
+          reasons: [burstResult.reason!],
+          phase: 'sync',
+          evaluationDurationMs: Date.now() - startTime,
+          mode,
+          grant: null,
+          error: null,
+        } satisfies DecisionResponse
+      }
+
+      // Upsert account
+      const account = await tx.accounts.upsert({
+        appId,
+        externalId: evaluateInput.externalId,
+        provider: evaluateInput.provider ?? null,
+        providerSub: evaluateInput.providerSub ?? null,
+        emailNormHash,
+        phoneHash: phoneHash ?? undefined,
+        hmacKeyVersion: keyVersion,
+      })
+
+      // Advisory locks on hard signals in sorted order
+      const sortedHard = [...hashedHard].sort((a, b) =>
+        stableId(a.signalType, a.valueHash).localeCompare(stableId(b.signalType, b.valueHash)),
+      )
+      for (const sig of sortedHard) {
+        await tx.locks.hardSignal(stableId(appId, sig.signalType, sig.valueHash))
+      }
+
+      // Upsert hard signals only
+      const hardSignalScores: SignalScore[] = []
+      for (const { raw, valueHash, signalType } of hashedHard) {
+        const entry = SIGNAL_CATALOGUE_MAP.get(signalType)
+        const signalData: UpsertSignalData = {
+          appId,
+          accountId: account.id,
+          signalType,
+          valueHash,
+          valueMeta: raw.valueMeta ?? null,
+          confidence: raw.confidence ?? entry?.confidence ?? 0.5,
+          linkTier: 'hard',
+          source: raw.source ?? 'builtin',
+          linkable: raw.linkable ?? true,
+          hmacKeyVersion: keyVersion,
+        }
+        await tx.signals.upsert(signalData)
+        const fanOutCap = entry?.fanOutCap ?? 10
+        const coSharers = await tx.signals.findCoSharing(
+          appId,
+          signalType,
+          valueHash,
+          fanOutCap + 1,
+        )
+        hardSignalScores.push({
+          signalType,
+          confidence: signalData.confidence,
+          linkable: true,
+          linkTier: 'hard',
+          category: entry?.category ?? 'IDENTITY',
+          totalSharingCount: coSharers.length,
+        })
+      }
+
+      // Phase 1 score: use precomputed risk_score + hard signal contributions
+      const hardScorerOutput = computeScore({ signals: hardSignalScores, hasClusterAbuse: false })
+      // Blend precomputed score (soft) with fresh hard signal score
+      const precomputed = account.riskScore
+      const phase1Score = Math.min(100, Math.round((precomputed + hardScorerOutput.finalScore) / 2))
+      const tier = scoreToTier(phase1Score)
+
+      const grantPeriod = (() => {
+        const n = new Date()
+        return `${n.getUTCFullYear()}-${String(n.getUTCMonth() + 1).padStart(2, '0')}`
+      })()
+
+      const grantPlan = creditPolicy.planGrant({
+        appId,
+        accountId: account.id,
+        tier,
+        score: phase1Score,
+        reasons: hardScorerOutput.reasons as typeof hardScorerOutput.reasons,
+        benefitType: 'credits',
+        grantPeriod,
+        now: new Date(),
+      })
+
+      const decisionData: InsertDecisionData = {
+        appId,
+        accountId: account.id,
+        trigger,
+        phase: 'sync',
+        decision: tier,
+        scoringModelVersion: SCORING_MODEL_VERSION,
+        reasons: [...hardScorerOutput.reasons],
+        rawScore: hardScorerOutput.rawScore,
+        finalScore: phase1Score,
+        mode,
+        idempotencyKey: evaluateInput.idempotencyKey ?? null,
+        durationMs: Date.now() - startTime,
+      }
+      const decision = await tx.decisions.insert(decisionData)
+
+      let grantSummary = null
+      if (grantPlan.status !== 'none' && grantPlan.amount > 0) {
+        const grantData: InsertGrantData = {
+          appId,
+          accountId: account.id,
+          benefitType: grantPlan.benefitType,
+          grantPeriod: grantPlan.grantPeriod ?? undefined,
+          amount: grantPlan.amount,
+          currency: 'credits',
+          dailyCap: grantPlan.dailyCap ?? undefined,
+          modelTier: grantPlan.modelTier,
+          expiresAt: grantPlan.expiresAt ?? undefined,
+          decisionId: decision.id,
+          releaseAt: grantPlan.releaseAt ?? undefined,
+        }
+        const { grant, isNew } = await tx.grants.insert(grantData)
+        if (grantPlan.status === 'released' && isNew) {
+          await tx.grants.setStatus(grant.id, 'released')
+        }
+        grantSummary = {
+          grantId: grant.id,
+          amount: grant.amount,
+          benefitType: grant.benefitType,
+          status: grant.status,
+          isNew,
+        }
+      }
+
+      // Enqueue phase 2 job
+      const phase2Payload: Phase2JobPayload = {
+        appId,
+        accountId: account.id,
+        decisionId: decision.id,
+        softSignals: hashedSoft,
+      }
+      await tx.asyncJobs.enqueue({
+        appId,
+        jobType: 'enrich_signals',
+        payload: phase2Payload as unknown as Record<string, unknown>,
+      })
+
+      return {
+        decisionId: decision.id,
+        tier,
+        score: phase1Score,
+        reasons: hardScorerOutput.reasons,
+        phase: 'sync',
+        evaluationDurationMs: Date.now() - startTime,
+        mode,
+        grant: grantSummary,
+        error: null,
+      } satisfies DecisionResponse
+    })
+
+    return result
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (config.creditPolicy.failureMode === 'closed') {
+      return {
+        decisionId: `failclosed-${Date.now()}`,
+        tier: 'deny',
+        score: 100,
+        reasons: [
+          {
+            code: ReasonCode.SYSTEM_EVALUATION_FAILED,
+            category: 'SYSTEM',
+            points: 0,
+            description: msg,
+          },
+        ],
+        phase: 'sync',
+        evaluationDurationMs: Date.now() - startTime,
+        mode: 'enforce',
+        grant: null,
+        error: msg,
+      }
+    }
+    return {
+      decisionId: `failopen-${Date.now()}`,
+      tier: 'allow',
+      score: 0,
+      reasons: [
+        {
+          code: ReasonCode.SYSTEM_EVALUATION_FAILED,
+          category: 'SYSTEM',
+          points: 0,
+          description: msg,
+        },
+      ],
+      phase: 'sync',
+      evaluationDurationMs: Date.now() - startTime,
+      mode: 'enforce',
+      grant: null,
+      error: msg,
+    }
+  }
+}
+
+/**
+ * Phase 2 handler: called by the queue worker with the enqueued job.
+ *
+ * Processes soft signals, runs full scoring, and updates the account's
+ * precomputed risk_score. If the tier changes significantly from phase 1,
+ * a new async decision is recorded.
+ */
+export async function runPhase2(
+  job: AsyncJob,
+  options: {
+    config: FreemiumGuardConfig
+    db: DatabasePort
+    creditPolicy: CreditPolicyEngine
+  },
+): Promise<void> {
+  const { config, db } = options
+  const payload = job.payload as unknown as Phase2JobPayload
+
+  if (!payload.appId || !payload.accountId) return
+
+  await db.transaction(async (tx: Tx) => {
+    const account = await tx.accounts.getById(payload.accountId)
+    if (!account) return
+
+    // Upsert soft signals
+    const softScores: SignalScore[] = []
+    for (const sig of payload.softSignals) {
+      const signalType = sig.signalType as Parameters<typeof tx.signals.upsert>[0]['signalType']
+      const entry = SIGNAL_CATALOGUE_MAP.get(signalType)
+      const signalData: UpsertSignalData = {
+        appId: payload.appId,
+        accountId: payload.accountId,
+        signalType,
+        valueHash: sig.valueHash,
+        valueMeta: sig.valueMeta ?? null,
+        confidence: sig.confidence,
+        linkTier: sig.linkTier,
+        source: sig.source as 'builtin' | 'stripe_radar' | 'stytch_dfp' | 'manual',
+        linkable: sig.linkable,
+        hmacKeyVersion: sig.hmacKeyVersion,
+      }
+      await tx.signals.upsert(signalData)
+
+      if (sig.linkable) {
+        const fanOutCap = entry?.fanOutCap ?? 20
+        const coSharers = await tx.signals.findCoSharing(
+          payload.appId,
+          signalType,
+          sig.valueHash,
+          fanOutCap + 1,
+        )
+        softScores.push({
+          signalType,
+          confidence: sig.confidence,
+          linkable: true,
+          linkTier: sig.linkTier,
+          category: entry?.category ?? 'NETWORK',
+          totalSharingCount: coSharers.length,
+        })
+      } else {
+        softScores.push({
+          signalType,
+          confidence: sig.confidence,
+          linkable: false,
+          linkTier: sig.linkTier,
+          category: entry?.category ?? 'NETWORK',
+          totalSharingCount: 1,
+        })
+      }
+    }
+
+    // Combine with existing hard signals for full scoring
+    const hardSignals = await tx.signals.getByAccount(payload.accountId)
+    const hardScores: SignalScore[] = hardSignals
+      .filter((s) => s.linkTier === 'hard')
+      .map((s) => {
+        const entry = SIGNAL_CATALOGUE_MAP.get(s.signalType)
+        return {
+          signalType: s.signalType,
+          confidence: s.confidence,
+          linkable: s.linkable,
+          linkTier: 'hard' as const,
+          category: entry?.category ?? 'IDENTITY',
+          totalSharingCount: 1, // conservative: won't re-query co-sharing
+        }
+      })
+
+    const allScores = [...hardScores, ...softScores]
+    const scorerOutput = computeScore({ signals: allScores, hasClusterAbuse: false })
+    const tier = scoreToTier(scorerOutput.finalScore)
+
+    // Update precomputed score
+    await tx.accounts.updateRiskScore(payload.accountId, scorerOutput.finalScore, tier)
+
+    // If tier differs from phase 1 decision, record an async rescore decision
+    const phase1Decision = await tx.decisions.getById(payload.decisionId)
+    if (phase1Decision && phase1Decision.decision !== tier) {
+      await tx.decisions.insert({
+        appId: payload.appId,
+        accountId: payload.accountId,
+        trigger: 'async_rescore',
+        phase: 'async',
+        decision: tier,
+        scoringModelVersion: SCORING_MODEL_VERSION,
+        reasons: [...scorerOutput.reasons],
+        rawScore: scorerOutput.rawScore,
+        finalScore: scorerOutput.finalScore,
+        mode: config.mode,
+        durationMs: 0,
+      })
+    }
+
+    await tx.asyncJobs.updateStatus(job.id, 'completed')
+  })
+}
