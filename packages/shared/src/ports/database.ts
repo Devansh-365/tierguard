@@ -1,0 +1,249 @@
+import type { Account, AccountStatus, UpsertAccountData } from '../types/account.js'
+import type { Appeal, AppealStatus, InsertAppealData } from '../types/appeal.js'
+import type {
+  AsyncJob,
+  AsyncJobStatus,
+  DequeueOptions,
+  EnqueueJobData,
+} from '../types/async-job.js'
+import type { ChallengeToken, InsertChallengeTokenData } from '../types/challenge.js'
+import type { Cluster, ClusterStatus, MergeLogEntry } from '../types/cluster.js'
+import type { Decision, DecisionTier, InsertDecisionData } from '../types/decision.js'
+import type {
+  AtomicDecrementParams,
+  AtomicDecrementResult,
+  Grant,
+  GrantStatus,
+  InsertGrantData,
+} from '../types/grant.js'
+import type { RetentionConfig, SweepLease } from '../types/guard-result.js'
+import type { InsertAuditData, McpAuditEntry } from '../types/mcp-audit.js'
+import type { Signal, SignalType, UpsertSignalData } from '../types/signal.js'
+
+// ---------------------------------------------------------------------------
+// Transaction-scoped operation interfaces
+// ---------------------------------------------------------------------------
+
+/** Account operations within a transaction. */
+export interface TxAccounts {
+  /** Upsert an account by (appId, externalId). Returns the final row. */
+  upsert(data: UpsertAccountData): Promise<Account>
+  getById(id: string): Promise<Account | null>
+  getByExternalId(appId: string, externalId: string): Promise<Account | null>
+  updateCluster(accountId: string, clusterId: string | null): Promise<void>
+  updateRiskScore(accountId: string, score: number, tier: DecisionTier): Promise<void>
+  setStatus(accountId: string, status: AccountStatus): Promise<void>
+}
+
+/** Signal operations within a transaction. */
+export interface TxSignals {
+  /**
+   * Upsert a signal observation for an account.
+   * On conflict (appId, signalType, valueHash, accountId): update last_seen
+   * only if >6h stale, increment seen_count.
+   */
+  upsert(data: UpsertSignalData): Promise<Signal>
+  /**
+   * Find accounts co-sharing this exact (appId, signalType, valueHash) value.
+   * Uses the fixed cardinality subquery (CR7): LIMIT cap+1 so callers can detect overflow.
+   * Returns at most limit rows.
+   */
+  findCoSharing(
+    appId: string,
+    signalType: SignalType,
+    valueHash: string,
+    limit: number,
+  ): Promise<Array<{ accountId: string }>>
+  /**
+   * Count signups sharing this hard signal in the last windowSeconds (CR3 burst check).
+   * Uses first_seen > now() - interval '${windowSeconds} seconds'.
+   */
+  countBurst(
+    appId: string,
+    signalType: SignalType,
+    valueHash: string,
+    windowSeconds: number,
+  ): Promise<number>
+  getByAccount(accountId: string): Promise<Signal[]>
+}
+
+/** Advisory lock helpers (transaction-scoped, pooler-safe). */
+export interface TxLocks {
+  /**
+   * Acquire pg_advisory_xact_lock on the given hash.
+   * The lock is automatically released when the transaction ends.
+   * Never call pg_advisory_lock (session-scoped) - incompatible with PgBouncer.
+   */
+  hardSignal(valueHash: string): Promise<void>
+}
+
+/** Cluster operations within a transaction. */
+export interface TxClusters {
+  create(appId: string): Promise<Cluster>
+  getById(id: string): Promise<Cluster | null>
+  /**
+   * Merge fromId cluster into intoId: update all accounts in fromId to point
+   * to intoId, update member_count, record in merge_log.
+   */
+  merge(fromId: string, intoId: string, appId: string, triggerSignal: SignalType): Promise<void>
+  updateStatus(id: string, status: ClusterStatus): Promise<void>
+  getForAccount(accountId: string): Promise<Cluster | null>
+  list(
+    appId: string,
+    options?: { status?: ClusterStatus; limit?: number; offset?: number },
+  ): Promise<Cluster[]>
+  /**
+   * Split accounts out of clusterId into a brand-new cluster.
+   * Returns the newly created cluster.
+   */
+  split(clusterId: string, accountIds: string[], appId: string): Promise<Cluster>
+}
+
+/** Merge log operations within a transaction. */
+export interface TxMergeLog {
+  insert(entry: Omit<MergeLogEntry, 'id' | 'mergedAt' | 'recheckedAt'>): Promise<MergeLogEntry>
+  /**
+   * Find merge log entries where recheckedAt IS NULL
+   * and mergedAt > now() - interval '${minutes} minutes' (CR2).
+   */
+  getPendingRecheck(appId: string, minutes?: number): Promise<MergeLogEntry[]>
+  markRechecked(id: string): Promise<void>
+}
+
+/** Decision operations within a transaction. */
+export interface TxDecisions {
+  insert(data: InsertDecisionData): Promise<Decision>
+  /** Idempotency: returns the existing decision if the key was already used. */
+  findByIdempotencyKey(appId: string, key: string): Promise<Decision | null>
+  getById(id: string): Promise<Decision | null>
+}
+
+/** Grant (credit ledger) operations within a transaction. */
+export interface TxGrants {
+  /**
+   * Insert a grant row using ON CONFLICT DO NOTHING on the unique key
+   * (appId, accountId, benefitType, grantPeriod, decisionId).
+   * Returns { grant, isNew: false } if the row already existed (idempotent retry).
+   */
+  insert(data: InsertGrantData): Promise<{ grant: Grant; isNew: boolean }>
+  getActive(appId: string, accountId: string, benefitType: string): Promise<Grant[]>
+  /**
+   * Atomic decrement (CR6):
+   *   UPDATE fg_grants
+   *   SET remaining = remaining - cost, daily_spent = ..., daily_spent_date = CURRENT_DATE
+   *   WHERE ... AND remaining >= cost
+   *   RETURNING remaining, daily_spent
+   *
+   * Returns null if no row matched (insufficient credits, frozen, expired).
+   * Credits can NEVER go negative.
+   */
+  atomicDecrement(params: AtomicDecrementParams): Promise<AtomicDecrementResult | null>
+  /**
+   * Freeze all released grants (remaining > 0) for accounts in the given cluster.
+   * Sets status='frozen', frozen_at=now(). Returns the count of grants frozen.
+   */
+  freezeForCluster(clusterId: string, appId: string): Promise<number>
+  unfreeze(grantId: string): Promise<void>
+  setStatus(grantId: string, status: GrantStatus): Promise<void>
+  getById(id: string): Promise<Grant | null>
+  listForAccount(appId: string, accountId: string): Promise<Grant[]>
+  /**
+   * Process automatic clawbacks: for frozen grants where
+   * frozen_at + clawbackHours < cutoffTime and no pending appeal exists,
+   * set status='clawed_back', clawback_at=now().
+   * Returns the number of grants clawed back.
+   */
+  processClawbacks(cutoffTime: Date, appId: string): Promise<number>
+}
+
+/** Appeal operations within a transaction. */
+export interface TxAppeals {
+  insert(data: InsertAppealData): Promise<Appeal>
+  getByGrant(grantId: string): Promise<Appeal[]>
+  getByAccount(appId: string, accountId: string): Promise<Appeal[]>
+  updateStatus(id: string, status: AppealStatus, reviewedBy?: string): Promise<void>
+  hasPendingAppeal(grantId: string): Promise<boolean>
+}
+
+/** Challenge token operations within a transaction. */
+export interface TxChallengeTokens {
+  insert(data: InsertChallengeTokenData): Promise<ChallengeToken>
+  get(token: string): Promise<ChallengeToken | null>
+  /**
+   * Mark token as consumed (sets consumedAt = now()).
+   * Returns false if token not found or already consumed.
+   */
+  consume(token: string): Promise<boolean>
+  cleanExpired(): Promise<number>
+}
+
+/** Async job queue operations within a transaction. */
+export interface TxAsyncJobs {
+  enqueue(data: EnqueueJobData): Promise<AsyncJob>
+  /**
+   * Dequeue jobs using FOR UPDATE SKIP LOCKED (Postgres-native concurrent queue).
+   * Sets status='processing', locked_until=now()+lockDurationMs.
+   */
+  dequeue(options: DequeueOptions): Promise<AsyncJob[]>
+  updateStatus(id: string, status: AsyncJobStatus, error?: string): Promise<void>
+}
+
+/** MCP audit log operations within a transaction. */
+export interface TxAudit {
+  insert(data: InsertAuditData): Promise<McpAuditEntry>
+}
+
+/** Retention and sweep operations within a transaction. */
+export interface TxMaintenance {
+  purgeDecisionsBefore(date: Date, appId: string): Promise<number>
+  getRetentionConfig(appId: string): Promise<RetentionConfig | null>
+  acquireSweepLease(owner: string, durationMs: number): Promise<boolean>
+  releaseSweepLease(owner: string): Promise<void>
+  getSweepLease(): Promise<SweepLease | null>
+  updateSweepCursor(cursor: Record<string, unknown>): Promise<void>
+}
+
+// ---------------------------------------------------------------------------
+// The main DatabasePort
+// ---------------------------------------------------------------------------
+
+/**
+ * The full transaction-scoped database interface.
+ * Every operation runs within the same database transaction for atomicity.
+ */
+export interface Tx {
+  readonly accounts: TxAccounts
+  readonly signals: TxSignals
+  readonly locks: TxLocks
+  readonly clusters: TxClusters
+  readonly mergeLog: TxMergeLog
+  readonly decisions: TxDecisions
+  readonly grants: TxGrants
+  readonly appeals: TxAppeals
+  readonly challengeTokens: TxChallengeTokens
+  readonly asyncJobs: TxAsyncJobs
+  readonly audit: TxAudit
+  readonly maintenance: TxMaintenance
+}
+
+/**
+ * DatabasePort: the primary abstraction between the core engine and the database.
+ *
+ * All operations are transaction-scoped. The concrete implementation is in
+ * packages/db-postgres. Tests use the in-memory implementation from
+ * packages/shared/testing.
+ *
+ * Design constraints (section 3.16):
+ * - No session advisory locks (pg_advisory_lock). Use pg_advisory_xact_lock only.
+ * - No prepared statements.
+ * - No LISTEN/NOTIFY.
+ * - Compatible with PgBouncer transaction mode.
+ */
+export interface DatabasePort {
+  /**
+   * Run a function inside a database transaction.
+   * On success: COMMIT. On error or exception: ROLLBACK.
+   * The Tx object is only valid within the callback.
+   */
+  transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
+}
