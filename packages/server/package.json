@@ -1,0 +1,25 @@
+{
+  "name": "@freemium-guard/server",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --clean && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@freemium-guard/shared": "workspace:*",
+    "@freemium-guard/core": "workspace:*",
+    "@freemium-guard/credit-policy": "workspace:*",
+    "@freemium-guard/db-postgres": "workspace:*",
+    "hono": "^5.0.4",
+    "@hono/node-server": "^2.1.13",
+    "zod": "^4.6.7"
+  }
+}

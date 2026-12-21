@@ -1,0 +1,38 @@
+{
+  "name": "@freemium-guard/adapter-express",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --clean && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@freemium-guard/shared": "workspace:*",
+    "@freemium-guard/core": "workspace:*",
+    "@freemium-guard/credit-policy": "workspace:*"
+  },
+  "peerDependencies": {
+    "express": ">=4",
+    "fastify": ">=4"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    },
+    "fastify": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "express": "^5.3.0",
+    "@types/express": "^5.0.6",
+    "fastify": "^5.12.10"
+  }
+}
