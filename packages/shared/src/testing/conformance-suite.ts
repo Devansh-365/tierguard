@@ -471,6 +471,50 @@ export function databasePortConformanceSuite(makeDb: () => DatabasePort): void {
     // -----------------------------------------------------------------------
     // Grants - freeze / clawback lifecycle (UD5)
     // -----------------------------------------------------------------------
+    describe('grants.releaseDue (delayed grants)', () => {
+      it('releases pending grants whose releaseAt has passed and leaves future ones pending', async () => {
+        const acc = await db.transaction((tx) =>
+          tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'release-due-1',
+            emailNormHash: makeMagicHash('rd1'),
+            hmacKeyVersion: 1,
+          }),
+        )
+        const nowTime = new Date()
+        const past = new Date(nowTime.getTime() - 60_000)
+        const future = new Date(nowTime.getTime() + 24 * 3_600_000)
+        const due = await db.transaction((tx) =>
+          tx.grants.insert({
+            appId: MAGIC_APP_ID,
+            accountId: acc.id,
+            benefitType: 'credits',
+            grantPeriod: 'due',
+            amount: 100,
+            releaseAt: past,
+          }),
+        )
+        const later = await db.transaction((tx) =>
+          tx.grants.insert({
+            appId: MAGIC_APP_ID,
+            accountId: acc.id,
+            benefitType: 'credits',
+            grantPeriod: 'later',
+            amount: 100,
+            releaseAt: future,
+          }),
+        )
+        expect(due.grant.releaseAt).not.toBeNull()
+        const count = await db.transaction((tx) => tx.grants.releaseDue(nowTime, MAGIC_APP_ID))
+        expect(count).toBe(1)
+        const g1 = await db.transaction((tx) => tx.grants.getById(due.grant.id))
+        const g2 = await db.transaction((tx) => tx.grants.getById(later.grant.id))
+        expect(g1?.status).toBe('released')
+        expect(g1?.releasedAt).not.toBeNull()
+        expect(g2?.status).toBe('pending')
+      })
+    })
+
     describe('grants freeze and clawback lifecycle', () => {
       it('freezeForCluster freezes released grants', async () => {
         const cluster = await db.transaction((tx) => tx.clusters.create(MAGIC_APP_ID))

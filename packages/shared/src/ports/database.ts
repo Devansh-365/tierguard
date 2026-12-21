@@ -154,6 +154,12 @@ export interface TxGrants {
    * Returns the number of grants clawed back.
    */
   processClawbacks(cutoffTime: Date, appId: string): Promise<number>
+  /**
+   * Release delayed grants: pending grants with release_at <= now become
+   * 'released' (released_at = now). Frozen or clawed back grants are never touched.
+   * Returns the number released.
+   */
+  releaseDue(now: Date, appId: string): Promise<number>
 }
 
 /** Appeal operations within a transaction. */

@@ -23,6 +23,8 @@ export interface Grant {
   readonly currency: string
   readonly status: GrantStatus
   readonly releasedAt: Date | null
+  /** When a pending grant becomes spendable (delayed grants). Null means release immediately on insert by the caller. */
+  readonly releaseAt: Date | null
   readonly frozenAt: Date | null
   readonly clawbackAt: Date | null
   readonly expiresAt: Date | null
@@ -52,6 +54,8 @@ export interface InsertGrantData {
   modelTier?: 'standard' | 'reduced' | 'cheapest' | null
   expiresAt?: Date | null
   decisionId?: string | null
+  /** For delayed grants: when releaseDue() should flip pending to released. */
+  releaseAt?: Date | null
 }
 
 /** Parameters for the atomic decrement operation (CR6). */

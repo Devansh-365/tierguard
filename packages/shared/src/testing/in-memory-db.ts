@@ -414,6 +414,7 @@ function buildTx(store: InMemoryStore): Tx {
           currency: data.currency ?? 'credits',
           status: 'pending',
           releasedAt: null,
+          releaseAt: data.releaseAt ?? null,
           frozenAt: null,
           clawbackAt: null,
           expiresAt: data.expiresAt ?? null,
@@ -531,6 +532,22 @@ function buildTx(store: InMemoryStore): Tx {
               store.grants.set(id, { ...g, status: 'clawed_back', clawbackAt: now() })
               count++
             }
+          }
+        }
+        return count
+      },
+
+      async releaseDue(nowTime: Date, appId: string): Promise<number> {
+        let count = 0
+        for (const [id, g] of store.grants) {
+          if (
+            g.appId === appId &&
+            g.status === 'pending' &&
+            g.releaseAt !== null &&
+            g.releaseAt <= nowTime
+          ) {
+            store.grants.set(id, { ...g, status: 'released', releasedAt: now() })
+            count++
           }
         }
         return count
