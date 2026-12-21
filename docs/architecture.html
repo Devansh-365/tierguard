@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freemium Guard architecture (plan v4)</title>
+<style>
+:root{
+  --bg:#f7f5f0; --paper:#fffdf9; --ink:#1d1c1a; --muted:#6b675f; --line:#e3dfd5;
+  --brand:#2f5d50; --brand-soft:#e4efe9;
+  --blue:#2f5fa8; --blue-soft:#e6eef9;
+  --amber:#a8661b; --amber-soft:#fbf0de;
+  --red:#b33a2e; --red-soft:#f9e4e1;
+  --violet:#5b4a9e; --violet-soft:#ece8f8;
+  --grey-soft:#efede7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:40px 24px 80px}
+header{padding:24px 0 8px}
+.kicker{font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--brand)}
+h1{font-size:40px;line-height:1.1;margin:10px 0 12px;letter-spacing:-.02em}
+h2{font-size:28px;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 12px}
+.lead{font-size:19px;color:#3a3833;max-width:760px}
+.muted{color:var(--muted)}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 10px}
+nav.toc a{font-size:14px;text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+nav.toc a:hover{border-color:var(--brand);color:var(--brand)}
+section{margin-top:56px}
+.section-head{display:flex;align-items:baseline;gap:14px;margin-bottom:18px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.tag{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;padding:5px 8px;border-radius:6px}
+.tag.hl{background:var(--brand-soft);color:var(--brand)}
+.tag.ll{background:var(--violet-soft);color:var(--violet)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media (max-width:860px){.grid2,.grid3{grid-template-columns:1fr}h1{font-size:32px}}
+code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+code{background:var(--grey-soft);padding:1px 5px;border-radius:4px}
+
+/* analogy */
+.analogy{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.analogy .card{padding:16px}
+.analogy .n{font:700 12px ui-monospace,Menlo,monospace;color:var(--brand)}
+@media (max-width:860px){.analogy{grid-template-columns:1fr 1fr}}
+
+/* high level diagram */
+.diagram{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;overflow-x:auto}
+.diagram svg{display:block;min-width:980px;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* journey */
+.journey{counter-reset:step;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:44px 140px 1fr;gap:14px;align-items:start;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.step .num{width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 14px ui-monospace,Menlo,monospace}
+.who{font:600 12px ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.06em;padding:4px 8px;border-radius:6px;justify-self:start}
+.who.b{background:var(--blue-soft);color:var(--blue)}
+.who.s{background:var(--amber-soft);color:var(--amber)}
+.who.g{background:var(--brand-soft);color:var(--brand)}
+.who.d{background:var(--violet-soft);color:var(--violet)}
+@media (max-width:700px){.step{grid-template-columns:40px 1fr}.step .who{grid-column:2}.step p{grid-column:2}}
+
+/* tiers */
+.tierbar{display:grid;grid-template-columns:40fr 20fr 20fr 10fr 11fr;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.tierbar div{padding:14px 12px;font-size:14px}
+.tierbar b{display:block;font-size:15px}
+.t1{background:#dcefe4}.t2{background:#eef3d6}.t3{background:#fbecd2}.t4{background:#f8dccf}.t5{background:#f3cfca}
+.scale{display:grid;grid-template-columns:40fr 20fr 20fr 10fr 11fr;font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin-top:6px}
+
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;position:relative}
+.pipe .card{padding:14px;position:relative}
+.pipe .card:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:8px;height:8px;border-top:2px solid var(--muted);border-right:2px solid var(--muted);transform:translateY(-50%) rotate(45deg)}
+.pipe .k{font:700 12px ui-monospace,Menlo,monospace;color:var(--violet)}
+@media (max-width:860px){.pipe{grid-template-columns:1fr}.pipe .card::after{display:none}}
+
+/* examples */
+.ex{border-radius:14px;padding:18px;border:1px solid var(--line);background:var(--paper)}
+.ex h3{display:flex;justify-content:space-between;align-items:center}
+.pill{font:700 12px ui-monospace,Menlo,monospace;padding:4px 10px;border-radius:999px}
+.pill.ok{background:#dcefe4;color:#22603f}
+.pill.step{background:#fbecd2;color:#8a5413}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td.num{text-align:right;font-family:ui-monospace,Menlo,monospace}
+tr.total td{font-weight:700;border-bottom:none}
+
+/* packages */
+.pkg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pkg div{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px}
+.pkg .name{font:600 13px ui-monospace,Menlo,monospace;display:block;margin-bottom:4px}
+.pkg .when{font:600 11px ui-monospace,Menlo,monospace;float:right;padding:2px 6px;border-radius:5px}
+.v1{background:var(--brand-soft);color:var(--brand)}
+.m2{background:var(--blue-soft);color:var(--blue)}
+.m3{background:var(--grey-soft);color:var(--muted)}
+@media (max-width:860px){.pkg{grid-template-columns:1fr 1fr}}
+
+/* timeline */
+.road{display:grid;grid-template-columns:2fr 3fr 4fr 5fr;gap:8px}
+.road div{border-radius:10px;padding:14px;font-size:14px}
+.road b{display:block}
+@media (max-width:860px){.road{grid-template-columns:1fr}}
+footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.hs{display:inline-block;font:700 11px ui-monospace,Menlo,monospace;padding:2px 7px;border-radius:5px}
+.hs.hard{background:#2f5d50;color:#fff}.hs.soft{background:#efede7;color:#6b675f;border:1px dashed #b8b2a5}
+.hs.nl{background:var(--violet-soft);color:var(--violet)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flow .s{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.flow .a{color:var(--muted);font-weight:700}
+.wave{border-radius:14px;padding:16px;border:1px solid var(--line);background:var(--paper)}
+.wave h3{display:flex;justify-content:space-between;align-items:center}
+.wps{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:10px}
+.wps div{border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;background:#fff}
+.wps b{font:700 12px ui-monospace,Menlo,monospace;display:block}
+.cp{font:700 12px ui-monospace,Menlo,monospace;color:#fff;background:var(--ink);padding:4px 10px;border-radius:999px}
+.mcp td:first-child{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.note{background:var(--amber-soft);border:1px solid #ecd3a8;border-radius:12px;padding:12px 14px;font-size:14px}
+.checks li{margin-bottom:4px}
+</style>
+
+<header>
+  <div class="kicker">Freemium Guard · plan v4 (approved)</div>
+  <h1>How it stops one person from farming your free credits</h1>
+  <p class="lead">An open-source library that lives inside your SaaS. It checks every new signup for clues that link it to accounts you already have, decides how many free credits that account should get, and then guards those credits every time they are spent.</p>
+  <nav class="toc">
+    <a href="#idea">The idea</a>
+    <a href="#high">High level design</a>
+    <a href="#moments">Two moments it protects</a>
+    <a href="#journey">One signup, step by step</a>
+    <a href="#low">Low level design</a>
+    <a href="#integrate">How easy to install</a>
+    <a href="#ai">AI agents and MCP</a>
+    <a href="#examples">Two examples</a>
+    <a href="#build">Build plan for today</a>
+  </nav>
+  <p class="note" style="margin-top:14px"><b>What changed since the last version of this page:</b> the pair table is gone and accounts connect through shared clues; only identity-grade clues can merge accounts into a farm; everything runs during the signup by default; credits are guarded at spend time too; farms found late get their unused credits frozen, then taken back after 48 hours; and the whole thing is built today by parallel AI agents in 4 waves.</p>
+</header>
+
+<section id="idea">
+  <div class="section-head"><h2>The idea in 4 steps</h2><span class="muted">A club with a guest list and a very good memory.</span></div>
+  <div class="analogy">
+    <div class="card"><div class="n">01 COLLECT</div><h3>Notice the clues</h3><p class="muted">Device, browser, network, card, phone. Like a doorman noticing your shoes and your car.</p></div>
+    <div class="card"><div class="n">02 CONNECT</div><h3>Match the clues</h3><p class="muted">Accounts that share a clue are connected through it. Only strong clues (same card, same phone) join them into one "farm".</p></div>
+    <div class="card"><div class="n">03 SCORE</div><h3>Give a number</h3><p class="muted">Evidence adds up to a score from 0 to 100, with every reason written down. Weak clues alone can never get someone banned.</p></div>
+    <div class="card"><div class="n">04 DECIDE AND GUARD</div><h3>Credits, then watch them</h3><p class="muted">Full, fewer, verify first, review, or none. Then every spend is checked, so credits can never go below zero.</p></div>
+  </div>
+</section>
+
+<section id="high">
+  <div class="section-head"><span class="tag hl">High level</span><h2>The big picture</h2></div>
+  <p class="muted" style="max-width:780px">Everything runs inside your app and your own Postgres. There is no hosted service. Paid tools like Stripe Radar are optional plug-ins. Developers and AI agents reach it through four doors: the library, the HTTP API, the CLI and the MCP server.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 640" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b675f"/></marker></defs>
+
+    <!-- browser -->
+    <rect x="14" y="60" width="180" height="220" rx="14" fill="#e6eef9" stroke="#2f5fa8"/>
+    <text x="104" y="86" text-anchor="middle" font-size="15" font-weight="700" fill="#2f5fa8">Visitor's browser</text>
+    <g font-size="12" text-anchor="middle">
+      <rect x="30" y="102" width="148" height="50" rx="9" fill="#fff" stroke="#c9d7ee"/><text x="104" y="123" font-weight="600" font-size="13">Small script (SDK)</text><text x="104" y="140" fill="#6b675f">device clues, under 15KB</text>
+      <rect x="30" y="160" width="148" height="50" rx="9" fill="#fff" stroke="#c9d7ee"/><text x="104" y="181" font-weight="600" font-size="13">Optional bot check</text><text x="104" y="198" fill="#6b675f">BotD plug-in, 8KB</text>
+      <rect x="30" y="218" width="148" height="50" rx="9" fill="#fff" stroke="#c9d7ee"/><text x="104" y="239" font-weight="600" font-size="13">Sign in with Google</text><text x="104" y="256" fill="#6b675f">or any login</text>
+    </g>
+
+    <!-- app -->
+    <rect x="232" y="14" width="530" height="470" rx="16" fill="#fbf0de" stroke="#a8661b"/>
+    <text x="250" y="40" font-size="15" font-weight="700" fill="#a8661b">Your SaaS app</text>
+    <rect x="250" y="52" width="494" height="44" rx="10" fill="#fff" stroke="#ead3ad"/>
+    <text x="497" y="72" text-anchor="middle" font-size="13" font-weight="600">Auth adapter: Better Auth · Auth.js · Supabase · Clerk · Express/Fastify</text>
+    <text x="497" y="88" text-anchor="middle" font-size="11" fill="#6b675f">built on the standard web Request, so Hono, Bun and edge also work</text>
+
+    <rect x="250" y="108" width="494" height="262" rx="12" fill="#e4efe9" stroke="#2f5d50"/>
+    <text x="268" y="132" font-size="15" font-weight="700" fill="#2f5d50">Freemium Guard library (inside your app)</text>
+    <g font-size="12" text-anchor="middle">
+      <rect x="266" y="146" width="88" height="66" rx="9" fill="#fff" stroke="#b9d3c6"/><text x="310" y="170" font-weight="700">1 Collect</text><text x="310" y="187" fill="#6b675f">clues</text><text x="310" y="201" fill="#6b675f">+ burst limit</text>
+      <rect x="362" y="146" width="88" height="66" rx="9" fill="#fff" stroke="#b9d3c6"/><text x="406" y="170" font-weight="700">2 Connect</text><text x="406" y="187" fill="#6b675f">via shared</text><text x="406" y="201" fill="#6b675f">clues</text>
+      <rect x="458" y="146" width="88" height="66" rx="9" fill="#fff" stroke="#b9d3c6"/><text x="502" y="170" font-weight="700">3 Score</text><text x="502" y="187" fill="#6b675f">0 to 100</text><text x="502" y="201" fill="#6b675f">with reasons</text>
+      <rect x="554" y="146" width="88" height="66" rx="9" fill="#fff" stroke="#b9d3c6"/><text x="598" y="170" font-weight="700">4 Decide</text><text x="598" y="187" fill="#6b675f">5 tiers +</text><text x="598" y="201" fill="#6b675f">credit policy</text>
+      <rect x="650" y="146" width="80" height="66" rx="9" fill="#2f5d50" stroke="#2f5d50"/><text x="690" y="170" font-weight="700" fill="#fff">5 Guard</text><text x="690" y="187" fill="#d7e8df">every</text><text x="690" y="201" fill="#d7e8df">spend</text>
+    </g>
+    <g stroke="#6b675f" stroke-width="1.6" marker-end="url(#ar)"><line x1="354" y1="179" x2="360" y2="179"/><line x1="450" y1="179" x2="456" y2="179"/><line x1="546" y1="179" x2="552" y2="179"/><line x1="642" y1="179" x2="648" y2="179"/></g>
+    <g font-size="12">
+      <rect x="266" y="226" width="150" height="128" rx="9" fill="#fff" stroke="#b9d3c6"/>
+      <text x="278" y="247" font-weight="700" font-size="13">Default: one pass</text>
+      <text x="278" y="266" fill="#6b675f">All checks run inside</text><text x="278" y="282" fill="#6b675f">the signup request.</text><text x="278" y="298" fill="#6b675f">Credits are instant.</text>
+      <text x="278" y="320" fill="#2f5d50" font-weight="600">Opt-in: twoPhase</text><text x="278" y="336" fill="#6b675f">fast answer + queue</text>
+      <rect x="424" y="226" width="150" height="128" rx="9" fill="#fff" stroke="#b9d3c6"/>
+      <text x="436" y="247" font-weight="700" font-size="13">Watch-only first</text>
+      <text x="436" y="266" fill="#6b675f">The installer starts</text><text x="436" y="282" fill="#6b675f">in shadow mode. It logs</text><text x="436" y="298" fill="#6b675f">what it would do and</text><text x="436" y="314" fill="#6b675f">blocks nobody until</text><text x="436" y="330" fill="#6b675f">you switch it on.</text>
+      <rect x="582" y="226" width="148" height="128" rx="9" fill="#fff" stroke="#b9d3c6"/>
+      <text x="594" y="247" font-weight="700" font-size="13">Safe if it breaks</text>
+      <text x="594" y="266" fill="#6b675f">The database itself</text><text x="594" y="282" fill="#6b675f">stops a check after</text><text x="594" y="298" fill="#6b675f">200 ms and frees its</text><text x="594" y="314" fill="#6b675f">locks. The user is let</text><text x="594" y="330" fill="#6b675f">in (fail open).</text>
+    </g>
+
+    <rect x="250" y="382" width="494" height="44" rx="10" fill="#fff" stroke="#ead3ad"/>
+    <text x="497" y="402" text-anchor="middle" font-size="13" font-weight="600">Your AI routes and credit wallet call guard() before a model runs</text>
+    <text x="497" y="418" text-anchor="middle" font-size="11" fill="#6b675f">returns allowed, credits left, daily cap left, and which model tier this account may use</text>
+    <rect x="250" y="436" width="494" height="38" rx="10" fill="#fff" stroke="#ead3ad"/>
+    <text x="497" y="460" text-anchor="middle" font-size="13" font-weight="600">Copy-in admin screens: review queue · farm viewer · credit ledger · settings</text>
+
+    <!-- db -->
+    <rect x="800" y="14" width="186" height="268" rx="14" fill="#efede7" stroke="#8b867b"/>
+    <text x="893" y="40" text-anchor="middle" font-size="15" font-weight="700">Your Postgres</text>
+    <text x="893" y="58" text-anchor="middle" font-size="11" fill="#6b675f">own schema, own migrations</text>
+    <g font-size="12" text-anchor="middle">
+      <rect x="816" y="70" width="154" height="24" rx="6" fill="#fff" stroke="#d8d4ca"/><text x="893" y="87">accounts · clusters</text>
+      <rect x="816" y="100" width="154" height="24" rx="6" fill="#fff" stroke="#d8d4ca"/><text x="893" y="117">signals (the graph)</text>
+      <rect x="816" y="130" width="154" height="24" rx="6" fill="#fff" stroke="#d8d4ca"/><text x="893" y="147">decisions (monthly parts)</text>
+      <rect x="816" y="160" width="154" height="24" rx="6" fill="#fff" stroke="#d8d4ca"/><text x="893" y="177">grants · appeals</text>
+      <rect x="816" y="190" width="154" height="24" rx="6" fill="#fff" stroke="#d8d4ca"/><text x="893" y="207">merge log · tokens</text>
+      <rect x="816" y="220" width="154" height="24" rx="6" fill="#fff" stroke="#d8d4ca"/><text x="893" y="237">job queue (opt-in)</text>
+    </g>
+    <text x="893" y="268" text-anchor="middle" font-size="11" fill="#6b675f">hashed values only, no raw emails</text>
+
+    <!-- plugins -->
+    <rect x="800" y="298" width="186" height="186" rx="14" fill="#ece8f8" stroke="#5b4a9e"/>
+    <text x="893" y="322" text-anchor="middle" font-size="15" font-weight="700" fill="#5b4a9e">Plug-ins</text>
+    <g font-size="12">
+      <text x="816" y="346" font-weight="700">Detection</text>
+      <text x="816" y="364" fill="#6b675f">Built-in (free, default)</text>
+      <text x="816" y="380" fill="#6b675f">Stripe Radar · Stytch</text>
+      <text x="816" y="406" font-weight="700">Verify a person</text>
+      <text x="816" y="424" fill="#6b675f">Stripe card · Razorpay card</text>
+      <text x="816" y="440" fill="#6b675f">Twilio OTP · MSG91 OTP</text>
+      <text x="816" y="466" fill="#6b675f" font-size="11">all optional</text>
+    </g>
+
+    <!-- bottom row: doors -->
+    <text x="14" y="520" font-size="13" font-weight="700" fill="#6b675f">OTHER DOORS IN</text>
+    <g font-size="12">
+      <rect x="14" y="530" width="230" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
+      <text x="28" y="553" font-weight="700" font-size="13">HTTP API + OpenAPI</text><text x="28" y="572" fill="#6b675f">for Python, Go, Rails, Laravel</text><text x="28" y="588" fill="#6b675f">backends. Optional Hono server</text><text x="28" y="604" fill="#6b675f">you host yourself.</text>
+      <rect x="258" y="530" width="230" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
+      <text x="272" y="553" font-weight="700" font-size="13">CLI (fg)</text><text x="272" y="572" fill="#6b675f">init, migrate, doctor, inspect,</text><text x="272" y="588" fill="#6b675f">split a wrong farm, unfreeze,</text><text x="272" y="604" fill="#6b675f">watch-only report.</text>
+      <rect x="502" y="530" width="230" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
+      <text x="516" y="553" font-weight="700" font-size="13">MCP server for AI agents</text><text x="516" y="572" fill="#6b675f">Claude, Codex, Cursor, Grok ask</text><text x="516" y="588" fill="#6b675f">"why was this user denied?".</text><text x="516" y="604" fill="#6b675f">Write actions need a human OK.</text>
+      <rect x="746" y="530" width="240" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
+      <text x="760" y="553" font-weight="700" font-size="13">Background reconciler</text><text x="760" y="572" fill="#6b675f">re-checks new merges after 15 min,</text><text x="760" y="588" fill="#6b675f">rebuilds farms, runs 48 h clawbacks,</text><text x="760" y="604" fill="#6b675f">drops data older than 12 months.</text>
+    </g>
+
+    <g stroke="#6b675f" stroke-width="1.8" fill="none" marker-end="url(#ar)">
+      <path d="M194 127 C 220 127, 224 84, 248 76"/>
+      <path d="M194 243 C 222 243, 224 90, 248 82"/>
+      <path d="M497 96 L497 106"/>
+      <path d="M690 212 L690 222 L736 222 L736 378"/>
+      <path d="M744 180 C 770 180, 776 150, 798 146"/>
+      <path d="M798 390 C 770 390, 770 300, 746 290"/>
+    </g>
+    <g font-size="11" fill="#6b675f"><text x="198" y="112">clues</text><text x="752" y="200">read and write</text><text x="752" y="408">extra clues</text></g>
+  </svg>
+  </div>
+  <div class="legend">
+    <span><i style="background:#e6eef9;border:1px solid #2f5fa8"></i>Visitor's browser</span>
+    <span><i style="background:#fbf0de;border:1px solid #a8661b"></i>Your app</span>
+    <span><i style="background:#e4efe9;border:1px solid #2f5d50"></i>Freemium Guard</span>
+    <span><i style="background:#efede7;border:1px solid #8b867b"></i>Your database</span>
+    <span><i style="background:#ece8f8;border:1px solid #5b4a9e"></i>Optional plug-ins</span>
+  </div>
+</section>
+
+<section id="moments">
+  <div class="section-head"><span class="tag hl">High level</span><h2>Two moments it protects</h2></div>
+  <div class="two">
+    <div class="card">
+      <h3>1. At signup: <code>evaluate()</code></h3>
+      <p class="muted">Decides how many free credits this new account gets.</p>
+      <div class="flow"><span class="s">Signup</span><span class="a">→</span><span class="s">Clues checked</span><span class="a">→</span><span class="s">Score</span><span class="a">→</span><span class="s"><b>Credit grant</b>: amount, delay, daily cap, model tier</span></div>
+    </div>
+    <div class="card">
+      <h3>2. At every spend: <code>guard()</code> + <code>recordSpend()</code></h3>
+      <p class="muted">Checks before each AI call, then subtracts the real cost in one safe step.</p>
+      <div class="flow"><span class="s">AI request</span><span class="a">→</span><span class="s">guard(): enough credits? frozen? banned?</span><span class="a">→</span><span class="s">Run model</span><span class="a">→</span><span class="s">recordSpend(): never below 0</span></div>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:12px;font-size:14px">Why both: a farm that slips through at signup and gets linked a day later is stopped at the next spend, because its unused credits are frozen. Two requests racing each other can never spend the same credit twice.</p>
+</section>
+
+<section id="journey">
+  <div class="section-head"><span class="tag hl">High level</span><h2>One signup, step by step</h2><span class="muted">Default one-pass mode</span></div>
+  <div class="journey">
+    <div class="step"><div class="num">1</div><span class="who b">Browser</span><p>The page loads. The small script reads device clues and asks your server for a one-time signup ticket. The ticket is signed on the server; the browser never sees the secret.</p></div>
+    <div class="step"><div class="num">2</div><span class="who b">Browser</span><p>The visitor clicks "Continue with Google". The ticket travels with the signup.</p></div>
+    <div class="step"><div class="num">3</div><span class="who g">Freemium Guard</span><p><b>Burst check.</b> If more than 10 signups in the last minute share the same strong clue (same card, same phone), stop here and answer "hold" without doing heavy work. This keeps abuse waves from jamming the database.</p></div>
+    <div class="step"><div class="num">4</div><span class="who g">Freemium Guard</span><p><b>Short lock.</b> It locks on each strong clue for the length of this one check, so two signups by the same person at the same moment cannot both slip through.</p></div>
+    <div class="step"><div class="num">5</div><span class="who g">Freemium Guard</span><p><b>Connect.</b> It stores each clue once (hashed) and looks up which other accounts share it, up to a cap per clue type. A strong clue match joins the accounts into one farm on the spot.</p></div>
+    <div class="step"><div class="num">6</div><span class="who g">Freemium Guard</span><p><b>Score and decide.</b> 0 to 100 with every reason listed, then one of 5 tiers and the matching credit grant. The grant is written so it can only ever be created once, even if the request is retried.</p></div>
+    <div class="step"><div class="num">7</div><span class="who s">Your app</span><p>Shows the result: full credits, fewer credits, "verify with phone or ₹1 card", "under review", or "denied, here is how to appeal".</p></div>
+    <div class="step"><div class="num">8</div><span class="who d">Later</span><p>The reconciler re-checks this merge after 15 minutes. If a farm is confirmed later, unused credits are frozen and taken back after 48 hours unless the person appeals.</p></div>
+  </div>
+</section>
+
+<section id="low">
+  <div class="section-head"><span class="tag ll">Low level</span><h2>Inside the engine</h2></div>
+
+  <h3>A. The graph: accounts connect through clues, not through pairs</h3>
+  <p class="muted" style="max-width:780px">Earlier versions stored a row for every pair of linked accounts, which explodes (100 accounts on one clue = 4,950 rows). Now each clue value is a point, and accounts attach to the clues they have. Solid lines are strong clues that merge a farm. Dashed lines are weak clues that only add points.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 300" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+    <g font-size="13" text-anchor="middle">
+      <!-- accounts -->
+      <g><circle cx="120" cy="80" r="30" fill="#fbf0de" stroke="#a8661b"/><text x="120" y="85" font-weight="700">acct 1</text></g>
+      <g><circle cx="120" cy="200" r="30" fill="#fbf0de" stroke="#a8661b"/><text x="120" y="205" font-weight="700">acct 2</text></g>
+      <g><circle cx="500" cy="60" r="30" fill="#fbf0de" stroke="#a8661b"/><text x="500" y="65" font-weight="700">acct 3</text></g>
+      <g><circle cx="880" cy="100" r="30" fill="#fbf0de" stroke="#a8661b"/><text x="880" y="105" font-weight="700">acct 4</text></g>
+      <g><circle cx="880" cy="230" r="30" fill="#fbf0de" stroke="#a8661b"/><text x="880" y="235" font-weight="700">acct 5</text></g>
+      <!-- clue nodes -->
+      <rect x="250" y="40" width="130" height="40" rx="8" fill="#2f5d50"/><text x="315" y="65" fill="#fff" font-weight="700">card ••4421</text>
+      <rect x="250" y="190" width="130" height="40" rx="8" fill="#2f5d50"/><text x="315" y="215" fill="#fff" font-weight="700">phone +91…</text>
+      <rect x="620" y="40" width="140" height="40" rx="8" fill="#fff" stroke="#b8b2a5" stroke-dasharray="5 4"/><text x="690" y="65">device cookie</text>
+      <rect x="620" y="200" width="140" height="40" rx="8" fill="#fff" stroke="#b8b2a5" stroke-dasharray="5 4"/><text x="690" y="225">Jio IP (300 users)</text>
+    </g>
+    <g stroke="#2f5d50" stroke-width="3" fill="none">
+      <line x1="150" y1="78" x2="250" y2="62"/><line x1="148" y1="190" x2="250" y2="70"/><line x1="148" y1="205" x2="250" y2="210"/><line x1="380" y1="62" x2="470" y2="60"/>
+    </g>
+    <g stroke="#9b9588" stroke-width="2" fill="none" stroke-dasharray="6 5">
+      <line x1="530" y1="62" x2="620" y2="60"/><line x1="850" y1="96" x2="760" y2="62"/><line x1="850" y1="228" x2="760" y2="222"/><line x1="530" y1="70" x2="620" y2="210"/>
+    </g>
+    <rect x="70" y="250" width="330" height="40" rx="8" fill="#e4efe9"/>
+    <text x="235" y="275" text-anchor="middle" font-size="13" fill="#2f5d50" font-weight="700">Farm: acct 1, 2, 3 (joined by a shared card)</text>
+    <text x="760" y="285" text-anchor="middle" font-size="12" fill="#6b675f">acct 4 and 5 only share weak clues: points, no merge</text>
+  </svg>
+  </div>
+
+  <h3 style="margin-top:28px">B. The clues, strong and weak</h3>
+  <div class="card" style="padding:6px 14px">
+  <table>
+    <tr><th>Clue</th><th>Kind</th><th style="text-align:right">How sure</th><th style="text-align:right">Max accounts per clue</th><th>Where it fails</th></tr>
+    <tr><td>Same Google account (<code>sub</code>)</td><td><span class="hs hard">strong</span></td><td class="num">0.97</td><td class="num">5</td><td class="muted">Basically never</td></tr>
+    <tr><td>Same card (Stripe or Razorpay fingerprint)</td><td><span class="hs hard">strong</span></td><td class="num">0.95</td><td class="num">10</td><td class="muted">Company cards shared by a team</td></tr>
+    <tr><td>Same email (dots and +tags removed)</td><td><span class="hs hard">strong</span></td><td class="num">0.90</td><td class="num">10</td><td class="muted">Recycled addresses</td></tr>
+    <tr><td>Same verified phone (+91 normalized)</td><td><span class="hs hard">strong</span></td><td class="num">0.85</td><td class="num">10</td><td class="muted">Virtual numbers, reassigned numbers</td></tr>
+    <tr><td>Same device cookie</td><td><span class="hs soft">weak</span></td><td class="num">0.75</td><td class="num">15</td><td class="muted">Family laptops, office and lab machines. That is why it is weak now</td></tr>
+    <tr><td>Same browser fingerprint</td><td><span class="hs soft">weak</span></td><td class="num">0.50</td><td class="num">20</td><td class="muted">Identical phones; changes after updates</td></tr>
+    <tr><td>Bot detected, Stripe Radar verdict</td><td><span class="hs nl">points only</span></td><td class="num">0.70 to 0.85</td><td class="num">n/a</td><td class="muted">A verdict about one account, so it adds points but never connects accounts</td></tr>
+    <tr><td>Same IP (IPv6 grouped by /64), user agent</td><td><span class="hs soft">weak</span></td><td class="num">0.05 to 0.15</td><td class="num">50</td><td class="muted">Hundreds of Indian mobile users share one IP</td></tr>
+  </table>
+  </div>
+
+  <h3 style="margin-top:28px">C. How the score is built</h3>
+  <div class="pipe">
+    <div class="card"><div class="k">STEP 1</div><b>Points-only clues</b><p class="muted" style="font-size:14px;margin:6px 0 0">Bot verdicts and Stripe Radar verdicts add points straight to this account.</p></div>
+    <div class="card"><div class="k">STEP 2</div><b>Shared clues</b><p class="muted" style="font-size:14px;margin:6px 0 0">For each clue, find other accounts with it, up to its cap. Crowded weak clues count less.</p></div>
+    <div class="card"><div class="k">STEP 3</div><b>Cap each group</b><p class="muted" style="font-size:14px;margin:6px 0 0">Identity 80, payment 50, device 40, speed 40, network 25. Good signs subtract up to 30.</p></div>
+    <div class="card"><div class="k">STEP 4</div><b>Safety gate</b><p class="muted" style="font-size:14px;margin:6px 0 0">With no device, identity or speed match, the score stops at 60. A VPN user can't be banned for that alone.</p></div>
+    <div class="card"><div class="k">STEP 5</div><b>Farm bonus</b><p class="muted" style="font-size:14px;margin:6px 0 0">If this account is in a farm of 3 or more that all claimed credits, add up to 20 points.</p></div>
+  </div>
+
+  <h3 style="margin-top:28px">D. Score to decision</h3>
+  <div class="tierbar">
+    <div class="t1"><b>Allow</b>Full credits now</div>
+    <div class="t2"><b>Allow, reduced</b>Fewer credits, after 24 h, daily cap, cheaper model</div>
+    <div class="t3"><b>Verify first</b>Phone OTP or ₹1 card check</div>
+    <div class="t4"><b>Hold</b>Human review, 48 h</div>
+    <div class="t5"><b>Deny</b>Explain why, offer appeal</div>
+  </div>
+  <div class="scale"><span>0 to 39</span><span>40 to 59</span><span>60 to 79</span><span>80 to 89</span><span>90 to 100</span></div>
+
+  <h3 style="margin-top:28px">E. Farm life cycle</h3>
+  <div class="flow">
+    <span class="s">Strong clue match</span><span class="a">→</span>
+    <span class="s">Farms merged, logged</span><span class="a">→</span>
+    <span class="s">Re-checked after 15 min</span><span class="a">→</span>
+    <span class="s">Over 50 accounts? Flag, freeze, new joiners get "hold"</span><span class="a">→</span>
+    <span class="s">Wrong? <code>fg cluster split</code> undoes it instantly</span>
+  </div>
+
+  <h3 style="margin-top:22px">F. Credit life cycle</h3>
+  <div class="flow">
+    <span class="s">pending</span><span class="a">→</span><span class="s">released</span><span class="a">→</span><span class="s">spent down by recordSpend()</span>
+    <span class="a">|</span><span class="s">farm found later → pending and unused credits <b>frozen</b></span><span class="a">→</span><span class="s">48 h, no appeal → <b>clawed back</b></span><span class="a">|</span><span class="s">appeal approved → released again</span>
+  </div>
+  <p class="muted" style="font-size:14px;margin-top:8px">Spent credits are never charged back. Each grant also tracks what was spent today, so the daily cap is enforced in the same safe step as the spend. Monthly top-ups and stacked promos are allowed; the same grant can't be created twice.</p>
+
+  <h3 style="margin-top:28px">G. Built to scale</h3>
+  <div class="grid3">
+    <div class="card"><h3>No pair explosion</h3><p class="muted" style="font-size:14px">Clues are stored once per account and type, with a "last seen" time. Growth is linear, not squared.</p></div>
+    <div class="card"><h3>Abuse waves</h3><p class="muted" style="font-size:14px">Burst limit before any lock, per-clue caps, and an opt-in background queue for very busy apps.</p></div>
+    <div class="card"><h3>Serverless friendly</h3><p class="muted" style="font-size:14px">Works with Neon, Supabase and PgBouncer pooling: short locks only, no prepared statements, no long-running timers.</p></div>
+    <div class="card"><h3>Cheap cleanup</h3><p class="muted" style="font-size:14px">Decisions are stored in monthly chunks, so deleting old data means dropping a chunk, not millions of rows.</p></div>
+    <div class="card"><h3>Key rotation</h3><p class="muted" style="font-size:14px">The hashing secret has versions, so you can rotate it without losing every past match.</p></div>
+    <div class="card"><h3>Targets</h3><p class="muted" style="font-size:14px">1M accounts per app, 10 to 20M clue rows, 100 signups a second, decision under 50 ms, spend check under 5 ms.</p></div>
+  </div>
+
+  <h3 style="margin-top:28px">H. The code packages</h3>
+  <div class="pkg">
+    <div><span class="name">shared</span>types, interfaces, test suite for adapters</div>
+    <div><span class="name">core</span>graph, farms, scoring, evaluate, burst limit</div>
+    <div><span class="name">db-postgres</span>tables, migrations, partitions, PGlite</div>
+    <div><span class="name">credit-policy</span>grants, guard, recordSpend, freeze, clawback</div>
+    <div><span class="name">browser-sdk (+ botd)</span>device clues, signup ticket</div>
+    <div><span class="name">queue</span>Postgres job queue, only for twoPhase</div>
+    <div><span class="name">cli</span>init, doctor, migrate, split, copy-in admin UI</div>
+    <div><span class="name">adapter-better-auth</span>main path</div>
+    <div><span class="name">adapter-authjs · supabase · clerk</span>more logins, plus Express/Fastify</div>
+    <div><span class="name">adapter-stripe · razorpay</span>card fingerprints, Radar, ₹1 check</div>
+    <div><span class="name">adapter-otp</span>Twilio and MSG91 phone checks</div>
+    <div><span class="name">server</span>HTTP API with OpenAPI for other languages</div>
+    <div><span class="name">mcp</span>tools for AI agents, read and gated write</div>
+    <div><span class="name">skills + agent/</span>4 skills, plugin files for 4 agents</div>
+    <div><span class="name">apps/docs</span>Fumadocs, llms.txt</div>
+    <div><span class="name">apps/demo</span>example Next.js app + legal templates</div>
+  </div>
+
+  <h3 style="margin-top:28px">I. Privacy built in</h3>
+  <div class="grid2">
+    <div class="card"><ul style="margin:0;padding-left:18px">
+      <li>Emails, phones and IPs hashed with a versioned secret key</li>
+      <li>No raw emails stored; your app shows names through a callback</li>
+      <li>Data dropped automatically after 12 months</li>
+    </ul></div>
+    <div class="card"><ul style="margin:0;padding-left:18px">
+      <li>If the user refuses consent, the browser script collects nothing</li>
+      <li>Export or delete one person's data with one call</li>
+      <li>Never phones home; ready-made DPDP consent text in English and Hindi</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="integrate">
+  <div class="section-head"><h2>How easy to install</h2><span class="muted">Measured against Arcjet and Stripe's Radar plugin</span></div>
+  <div class="grid3">
+    <div class="card"><div class="kicker">Time</div><h3 style="font-size:28px;margin-top:6px">&lt; 5 min</h3><p class="muted" style="font-size:14px">to the first protected signup in watch-only mode, if your database is already connected. Under 10 minutes from scratch.</p></div>
+    <div class="card"><div class="kicker">Steps</div><h3 style="font-size:28px;margin-top:6px">3 steps</h3><p class="muted" style="font-size:14px">init, add the plugin, start the app. Honestly 5 to 6 from scratch, counting database setup and migrations.</p></div>
+    <div class="card"><div class="kicker">Setup</div><h3 style="font-size:28px;margin-top:6px">1 secret</h3><p class="muted" style="font-size:14px">No account, no API key. The installer generates one hashing secret. At most 25 lines of code for Better Auth.</p></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>What the installer does</h3>
+    <div class="flow"><span class="s"><code>npx freemium-guard init</code></span><span class="a">→</span><span class="s">detects framework, login, database tool</span><span class="a">→</span><span class="s">writes config and routes</span><span class="a">→</span><span class="s">sets watch-only mode</span><span class="a">→</span><span class="s">adds a proof page</span><span class="a">→</span><span class="s">runs <code>doctor</code></span></div>
+    <p class="muted" style="font-size:14px;margin-top:10px">It has a no-questions mode (<code>--yes --json</code>) so an AI agent can run it. Test emails return fixed scores, so you can see every tier work before real traffic arrives.</p>
+  </div>
+</section>
+
+<section id="ai">
+  <div class="section-head"><h2>AI agents, skills and MCP</h2><span class="muted">How developers and their agents find and use it</span></div>
+  <div class="grid3">
+    <div class="card"><div class="kicker">Skills</div><h3>4 skills, about 20 agents</h3><p class="muted" style="font-size:14px">Set up, tune the credit policy, investigate a farm, explain a decision. One <code>SKILL.md</code> format works in Claude Code, Codex, Cursor, Copilot, Gemini CLI and more. Install: <code>npx skills add</code>.</p></div>
+    <div class="card"><div class="kicker">Plugins</div><h3>One bundle, 4 marketplaces</h3><p class="muted" style="font-size:14px">Skills plus MCP packaged for Claude Code, Codex and ChatGPT, Cursor, and Gemini CLI.</p></div>
+    <div class="card"><div class="kicker">Docs for agents</div><h3>llms.txt and Markdown</h3><p class="muted" style="font-size:14px">Fumadocs serves every page as Markdown. A docs-only MCP has no database access at all.</p></div>
+  </div>
+  <div class="card mcp" style="margin-top:14px;padding:6px 14px">
+    <table>
+      <tr><th>MCP tool</th><th>What it does</th><th>Safety</th></tr>
+      <tr><td>explain_decision</td><td>Why a user got their tier</td><td><span class="hs soft">read</span></td></tr>
+      <tr><td>list_clusters · get_cluster</td><td>Farms by size and status</td><td><span class="hs soft">read</span></td></tr>
+      <tr><td>shadow_report · get_policy</td><td>What watch-only would have done; current rules</td><td><span class="hs soft">read</span></td></tr>
+      <tr><td>search_accounts · integration_check</td><td>Find an account (personal data hidden); health check</td><td><span class="hs soft">read</span></td></tr>
+      <tr><td>propose_policy_change</td><td>Drafts a rule change, does nothing until applied</td><td><span class="hs nl">draft</span></td></tr>
+      <tr><td>approve_appeal · ban_cluster · split_cluster · adjust_credits</td><td>Changes real data</td><td><span class="hs hard">separate permission + human OK</span></td></tr>
+    </table>
+  </div>
+  <p class="muted" style="font-size:14px;margin-top:10px">Biggest risk: an abuser can hide instructions for the AI in their display name or appeal text. Every value from users is wrapped and marked as untrusted, personal data is hidden, and every tool call is logged. The MCP server always runs on your own app; we host nothing. Grok's API supports remote MCP (verified). Grok's coding agent reading skills is not verified yet.</p>
+</section>
+
+<section id="examples">
+  <div class="section-head"><h2>Two examples</h2><span class="muted">Illustrative numbers using the plan's weights</span></div>
+  <div class="grid2">
+    <div class="ex">
+      <h3>A real student on Jio <span class="pill ok">ALLOW · 14</span></h3>
+      <table>
+        <tr><td>Same IP as 300 others: over the cap, treated as noise</td><td class="num">+2</td></tr>
+        <tr><td>Fingerprint matches identical phones, discounted</td><td class="num">+12</td></tr>
+        <tr><td>No shared card, phone or device cookie</td><td class="num">0</td></tr>
+        <tr class="total"><td>Total</td><td class="num">14</td></tr>
+      </table>
+      <p style="margin-top:10px;font-size:14px">Full credits. Even on a shared family laptop, the device cookie is now weak, so it can't merge them into anyone's farm.</p>
+    </div>
+    <div class="ex">
+      <h3>One person, 6 Gmail accounts <span class="pill step">VERIFY · 69</span></h3>
+      <table>
+        <tr><td>Same device cookie and fingerprint as earlier accounts</td><td class="num">+35</td></tr>
+        <tr><td>6 signups from one network in an hour</td><td class="num">+30</td></tr>
+        <tr><td>Same IP prefix</td><td class="num">+4</td></tr>
+        <tr class="total"><td>Total</td><td class="num">69</td></tr>
+      </table>
+      <p style="margin-top:10px;font-size:14px">No credits until a phone or card check. If they reuse the same card, that is a strong clue: all 6 join one farm, and any credits they already got are frozen.</p>
+    </div>
+  </div>
+</section>
+
+<section id="build">
+  <div class="section-head"><h2>Build plan for today</h2><span class="muted">Parallel AI agents, 4 waves, a check between each</span></div>
+  <p class="note" style="margin-bottom:14px">Honest timing: the plan's own size estimates add up to about 19.5 hours along the slowest path (each wave waits for its slowest package). Agents may well beat those estimates, but plan for one very long day or two sessions, and cut the dashed stretch work first.</p>
+  <div style="display:grid;gap:12px">
+    <div class="wave" style="background:var(--grey-soft)"><h3>Wave 0 · Foundation <span class="cp">1 lane</span></h3><p class="muted" style="font-size:14px;margin:0">Repo setup (private GitHub repo, pnpm, TypeScript strict, Vitest, Biome, CI) and <b>WP0 shared contracts</b>: every type, interface, config shape and error format the other lanes build against. Nothing else starts until this lands.</p></div>
+    <div class="wave" style="background:var(--brand-soft)"><h3>Wave 1 · Core <span class="cp">6 lanes</span></h3>
+      <div class="wps"><div><b>WP1 core</b>graph, farms, scoring, evaluate</div><div><b>WP2 db-postgres</b>tables, migrations, partitions</div><div><b>WP3 credit-policy</b>grants, guard, freeze, clawback</div><div><b>WP4 browser-sdk</b>clues under 15KB, BotD plug-in</div><div><b>WP5 queue</b>Postgres job queue</div><div><b>WP12 skills + plugins</b>4 skills, 4 manifests</div></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0"><b>Check 2:</b> core, database and credit policy work together; evaluate gives correct decisions; guard and recordSpend are safe.</p></div>
+    <div class="wave" style="background:var(--blue-soft)"><h3>Wave 2 · Doors and adapters <span class="cp">6 lanes</span></h3>
+      <div class="wps"><div><b>WP6 cli</b>init, doctor, migrate, split</div><div><b>WP7 Better Auth</b>server and client plugin</div><div style="border-style:dashed"><b>WP8 more logins · stretch</b>Auth.js, Supabase, Clerk, Express</div><div><b>WP9 verify</b>Stripe first; Razorpay, Twilio, MSG91 are stretch</div><div><b>WP10 server</b>HTTP API + OpenAPI</div><div><b>WP11 mcp</b>read and gated write tools</div></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0"><b>Check 3:</b> Better Auth works end to end, init works on a fresh app, MCP responds, every adapter passes the shared tests.</p></div>
+    <div class="wave" style="background:var(--violet-soft)"><h3>Wave 3 · Apps, docs, tests <span class="cp">5 lanes</span></h3>
+      <div class="wps"><div style="border-style:dashed"><b>WP13 admin UI · stretch</b>4 copy-in screens</div><div><b>WP14 docs</b>Fumadocs + llms.txt</div><div style="border-style:dashed"><b>WP15 demo · stretch</b>example app, legal text</div><div><b>WP16 tests</b>races, 100 spends at once, retries, clawback, pooler</div><div><b>WP17 CI</b>Postgres + PgBouncer jobs</div></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">Dashed boxes are stretch work: cut them first if the day runs long. The core product works without them.</p>
+      <p class="muted" style="font-size:13px;margin:6px 0 0"><b>Check 4:</b> everything builds, all tests pass, docs and demo build.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><h3>Done today when</h3><ul class="checks" style="margin:0;padding-left:18px;font-size:14px">
+      <li>All 18 work packages (WP0 to WP17) are in the repo; build and tests are green</li>
+      <li>Race, retry, concurrent-spend, burst and clawback tests pass</li>
+      <li><code>fg init --yes</code> works on a fresh Next.js app</li>
+      <li>MCP answers all read tools; skills and manifests are valid</li>
+      <li>Docs build with llms.txt; demo builds; MIT license present</li>
+    </ul></div>
+    <div class="card"><h3>After today (before publishing)</h3><ul class="checks" style="margin:0;padding-left:18px;font-size:14px">
+      <li>A week of watch-only on your SaaS, under 5% false positives</li>
+      <li>Load tests and PgBouncer tests on real Postgres</li>
+      <li>An AI agent installs it successfully 8 times out of 10</li>
+      <li>Publish to npm, make the repo public</li>
+      <li>skills.sh, MCP Registry, Show HN, agent marketplaces</li>
+    </ul></div>
+  </div>
+</section>
+
+<footer>Source: the approved build plan (v4). Approved by the Architect and Critic in round 4, with 8 small fixes applied. MIT licensed, open source only.</footer>
+</div>
+</body>
+</html>
