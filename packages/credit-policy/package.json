@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@freemium-guard/shared": "workspace:*"
+    "@freemium-guard/shared": "workspace:*",
+    "zod": "^4.6.7"
   }
 }
