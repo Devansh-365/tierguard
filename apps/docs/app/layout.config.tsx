@@ -12,7 +12,7 @@ export const baseOptions: BaseLayoutProps = {
     },
     {
       text: 'GitHub',
-      url: 'https://github.com/freemium-guard/freemium-guard',
+      url: 'https://github.com/Devansh-365/freemium-guard',
     },
   ],
 }

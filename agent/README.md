@@ -12,33 +12,40 @@ It needs `DATABASE_URL` (or `--database-url`). `--scopes` defaults to `read`. Ad
 
 `@freemium-guard/mcp` is not on npm yet. Until it is, build it (`pnpm -F @freemium-guard/mcp build`) and swap the command for `node /path/to/freemium-guard/packages/mcp/dist/bin.js --scopes read`.
 
-## Why the manifests live in `agent/`
+## Where the files live
 
-Every tool below expects its marketplace file at the repo root and loads skills from a `skills/` folder next to the plugin manifest. Paths with `..` are rejected. So the marketplace files here point back at the whole repo as the plugin, and the repo root `skills/` folder is picked up by default. The catch: `owner/repo` shortcuts look for the marketplace file at the repo root, so for now you add these marketplaces from a local clone. Moving `.claude-plugin/` and `.agents/` from `agent/` to the repo root would make `claude plugin marketplace add freemium-guard/freemium-guard` and `codex plugin marketplace add freemium-guard/freemium-guard` work directly.
+The Claude Code and Codex marketplace files sit at the repo root (`.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`), because that is where `owner/repo` installs look. Both list the repo root itself as the plugin, so the root `skills/` folder loads by default and no path has to climb out with `..`. The root `mcp.json` is the Codex plugin's MCP config. The Gemini and Cursor files stay in `agent/`.
 
 ## Install
 
 ### Claude Code
 
+In a Claude Code session:
+
+```
+/plugin marketplace add Devansh-365/freemium-guard
+/plugin install freemium-guard@freemium-guard
+```
+
+Or from your shell:
+
 ```bash
-git clone https://github.com/freemium-guard/freemium-guard
-claude plugin marketplace add ./freemium-guard/agent
+claude plugin marketplace add Devansh-365/freemium-guard
 claude plugin install freemium-guard@freemium-guard --config database_url=postgres://...
 ```
 
-The marketplace entry has no separate `plugin.json`, so the entry acts as the manifest. It pulls the plugin from GitHub, loads the four skills from `skills/`, and starts the MCP server with `DATABASE_URL` set from the `database_url` option. Claude Code stores that option in its credential store because it is marked sensitive. If you skip `--config`, run `/plugin configure freemium-guard@freemium-guard` later.
+The repo has no `plugin.json`, so the marketplace entry acts as the manifest. It loads the four skills from `skills/`, and starts the MCP server with `DATABASE_URL` set from the `database_url` option. Claude Code stores that option in its credential store because it is marked sensitive. If you skip `--config`, run `/plugin configure freemium-guard@freemium-guard` later.
 
-Tested with Claude Code 2.1.354: `claude plugin validate --strict ./agent` passes, and a local install lists 4 skills and 1 MCP server.
+Tested with Claude Code 2.1.354: `claude plugin validate --strict .` passes, and a throwaway install lists 4 skills and 1 MCP server.
 
 ### Codex
 
 ```bash
-git clone https://github.com/freemium-guard/freemium-guard
-codex plugin marketplace add ./freemium-guard/agent
+codex plugin marketplace add Devansh-365/freemium-guard
 codex plugin add freemium-guard@freemium-guard
 ```
 
-This installs the skills. Codex plugins read MCP servers from an `mcp.json` at the plugin root, and the repo has none yet, so add the server yourself:
+This installs the four skills and the MCP server from the root `mcp.json`. That file follows the portable Agent Plugins MCP format (`type: "stdio"`), which has no slot for secrets, so the server needs `DATABASE_URL` from the environment Codex starts it in. If it doesn't see the variable, register the server yourself:
 
 ```bash
 codex mcp add freemium-guard --env DATABASE_URL=postgres://... -- npx -y --package=@freemium-guard/mcp freemium-guard-mcp --scopes read
@@ -46,11 +53,11 @@ codex mcp add freemium-guard --env DATABASE_URL=postgres://... -- npx -y --packa
 
 Codex also reads the root `AGENTS.md` on its own.
 
-Tested with codex-cli 0.162.1: a marketplace added from a local folder installed a plugin from a `url` source and copied `skills/` into the plugin cache.
+Tested with codex-cli 0.162.1: a throwaway install from a local copy of the repo put `skills/` and `mcp.json` in the plugin cache. `codex mcp list` doesn't show plugin servers, so the MCP side was not confirmed from the CLI.
 
 ### Cursor
 
-Cursor has a plugin format (`.cursor-plugin/plugin.json` at the plugin root, `.cursor-plugin/marketplace.json` at the repo root), and plugins reach users through review at cursor.com/marketplace/publish. Marketplace sources there are plain folder paths, so a plugin in `agent/` cannot reach `skills/`. The old `cursor-plugin.json` was not a file Cursor reads, so it is gone. Use these instead:
+Cursor has a plugin format (`.cursor-plugin/plugin.json` at the plugin root, `.cursor-plugin/marketplace.json` at the repo root), and plugins reach users through review at cursor.com/marketplace/publish. The old `cursor-plugin.json` was not a file Cursor reads, so it is gone. Use these instead:
 
 1. MCP server: copy `agent/cursor/mcp.json` to `.cursor/mcp.json` in your project, or merge it into `~/.cursor/mcp.json`. It reads `DATABASE_URL` from your environment through `${env:DATABASE_URL}`.
 2. One-click MCP install link with the same config:
@@ -62,25 +69,25 @@ Cursor has a plugin format (`.cursor-plugin/plugin.json` at the plugin root, `.c
 3. Skills: copy the folders in `skills/` into `.cursor/skills/` or `.agents/skills/` in your project.
 4. Rules: Cursor reads `AGENTS.md` at the project root, so no extra rule file is needed.
 
-To publish a real Cursor plugin later, add `.cursor-plugin/plugin.json` (only `name` is required) and an `mcp.json` at the repo root.
+To publish a real Cursor plugin later, add `.cursor-plugin/plugin.json` at the repo root (only `name` is required). Cursor plugins read the same root `mcp.json` and `skills/`, but that `mcp.json` carries no `DATABASE_URL`, so the plugin would need a declared variable for it.
 
 ### Gemini CLI
 
 ```bash
-git clone https://github.com/freemium-guard/freemium-guard
+git clone https://github.com/Devansh-365/freemium-guard
 gemini extensions install ./freemium-guard/agent
 ```
 
 `gemini extensions install` takes a GitHub URL or a local path and reads `gemini-extension.json` from the top of what it gets. It has no option for a subfolder, so install from the local path. The extension loads `GEMINI.md` as context and starts the MCP server. Extensions do not inherit your whole shell environment, so `DATABASE_URL` is declared as a sensitive setting. Gemini asks for it at install and keeps it in the system keychain.
 
-Skills are not bundled, since Gemini only loads extension skills from a `skills/` folder inside the extension. Install them with `npx skills add freemium-guard/freemium-guard`.
+Skills are not bundled, since Gemini only loads extension skills from a `skills/` folder inside the extension. Install them with `npx skills add Devansh-365/freemium-guard`.
 
 Google replaced Gemini CLI with Antigravity CLI on June 18, 2026 for unpaid and Google One users. The Gemini docs don't say whether Antigravity loads Gemini extensions.
 
 ### Any agent that reads Agent Skills
 
 ```bash
-npx skills add freemium-guard/freemium-guard
+npx skills add Devansh-365/freemium-guard
 ```
 
 ## Sources checked (December 2026)
@@ -104,7 +111,7 @@ Not covered: Grok Build's own terminal agent, Windsurf, Zed, Amp, and Goose. Mos
 
 ```bash
 node agent/validate.mjs
-claude plugin validate --strict ./agent
+claude plugin validate --strict .
 ```
 
 `validate.mjs` checks `SKILL.md` frontmatter against the Agent Skills rules, each manifest against the fields its tool documents, and that every MCP config runs the `freemium-guard-mcp` bin from `@freemium-guard/mcp`.

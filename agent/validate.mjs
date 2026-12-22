@@ -5,8 +5,9 @@
  * Checks the agent distribution files against the schemas each tool documents
  * (sources are listed in agent/README.md):
  *   1. skills/<name>/SKILL.md frontmatter follows the Agent Skills spec.
- *   2. agent/.claude-plugin/marketplace.json follows the Claude Code marketplace schema.
- *   3. agent/.agents/plugins/marketplace.json follows the Codex marketplace schema.
+ *   2. .claude-plugin/marketplace.json follows the Claude Code marketplace schema.
+ *   3. .agents/plugins/marketplace.json follows the Codex marketplace schema, and the
+ *      root mcp.json follows the Agent Plugins MCP schema that Codex plugins read.
  *   4. agent/gemini-extension.json follows the Gemini CLI extension schema.
  *   5. agent/cursor/mcp.json follows the Cursor mcp.json format.
  *   6. Every MCP config launches the freemium-guard-mcp bin from packages/mcp.
@@ -15,7 +16,7 @@
  *   node agent/validate.mjs
  *
  * Exits 0 on success, 1 on any failure. For Claude Code, also run
- * `claude plugin validate --strict ./agent`, which is the authoritative check.
+ * `claude plugin validate --strict .`, which is the authoritative check.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -93,7 +94,8 @@ function checkMcpLaunch(label, server) {
     fail(`${label}: args must be an array of strings`)
     return
   }
-  if (!args.includes('-y')) fail(`${label}: args must include -y so npx never waits for a prompt on stdio`)
+  if (!args.includes('-y'))
+    fail(`${label}: args must include -y so npx never waits for a prompt on stdio`)
   if (!args.includes(`--package=${mcpPackageName}`)) {
     fail(`${label}: args must include --package=${mcpPackageName}`)
   }
@@ -104,7 +106,8 @@ function checkMcpLaunch(label, server) {
   if (scopesIdx !== -1) {
     const scopes = (args[scopesIdx + 1] ?? '').split(',').filter(Boolean)
     for (const s of scopes) {
-      if (!VALID_SCOPES.includes(s)) fail(`${label}: unknown scope '${s}' (valid: ${VALID_SCOPES.join(', ')})`)
+      if (!VALID_SCOPES.includes(s))
+        fail(`${label}: unknown scope '${s}' (valid: ${VALID_SCOPES.join(', ')})`)
     }
   }
 }
@@ -125,7 +128,14 @@ function placeholders(value) {
 // 1. SKILL.md files (https://agentskills.io/specification)
 // ---------------------------------------------------------------------------
 const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const SKILL_FIELDS = ['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools']
+const SKILL_FIELDS = [
+  'name',
+  'description',
+  'license',
+  'compatibility',
+  'metadata',
+  'allowed-tools',
+]
 
 /**
  * Parses YAML-style frontmatter. Handles `key: value` lines and indented
@@ -179,18 +189,25 @@ if (!existsSync(skillsDir)) {
       else {
         if (name.length > 64) fail(`${rel}: name is longer than 64 characters`)
         if (!SKILL_NAME_RE.test(name)) {
-          fail(`${rel}: name '${name}' must be lowercase letters, digits, and single hyphens, not starting or ending with a hyphen`)
+          fail(
+            `${rel}: name '${name}' must be lowercase letters, digits, and single hyphens, not starting or ending with a hyphen`,
+          )
         }
         if (name !== dir) fail(`${rel}: name '${name}' must match the folder name '${dir}'`)
       }
 
       if (typeof description !== 'string' || !description) fail(`${rel}: missing 'description'`)
-      else if (description.length > 1024) fail(`${rel}: description is ${description.length} characters (max 1024)`)
+      else if (description.length > 1024)
+        fail(`${rel}: description is ${description.length} characters (max 1024)`)
 
-      if (compatibility !== undefined && (typeof compatibility !== 'string' || compatibility.length > 500)) {
+      if (
+        compatibility !== undefined &&
+        (typeof compatibility !== 'string' || compatibility.length > 500)
+      ) {
         fail(`${rel}: compatibility must be a string of 1 to 500 characters`)
       }
-      if (fm.metadata !== undefined && !isObject(fm.metadata)) fail(`${rel}: metadata must be a key-value map`)
+      if (fm.metadata !== undefined && !isObject(fm.metadata))
+        fail(`${rel}: metadata must be a key-value map`)
       unknownKeys(rel, fm, SKILL_FIELDS)
     })
   }
@@ -200,19 +217,41 @@ if (!existsSync(skillsDir)) {
 // 2. Claude Code marketplace (code.claude.com/docs/en/plugins/marketplace-reference)
 // ---------------------------------------------------------------------------
 const CLAUDE_MARKETPLACE_FIELDS = [
-  '$schema', 'name', 'owner', 'plugins', 'description', 'version', 'metadata',
-  'forceRemoveDeletedPlugins', 'allowCrossMarketplaceDependenciesOn',
+  '$schema',
+  'name',
+  'owner',
+  'plugins',
+  'description',
+  'version',
+  'metadata',
+  'forceRemoveDeletedPlugins',
+  'allowCrossMarketplaceDependenciesOn',
 ]
 const CLAUDE_SOURCE_TYPES = ['github', 'url', 'git-subdir', 'npm', 'archive', 'command']
-const USER_CONFIG_FIELDS = ['type', 'title', 'description', 'required', 'default', 'options', 'multiple', 'sensitive', 'min', 'max']
+const USER_CONFIG_FIELDS = [
+  'type',
+  'title',
+  'description',
+  'required',
+  'default',
+  'options',
+  'multiple',
+  'sensitive',
+  'min',
+  'max',
+]
 const USER_CONFIG_TYPES = ['string', 'number', 'boolean', 'directory', 'file']
 
-group('agent/.claude-plugin/marketplace.json', () => {
-  const rel = 'agent/.claude-plugin/marketplace.json'
+group('.claude-plugin/marketplace.json', () => {
+  const rel = '.claude-plugin/marketplace.json'
   const m = readJson(rel)
   if (!m) return
 
-  if (typeof m.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(m.name) || m.name.includes('..')) {
+  if (
+    typeof m.name !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(m.name) ||
+    m.name.includes('..')
+  ) {
     fail(`${rel}: name must be letters, digits, '.', '_', '-', starting with a letter or digit`)
   }
   if (!isObject(m.owner) || typeof m.owner.name !== 'string' || !m.owner.name) {
@@ -221,15 +260,18 @@ group('agent/.claude-plugin/marketplace.json', () => {
   if (!m.description) warn(`${rel}: description is missing`)
   unknownKeys(rel, m, CLAUDE_MARKETPLACE_FIELDS)
 
-  if (!Array.isArray(m.plugins) || m.plugins.length === 0) return fail(`${rel}: plugins must be a non-empty array`)
+  if (!Array.isArray(m.plugins) || m.plugins.length === 0)
+    return fail(`${rel}: plugins must be a non-empty array`)
 
   m.plugins.forEach((p, i) => {
     const pl = `${rel} plugins[${i}]`
-    if (typeof p.name !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.name)) fail(`${pl}: name must be kebab-case`)
+    if (typeof p.name !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.name))
+      fail(`${pl}: name must be kebab-case`)
 
     const src = p.source
     if (typeof src === 'string') {
-      if (src !== '.' && !src.startsWith('./')) fail(`${pl}: a relative source must start with './'`)
+      if (src !== '.' && !src.startsWith('./'))
+        fail(`${pl}: a relative source must start with './'`)
       if (src.includes('..')) fail(`${pl}: source must not contain '..'`)
     } else if (isObject(src)) {
       if (!CLAUDE_SOURCE_TYPES.includes(src.source)) {
@@ -238,7 +280,8 @@ group('agent/.claude-plugin/marketplace.json', () => {
       if (src.source === 'github' && !/^[^/\s]+\/[^/\s]+$/.test(src.repo ?? '')) {
         fail(`${pl}: github source needs repo in owner/repo form`)
       }
-      if ((src.source === 'url' || src.source === 'git-subdir') && !src.url) fail(`${pl}: ${src.source} source needs url`)
+      if ((src.source === 'url' || src.source === 'git-subdir') && !src.url)
+        fail(`${pl}: ${src.source} source needs url`)
       if (src.source === 'git-subdir' && !src.path) fail(`${pl}: git-subdir source needs path`)
     } else {
       fail(`${pl}: source is required`)
@@ -252,10 +295,16 @@ group('agent/.claude-plugin/marketplace.json', () => {
         for (const [key, opt] of Object.entries(p.userConfig)) {
           declared.add(key)
           const ol = `${pl} userConfig.${key}`
-          if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) fail(`${ol}: key must be letters, digits, underscores, not starting with a digit`)
-          if (!isObject(opt)) { fail(`${ol}: must be an object`); continue }
-          for (const k of Object.keys(opt)) if (!USER_CONFIG_FIELDS.includes(k)) fail(`${ol}: unknown key '${k}' (strict object)`)
-          if (!USER_CONFIG_TYPES.includes(opt.type)) fail(`${ol}: type must be one of ${USER_CONFIG_TYPES.join(', ')}`)
+          if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))
+            fail(`${ol}: key must be letters, digits, underscores, not starting with a digit`)
+          if (!isObject(opt)) {
+            fail(`${ol}: must be an object`)
+            continue
+          }
+          for (const k of Object.keys(opt))
+            if (!USER_CONFIG_FIELDS.includes(k)) fail(`${ol}: unknown key '${k}' (strict object)`)
+          if (!USER_CONFIG_TYPES.includes(opt.type))
+            fail(`${ol}: type must be one of ${USER_CONFIG_TYPES.join(', ')}`)
           if (!opt.title) fail(`${ol}: title is required`)
           if (!opt.description) fail(`${ol}: description is required`)
         }
@@ -272,16 +321,18 @@ group('agent/.claude-plugin/marketplace.json', () => {
           if (server.env?.DATABASE_URL === undefined) fail(`${sl}: env.DATABASE_URL must be set`)
           for (const ph of placeholders(server)) {
             const m2 = ph.match(/^user_config\.(.+)$/)
-            if (m2 && !declared.has(m2[1])) fail(`${sl}: \${${ph}} refers to an undeclared userConfig option`)
+            if (m2 && !declared.has(m2[1]))
+              fail(`${sl}: \${${ph}} refers to an undeclared userConfig option`)
           }
         }
       }
     }
   })
 
-  // A plugin.json here would make agent/ the plugin root, where skills/ is out of reach.
-  if (existsSync(join(agentDir, '.claude-plugin', 'plugin.json'))) {
-    fail('agent/.claude-plugin/plugin.json must not exist: the marketplace entry is the manifest (see agent/README.md)')
+  // Leftovers from when the marketplaces lived in agent/.
+  for (const old of ['agent/.claude-plugin', 'agent/.agents']) {
+    if (existsSync(join(repoRoot, old)))
+      fail(`${old} should not exist: marketplaces live at the repo root`)
   }
 })
 
@@ -291,15 +342,17 @@ group('agent/.claude-plugin/marketplace.json', () => {
 const CODEX_SOURCE_TYPES = ['local', 'url', 'git-subdir', 'npm']
 const CODEX_INSTALL_POLICIES = ['AVAILABLE', 'INSTALLED_BY_DEFAULT', 'NOT_AVAILABLE']
 
-group('agent/.agents/plugins/marketplace.json', () => {
-  const rel = 'agent/.agents/plugins/marketplace.json'
+group('.agents/plugins/marketplace.json', () => {
+  const rel = '.agents/plugins/marketplace.json'
   const m = readJson(rel)
   if (!m) return
 
   if (typeof m.name !== 'string' || !m.name) fail(`${rel}: name is required`)
-  if (!isObject(m.interface) || !m.interface.displayName) fail(`${rel}: interface.displayName is required`)
+  if (!isObject(m.interface) || !m.interface.displayName)
+    fail(`${rel}: interface.displayName is required`)
   unknownKeys(rel, m, ['name', 'interface', 'plugins'])
-  if (!Array.isArray(m.plugins) || m.plugins.length === 0) return fail(`${rel}: plugins must be a non-empty array`)
+  if (!Array.isArray(m.plugins) || m.plugins.length === 0)
+    return fail(`${rel}: plugins must be a non-empty array`)
 
   m.plugins.forEach((p, i) => {
     const pl = `${rel} plugins[${i}]`
@@ -311,9 +364,11 @@ group('agent/.agents/plugins/marketplace.json', () => {
       fail(`${pl}: source must be an object with source one of ${CODEX_SOURCE_TYPES.join(', ')}`)
     } else {
       if (src.source === 'local') {
-        if (!src.path?.startsWith('./') || src.path.includes('..')) fail(`${pl}: local path must start with './' and stay inside the marketplace root`)
+        if (!src.path?.startsWith('./') || src.path.includes('..'))
+          fail(`${pl}: local path must start with './' and stay inside the marketplace root`)
       }
-      if ((src.source === 'url' || src.source === 'git-subdir') && !src.url) fail(`${pl}: ${src.source} source needs url`)
+      if ((src.source === 'url' || src.source === 'git-subdir') && !src.url)
+        fail(`${pl}: ${src.source} source needs url`)
       if (src.source === 'git-subdir' && !src.path) fail(`${pl}: git-subdir source needs path`)
       if (src.source === 'npm' && !src.package) fail(`${pl}: npm source needs package`)
     }
@@ -325,12 +380,43 @@ group('agent/.agents/plugins/marketplace.json', () => {
   })
 })
 
+const AGENT_PLUGINS_MCP_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'
+
+group('mcp.json', () => {
+  const rel = 'mcp.json'
+  const m = readJson(rel)
+  if (!m) return
+  if (m.$schema !== AGENT_PLUGINS_MCP_SCHEMA)
+    fail(`${rel}: $schema must be ${AGENT_PLUGINS_MCP_SCHEMA}`)
+  for (const key of Object.keys(m)) {
+    if (!['$schema', 'mcpServers'].includes(key)) fail(`${rel}: unknown top-level field '${key}'`)
+  }
+  if (!isObject(m.mcpServers)) return fail(`${rel}: mcpServers must be an object`)
+  for (const [name, server] of Object.entries(m.mcpServers)) {
+    const sl = `${rel} mcpServers.${name}`
+    if (server.type !== 'stdio') fail(`${sl}: type must be 'stdio'`)
+    for (const key of Object.keys(server)) {
+      if (!['type', 'command', 'args', 'env', 'cwd'].includes(key))
+        fail(`${sl}: unknown field '${key}'`)
+    }
+    checkMcpLaunch(sl, server)
+  }
+})
+
 // ---------------------------------------------------------------------------
 // 4. Gemini CLI extension (geminicli.com/docs/extensions/reference/)
 // ---------------------------------------------------------------------------
 const GEMINI_FIELDS = [
-  'name', 'version', 'description', 'migratedTo', 'mcpServers', 'contextFileName',
-  'excludeTools', 'plan', 'settings', 'themes',
+  'name',
+  'version',
+  'description',
+  'migratedTo',
+  'mcpServers',
+  'contextFileName',
+  'excludeTools',
+  'plan',
+  'settings',
+  'themes',
 ]
 const GEMINI_VARS = ['extensionPath', 'workspacePath', '/']
 
@@ -367,7 +453,10 @@ group('agent/gemini-extension.json', () => {
     if ('trust' in server) fail(`${sl}: 'trust' is not allowed in extensions`)
     checkMcpLaunch(sl, server)
     for (const ph of placeholders(server)) {
-      if (!GEMINI_VARS.includes(ph)) fail(`${sl}: \${${ph}} is not a documented extension variable; declare env vars through settings`)
+      if (!GEMINI_VARS.includes(ph))
+        fail(
+          `${sl}: \${${ph}} is not a documented extension variable; declare env vars through settings`,
+        )
     }
   }
   // Extensions don't inherit the full shell env, so DATABASE_URL must come from settings.
@@ -377,7 +466,8 @@ group('agent/gemini-extension.json', () => {
 // ---------------------------------------------------------------------------
 // 5. Cursor mcp.json (cursor.com/docs/context/mcp)
 // ---------------------------------------------------------------------------
-const CURSOR_VAR_RE = /^(env:[A-Za-z_][A-Za-z0-9_]*|userHome|workspaceFolder|workspaceFolderBasename|pathSeparator|\/)$/
+const CURSOR_VAR_RE =
+  /^(env:[A-Za-z_][A-Za-z0-9_]*|userHome|workspaceFolder|workspaceFolderBasename|pathSeparator|\/)$/
 
 group('agent/cursor/mcp.json', () => {
   const rel = 'agent/cursor/mcp.json'
@@ -392,12 +482,15 @@ group('agent/cursor/mcp.json', () => {
     checkMcpLaunch(sl, server)
     if (server.env?.DATABASE_URL === undefined) fail(`${sl}: env.DATABASE_URL must be set`)
     for (const ph of placeholders(server)) {
-      if (!CURSOR_VAR_RE.test(ph)) fail(`${sl}: \${${ph}} is not a Cursor variable (use \${env:NAME})`)
+      if (!CURSOR_VAR_RE.test(ph))
+        fail(`${sl}: \${${ph}} is not a Cursor variable (use \${env:NAME})`)
     }
   }
 
   if (existsSync(join(agentDir, 'cursor-plugin.json'))) {
-    fail('agent/cursor-plugin.json is not a file Cursor reads; Cursor plugins use .cursor-plugin/plugin.json')
+    fail(
+      'agent/cursor-plugin.json is not a file Cursor reads; Cursor plugins use .cursor-plugin/plugin.json',
+    )
   }
 })
 

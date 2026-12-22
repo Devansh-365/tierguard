@@ -17,7 +17,10 @@ packages/adapter-*/     # Auth library adapters
 packages/queue/         # Async queue (only used when twoPhase: true)
 packages/server/        # Optional Hono HTTP API
 skills/                 # Agent Skills (SKILL.md per skill)
-agent/                  # Plugin manifests for coding agent tools
+agent/                  # Gemini and Cursor configs, install guide, manifest validator
+.claude-plugin/         # Claude Code marketplace (repo root is the plugin)
+.agents/plugins/        # Codex marketplace (repo root is the plugin)
+mcp.json                # MCP config for the Codex plugin
 apps/docs/              # Fumadocs documentation site
 apps/demo/              # Demo Next.js app
 templates/              # Legal and email templates
@@ -109,7 +112,7 @@ Write tools need a write scope and human confirmation: `propose_policy_change` n
 Install all four skills with:
 
 ```bash
-npx skills add freemium-guard/freemium-guard
+npx skills add Devansh-365/freemium-guard
 ```
 
 Skills:

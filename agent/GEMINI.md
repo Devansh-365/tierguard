@@ -14,7 +14,7 @@ packages/mcp/         # MCP server: read-only tools + gated write tools
 packages/browser-sdk/ # Lightweight client-side fingerprint collector
 packages/adapter-*/   # Auth library adapters (Better Auth, Auth.js, Supabase, Clerk)
 skills/               # Agent Skills SKILL.md files (one per skill)
-agent/                # Plugin manifests for Claude Code, Codex, Cursor, Gemini CLI
+agent/                # Gemini CLI and Cursor configs (Claude Code and Codex marketplaces are at the repo root)
 apps/docs/            # Fumadocs documentation site
 ```
 
