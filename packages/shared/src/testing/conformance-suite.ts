@@ -641,6 +641,58 @@ export function databasePortConformanceSuite(makeDb: () => DatabasePort): void {
         expect(jobs.length).toBe(1)
         expect(jobs[0]?.status).toBe('processing')
       })
+
+      it('runAfter: job not dequeued before its run_after time', async () => {
+        const future = new Date(Date.now() + 60_000)
+        await db.transaction((tx) =>
+          tx.asyncJobs.enqueue({
+            appId: MAGIC_APP_ID,
+            jobType: 'rescore',
+            payload: {},
+            runAfter: future,
+          }),
+        )
+        const jobs = await db.transaction((tx) =>
+          tx.asyncJobs.dequeue({ appId: MAGIC_APP_ID, batchSize: 5 }),
+        )
+        expect(jobs.length).toBe(0)
+      })
+
+      it('runAfter: job dequeued after its run_after time is due', async () => {
+        const past = new Date(Date.now() - 1)
+        await db.transaction((tx) =>
+          tx.asyncJobs.enqueue({
+            appId: MAGIC_APP_ID,
+            jobType: 'rescore',
+            payload: {},
+            runAfter: past,
+          }),
+        )
+        const jobs = await db.transaction((tx) =>
+          tx.asyncJobs.dequeue({ appId: MAGIC_APP_ID, batchSize: 5 }),
+        )
+        expect(jobs.length).toBe(1)
+      })
+
+      it('reschedule: job not dequeued until rescheduled time is due', async () => {
+        const job = await db.transaction((tx) =>
+          tx.asyncJobs.enqueue({
+            appId: MAGIC_APP_ID,
+            jobType: 'rescore',
+            payload: {},
+          }),
+        )
+        // Dequeue it first so status becomes 'processing'
+        await db.transaction((tx) => tx.asyncJobs.dequeue({ appId: MAGIC_APP_ID, batchSize: 1 }))
+        // Reschedule into the future
+        const future = new Date(Date.now() + 60_000)
+        await db.transaction((tx) => tx.asyncJobs.reschedule(job.id, future))
+        // Should not be dequeued yet
+        const jobs = await db.transaction((tx) =>
+          tx.asyncJobs.dequeue({ appId: MAGIC_APP_ID, batchSize: 5 }),
+        )
+        expect(jobs.length).toBe(0)
+      })
     })
   })
 }

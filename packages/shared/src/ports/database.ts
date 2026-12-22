@@ -189,9 +189,18 @@ export interface TxAsyncJobs {
   /**
    * Dequeue jobs using FOR UPDATE SKIP LOCKED (Postgres-native concurrent queue).
    * Sets status='processing', locked_until=now()+lockDurationMs.
+   * Only returns jobs where run_after IS NULL OR run_after <= now().
+   * This ensures retry backoff is respected across all workers.
    */
   dequeue(options: DequeueOptions): Promise<AsyncJob[]>
   updateStatus(id: string, status: AsyncJobStatus, error?: string): Promise<void>
+  /**
+   * Reschedule a failed job for retry after a durable delay.
+   * Sets run_after=runAfter, status='pending', clears locked_until.
+   * Optionally records the error message from the failed attempt.
+   * Any worker will honour the delay, eliminating the per-worker in-memory map.
+   */
+  reschedule(id: string, runAfter: Date, error?: string): Promise<void>
 }
 
 /** MCP audit log operations within a transaction. */

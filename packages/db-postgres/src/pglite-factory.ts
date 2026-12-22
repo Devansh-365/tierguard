@@ -16,7 +16,7 @@
 
 import { PGlite } from '@electric-sql/pglite'
 import type { DatabasePort, Tx } from '@freemium-guard/shared'
-import { SCHEMA_STATEMENTS, upcomingPartitionSql } from './migrations.js'
+import { MIGRATION_002_STATEMENTS, SCHEMA_STATEMENTS, upcomingPartitionSql } from './migrations.js'
 import type { QueryRunner } from './runner.js'
 import { buildTx } from './tx.js'
 
@@ -56,6 +56,10 @@ export class PGliteDatabasePort implements DatabasePort {
     }
     // Create partitions for the current month and the next 2 months.
     for (const stmt of upcomingPartitionSql(3)) {
+      await this.pg.exec(`${stmt};`)
+    }
+    // Migration 002: run_after column on fg_async_jobs.
+    for (const stmt of MIGRATION_002_STATEMENTS) {
       await this.pg.exec(`${stmt};`)
     }
   }

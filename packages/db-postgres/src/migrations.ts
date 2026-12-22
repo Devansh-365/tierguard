@@ -245,6 +245,26 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
 ]
 
 /**
+ * Migration 002: add run_after column to fg_async_jobs.
+ *
+ * run_after: earliest time a job may be dequeued.
+ * NULL means immediately eligible (backward-compatible default).
+ * The index allows efficient dequeue filtering across workers.
+ */
+export const MIGRATION_002_STATEMENTS: readonly string[] = [
+  `ALTER TABLE freemium_guard.fg_async_jobs
+   ADD COLUMN IF NOT EXISTS run_after TIMESTAMPTZ`,
+
+  `CREATE INDEX IF NOT EXISTS fg_async_jobs_run_after_idx
+   ON freemium_guard.fg_async_jobs (run_after)
+   WHERE status = 'pending' AND run_after IS NOT NULL`,
+
+  `INSERT INTO freemium_guard.fg_migrations (version)
+   VALUES ('002_job_run_after')
+   ON CONFLICT (version) DO NOTHING`,
+]
+
+/**
  * Generate SQL to create a decision partition for a given year/month.
  * Returns a SQL string (no trailing semicolon).
  */

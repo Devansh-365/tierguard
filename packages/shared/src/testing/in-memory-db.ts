@@ -643,6 +643,7 @@ function buildTx(store: InMemoryStore): Tx {
           attempts: 0,
           maxAttempts: data.maxAttempts ?? 3,
           lockedUntil: null,
+          runAfter: data.runAfter ?? null,
           cursorState: null,
           error: null,
           createdAt: now(),
@@ -663,6 +664,8 @@ function buildTx(store: InMemoryStore): Tx {
           if (appId && job.appId !== appId) continue
           if (jobTypes && !jobTypes.includes(job.jobType)) continue
           if (job.lockedUntil && job.lockedUntil > now_) continue
+          // Only return jobs whose run_after is null or already due
+          if (job.runAfter !== null && job.runAfter > now_) continue
 
           const updated: AsyncJob = {
             ...job,
@@ -684,6 +687,18 @@ function buildTx(store: InMemoryStore): Tx {
             error: error ?? j.error,
             completedAt: status === 'completed' ? now() : j.completedAt,
             lockedUntil: null,
+          })
+        }
+      },
+      async reschedule(id: string, runAfter: Date, error?: string): Promise<void> {
+        const j = store.asyncJobs.get(id)
+        if (j) {
+          store.asyncJobs.set(id, {
+            ...j,
+            status: 'pending',
+            runAfter,
+            lockedUntil: null,
+            error: error ?? j.error,
           })
         }
       },

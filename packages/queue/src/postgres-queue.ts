@@ -44,8 +44,6 @@ export class PostgresQueue implements QueuePort {
   private stopped = false
   /** Active handler promises for in-flight jobs. */
   private readonly inFlight = new Set<Promise<void>>()
-  /** Job ID -> earliest eligible retry timestamp (ms since epoch). */
-  private readonly retryAt = new Map<string, number>()
 
   constructor(options: PostgresQueueOptions) {
     this.db = options.db
@@ -87,6 +85,8 @@ export class PostgresQueue implements QueuePort {
   }
 
   async runOnce(): Promise<number> {
+    // Dequeue only returns jobs whose run_after IS NULL OR run_after <= now(),
+    // so backoff is now enforced durably in the database (no in-memory map needed).
     const dequeued = await this.db.transaction((tx) =>
       tx.asyncJobs.dequeue({
         appId: this.appId,
@@ -97,24 +97,8 @@ export class PostgresQueue implements QueuePort {
 
     if (dequeued.length === 0) return 0
 
-    const now = Date.now()
-    const toProcess: AsyncJob[] = []
-
-    // Split: eligible to run now vs not yet eligible (backoff still active)
-    for (const job of dequeued) {
-      const eligibleAt = this.retryAt.get(job.id) ?? 0
-      if (now >= eligibleAt) {
-        toProcess.push(job)
-      } else {
-        // Release back to pending so the next poll can reconsider it
-        await this.db.transaction((tx) => tx.asyncJobs.updateStatus(job.id, 'pending'))
-      }
-    }
-
-    if (toProcess.length === 0) return 0
-
     // Process all eligible jobs concurrently, track in-flight
-    const promises = toProcess.map((job) => {
+    const promises = dequeued.map((job) => {
       let p: Promise<void>
       p = this._processJob(job).finally(() => {
         this.inFlight.delete(p)
@@ -124,7 +108,7 @@ export class PostgresQueue implements QueuePort {
     })
 
     await Promise.allSettled(promises)
-    return toProcess.length
+    return dequeued.length
   }
 
   private async _processJob(job: AsyncJob): Promise<void> {
@@ -136,7 +120,6 @@ export class PostgresQueue implements QueuePort {
       }
       await handler(job)
       await this.db.transaction((tx) => tx.asyncJobs.updateStatus(job.id, 'completed'))
-      this.retryAt.delete(job.id)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
 
@@ -144,13 +127,12 @@ export class PostgresQueue implements QueuePort {
       if (job.attempts >= job.maxAttempts) {
         // All attempts exhausted: move to dead letter
         await this.db.transaction((tx) => tx.asyncJobs.updateStatus(job.id, 'dead', msg))
-        this.retryAt.delete(job.id)
       } else {
-        // Schedule retry with exponential backoff + jitter
+        // Reschedule with durable exponential backoff stored in the database.
+        // All workers respect this delay - no in-memory map needed.
         const delay = backoffMs(job.attempts, this.backoffBase, 60_000)
-        this.retryAt.set(job.id, Date.now() + delay)
-        // Put back as pending so it can be dequeued after the delay
-        await this.db.transaction((tx) => tx.asyncJobs.updateStatus(job.id, 'pending', msg))
+        const runAfter = new Date(Date.now() + delay)
+        await this.db.transaction((tx) => tx.asyncJobs.reschedule(job.id, runAfter, msg))
       }
     }
   }

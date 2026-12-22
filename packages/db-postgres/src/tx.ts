@@ -728,10 +728,16 @@ export function buildTx(runner: QueryRunner): Tx {
       async enqueue(data: EnqueueJobData): Promise<AsyncJob> {
         const rows = await runner.query(
           `INSERT INTO ${S}.fg_async_jobs
-            (app_id, job_type, payload, max_attempts)
-           VALUES ($1, $2, $3, $4)
+            (app_id, job_type, payload, max_attempts, run_after)
+           VALUES ($1, $2, $3, $4, $5)
            RETURNING *`,
-          [data.appId, data.jobType, JSON.stringify(data.payload), data.maxAttempts ?? 3],
+          [
+            data.appId,
+            data.jobType,
+            JSON.stringify(data.payload),
+            data.maxAttempts ?? 3,
+            data.runAfter ?? null,
+          ],
         )
         return mapAsyncJob(requireRow(rows, 'enqueue job'))
       },
@@ -753,6 +759,7 @@ export function buildTx(runner: QueryRunner): Tx {
         const appIdParam = appId ?? null
 
         // Atomic dequeue: SELECT ... FOR UPDATE SKIP LOCKED then UPDATE
+        // Only dequeue jobs whose run_after is null or already due (durable backoff).
         const rows = await runner.query(
           `UPDATE ${S}.fg_async_jobs
            SET status = 'processing',
@@ -763,6 +770,7 @@ export function buildTx(runner: QueryRunner): Tx {
              WHERE status = 'pending'
                AND ($1::text IS NULL OR app_id = $1)
                AND (locked_until IS NULL OR locked_until < now())
+               AND (run_after IS NULL OR run_after <= now())
                ${jobTypeClause}
              ORDER BY created_at
              LIMIT $2
@@ -783,6 +791,18 @@ export function buildTx(runner: QueryRunner): Tx {
                locked_until = NULL
            WHERE id = $3`,
           [status, error ?? null, id],
+        )
+      },
+
+      async reschedule(id: string, runAfter: Date, error?: string): Promise<void> {
+        await runner.query(
+          `UPDATE ${S}.fg_async_jobs
+           SET status = 'pending',
+               run_after = $1,
+               locked_until = NULL,
+               error = COALESCE($2, error)
+           WHERE id = $3`,
+          [runAfter, error ?? null, id],
         )
       },
     },

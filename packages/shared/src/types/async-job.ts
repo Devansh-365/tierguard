@@ -16,6 +16,13 @@ export interface AsyncJob {
   readonly attempts: number
   readonly maxAttempts: number
   readonly lockedUntil: Date | null
+  /**
+   * Earliest time this job may be dequeued.
+   * When null the job is immediately eligible.
+   * Used for durable retry backoff: the queue sets this on failure so any
+   * worker (not just the one that failed) respects the delay.
+   */
+  readonly runAfter: Date | null
   /** Resumable sweep chunk cursor state */
   readonly cursorState: Record<string, unknown> | null
   readonly error: string | null
@@ -28,6 +35,8 @@ export interface EnqueueJobData {
   jobType: AsyncJobType
   payload: Record<string, unknown>
   maxAttempts?: number
+  /** Earliest time this job may be dequeued. Null means immediately eligible. */
+  runAfter?: Date
 }
 
 export interface DequeueOptions {

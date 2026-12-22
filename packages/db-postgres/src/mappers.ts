@@ -214,6 +214,7 @@ export function mapAsyncJob(row: DbRow): AsyncJob {
     attempts: num(row.attempts),
     maxAttempts: num(row.max_attempts),
     lockedUntil: maybeDate(row.locked_until),
+    runAfter: maybeDate(row.run_after),
     cursorState: (row.cursor_state as Record<string, unknown> | null) ?? null,
     error: maybeStr(row.error),
     createdAt: asDate(row.created_at),
