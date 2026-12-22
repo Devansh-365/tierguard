@@ -1,8 +1,8 @@
-import { ArrowRight, ArrowUpRight } from '@phosphor-icons/react/dist/ssr'
+import { ArrowRight } from '@phosphor-icons/react/dist/ssr'
 import { DemoPanel } from '../components/DemoPanel'
 import { Band } from '../components/ui'
 
-const DOCS = 'https://tierguard-docs.vercel.app'
+const DOCS = '/docs'
 
 const HARD = [
   ['Google or GitHub login', 'Same OAuth account ID'],
@@ -142,8 +142,8 @@ export default function LandingPage() {
             <a href="#demo" className="btn btn-primary">
               Try to farm it <ArrowRight size={15} weight="bold" />
             </a>
-            <a href={DOCS} className="btn btn-secondary" target="_blank" rel="noreferrer">
-              Read the docs <ArrowUpRight size={14} weight="bold" />
+            <a href={DOCS} className="btn btn-secondary">
+              Read the docs <ArrowRight size={14} weight="bold" />
             </a>
           </div>
         </div>
@@ -268,8 +268,8 @@ export default function LandingPage() {
             <a href="#demo" className="btn btn-secondary">
               Try the demo again
             </a>
-            <a href={DOCS} className="btn btn-primary" target="_blank" rel="noreferrer">
-              Read the docs <ArrowUpRight size={14} weight="bold" />
+            <a href={DOCS} className="btn btn-primary">
+              Read the docs <ArrowRight size={14} weight="bold" />
             </a>
           </div>
         </div>

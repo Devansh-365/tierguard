@@ -129,11 +129,11 @@ await recordSpend({ db, appId: 'my-app', externalId: user.id, benefitType: 'cred
 ```
 
 Using something other than Better Auth? There is a quickstart for each:
-[Auth.js](https://tierguard-docs.vercel.app/docs/quickstart/authjs) ·
-[Supabase Auth](https://tierguard-docs.vercel.app/docs/quickstart/supabase) ·
-[Clerk](https://tierguard-docs.vercel.app/docs/quickstart/clerk) ·
-[Express and Fastify](https://tierguard-docs.vercel.app/docs/quickstart/express) ·
-[any language over HTTP](https://tierguard-docs.vercel.app/docs/quickstart/http-api)
+[Auth.js](https://tierguard.vercel.app/docs/quickstart/authjs) ·
+[Supabase Auth](https://tierguard.vercel.app/docs/quickstart/supabase) ·
+[Clerk](https://tierguard.vercel.app/docs/quickstart/clerk) ·
+[Express and Fastify](https://tierguard.vercel.app/docs/quickstart/express) ·
+[any language over HTTP](https://tierguard.vercel.app/docs/quickstart/http-api)
 
 ## Start in shadow mode
 
@@ -151,7 +151,7 @@ The report lists who would have been held or denied and which groups of accounts
 - **No raw personal data in the database.** Emails, IP addresses and card fingerprints are stored as keyed hashes, never as plain text.
 - **Sign-ups keep working if it breaks.** If scoring errors or times out, the sign-up goes through by default. Set `failureMode: 'closed'` if you would rather block.
 - **The browser script asks first.** It collects nothing until you call it with `consent: true`.
-- **Decisions can be explained.** Every decision keeps its reasons, so you can tell a user why they were held. See [privacy](https://tierguard-docs.vercel.app/docs/privacy).
+- **Decisions can be explained.** Every decision keeps its reasons, so you can tell a user why they were held. See [privacy](https://tierguard.vercel.app/docs/privacy).
 - **It's quick.** On a laptop with local Postgres and 20 requests at once, scoring a sign-up took 15 ms at the median and `guard()` took 2 ms. Full numbers are in [bench/README.md](bench/README.md).
 
 ## Works with
@@ -166,7 +166,7 @@ The report lists who would have been held or denied and which groups of accounts
 
 ## For AI agents
 
-The MCP server lets your coding agent answer questions about your own data: "why was this account held?", "show me the groups frozen this week", "what would shadow mode have blocked?". Actions that change something, like approving an appeal, banning a group or adjusting credits, need a second confirming call before they run. Setup is in [the MCP guide](https://tierguard-docs.vercel.app/docs/mcp-setup).
+The MCP server lets your coding agent answer questions about your own data: "why was this account held?", "show me the groups frozen this week", "what would shadow mode have blocked?". Actions that change something, like approving an appeal, banning a group or adjusting credits, need a second confirming call before they run. Setup is in [the MCP guide](https://tierguard.vercel.app/docs/mcp-setup).
 
 Four agent skills cover setup, looking into a flagged group, explaining a decision and tuning the credit rules. They live in [`skills/`](skills).
 
@@ -211,7 +211,7 @@ The integration tests need a real Postgres:
 DATABASE_URL=postgres://user:pass@localhost:5432/tgtest pnpm --filter @tierguard/integration-tests test
 ```
 
-The design, with diagrams, is in [docs/architecture.html](docs/architecture.html). Decisions and their trade-offs are in [docs/adr](docs/adr). Full docs: [tierguard-docs.vercel.app](https://tierguard-docs.vercel.app/docs).
+The design, with diagrams, is in [docs/architecture.html](docs/architecture.html). Decisions and their trade-offs are in [docs/adr](docs/adr). Full docs: [tierguard-docs.vercel.app](https://tierguard.vercel.app/docs).
 
 ## License
 

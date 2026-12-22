@@ -1,0 +1,279 @@
+/*
+ * tierguard docs theme. Same tokens as the landing page (apps/web/app/globals.css):
+ * warm off-white, white surfaces, hairline borders, dashed guide lines, one rose accent,
+ * Geist for text and Geist Mono for labels and code.
+ */
+
+:root {
+  --bg: #f8f8f6;
+  --surface: #ffffff;
+  --sunken: #f3f3f0;
+  --border: #e4e5e1;
+  --border-strong: #d4d5d0;
+  --guide: #d9dad5;
+  --ink: #141413;
+  --text: #484946;
+  --muted: #6b6c6a;
+  --faint: #a0a09c;
+  --accent: #d6345a;
+  --accent-hover: #bf2a4d;
+  --accent-ink: #b42347;
+  --accent-bg: #fdf1f4;
+  --accent-line: #f6c9d4;
+  --safe: #1f7a45;
+
+  /* Fumadocs reads these. */
+  --color-fd-background: var(--bg);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--sunken);
+  --color-fd-muted-foreground: var(--muted);
+  --color-fd-card: var(--surface);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-popover: var(--surface);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-secondary: var(--surface);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: var(--sunken);
+  --color-fd-accent-foreground: var(--ink);
+  --color-fd-border: var(--border);
+  --color-fd-ring: var(--accent);
+  --color-fd-primary: var(--accent-ink);
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-info: #2b6cb0;
+  --color-fd-warning: #b7791f;
+  --color-fd-error: var(--accent-ink);
+  --color-fd-success: var(--safe);
+  --color-fd-idea: #6b46c1;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--accent-line);
+}
+
+/* ---------- Header and wordmark ---------- */
+
+.tg-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+#nd-nav,
+#nd-subnav {
+  background: rgba(248, 248, 246, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ---------- Guide lines ---------- */
+
+/* The sidebar and the table of contents are bounded by dashed guides, like the landing page frame. */
+#nd-sidebar {
+  background: var(--bg);
+  border-right: 1px dashed var(--guide) !important;
+}
+
+#nd-toc {
+  border-left: 1px dashed var(--guide);
+}
+
+/* ---------- Sidebar ---------- */
+
+#nd-sidebar a,
+#nd-sidebar button {
+  font-size: 14px;
+  color: var(--text);
+  border-radius: 6px;
+}
+
+#nd-sidebar a:hover,
+#nd-sidebar button:hover {
+  color: var(--ink);
+  background: var(--sunken);
+}
+
+/* Active page: rose text on a pale rose wash, the landing page's accent treatment. */
+#nd-sidebar a[data-active="true"] {
+  color: var(--accent-ink);
+  background: var(--accent-bg);
+  font-weight: 500;
+}
+
+/* Section separators read as small uppercase mono labels. */
+#nd-sidebar p {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Table of contents ---------- */
+
+#toc-title,
+#nd-toc-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#toc-title svg {
+  display: none;
+}
+
+#toc-title {
+  padding-left: 12px;
+}
+
+#nd-toc a {
+  font-size: 13px;
+}
+
+#nd-toc a[data-active="true"] {
+  color: var(--accent-ink);
+}
+
+/* ---------- Page body ---------- */
+
+#nd-page h1 {
+  font-size: clamp(30px, 4vw, 40px);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+#nd-page .prose {
+  --tw-prose-body: var(--text);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-links: var(--ink);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-code: var(--ink);
+  --tw-prose-th-borders: var(--border-strong);
+  --tw-prose-td-borders: var(--border);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+#nd-page .prose :where(p, li) {
+  text-wrap: pretty;
+}
+
+#nd-page .prose :where(h2, h3, h4) {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+#nd-page .prose h2 {
+  font-size: 24px;
+  padding-top: 28px;
+  border-top: 1px dashed var(--guide);
+}
+
+#nd-page .prose h3 {
+  font-size: 18px;
+}
+
+/* Links: ink text with a rose underline that darkens on hover. */
+#nd-page .prose a:not([data-card]) {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-color: var(--accent-line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+#nd-page .prose a:not([data-card]):hover {
+  text-decoration-color: var(--accent);
+}
+
+/* Heading self-links stay plain: no fill, no underline. */
+#nd-page .prose :is(h1, h2, h3, h4, h5, h6) a {
+  background: transparent !important;
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+/* Inline code: mono on the sunken tone, hairline border. */
+#nd-page .prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--sunken);
+}
+
+/* Code blocks: a white card with a hairline border, like the landing page code window. */
+#nd-page figure.shiki {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(20, 20, 19, 0.03);
+}
+
+#nd-page figure.shiki pre,
+#nd-page figure.shiki code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* Tables: hairlines, mono uppercase headers. */
+#nd-page .prose table {
+  font-size: 14px;
+}
+
+#nd-page .prose th {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Cards (quickstart grids). */
+#nd-page [data-card] {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: 8px;
+}
+
+#nd-page [data-card]:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+/* "Live demo" sits with the sidebar links and goes back to the landing page. */
+.tg-navlink {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  font-size: 14px;
+  color: var(--text);
+}

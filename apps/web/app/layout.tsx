@@ -1,4 +1,4 @@
-import { ArrowUpRight } from '@phosphor-icons/react/dist/ssr'
+import { ArrowRight } from '@phosphor-icons/react/dist/ssr'
 import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
 import type { ReactNode } from 'react'
@@ -11,7 +11,7 @@ export const metadata = {
     'Open-source TypeScript library that links free sign-ups sharing a card, Google login, phone or inbox, and freezes the free credits on the copies.',
 }
 
-const DOCS = 'https://tierguard-docs.vercel.app'
+const DOCS = '/docs'
 const NAV = [
   { href: '#demo', label: 'Demo' },
   { href: '#how', label: 'How it works' },
@@ -44,11 +44,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </div>
             <a
               href={DOCS}
-              target="_blank"
-              rel="noreferrer"
               className="btn btn-primary btn-sm ml-auto md:ml-0"
             >
-              Docs <ArrowUpRight size={13} weight="bold" />
+              Docs <ArrowRight size={13} weight="bold" />
             </a>
           </nav>
         </header>
