@@ -1,0 +1,167 @@
+# freemium-guard Documentation
+
+> Full documentation for freemium-guard. Protect your SaaS free tier from abuse.
+
+---
+
+## Home
+
+freemium-guard detects free-tier abuse by scoring account signals, clustering accounts that share
+hard identity signals (OAuth sub, card fingerprint, verified phone, normalized email), and enforcing
+credit limits before they reach your AI routes.
+
+It runs entirely in your own Postgres database. No external API key required. No telemetry.
+Shadow mode on by default.
+
+### What it does
+
+When a user signs up, freemium-guard collects device signals from the browser, scores them
+against a configurable signal catalogue, and places the account into a cluster with other
+accounts that share hard signals (OAuth sub, card fingerprint, verified phone, normalized email).
+
+If a cluster grows beyond the cap you configure, new joiners receive a hold decision until
+a human reviews them. Accounts in deny or hold can appeal.
+
+Credit limits are enforced atomically before each AI request. Spent credits are never charged
+back. Credits for accounts in a flagged cluster freeze immediately and clawback automatically
+after 48 hours unless the user appeals.
+
+### Install
+
+pnpm add @freemium-guard/adapter-better-auth
+npx freemium-guard init
+
+### Score tiers
+
+- 0-39: allow (full benefit)
+- 40-59: allow_reduced (reduced benefit)
+- 60-79: step_up (phone OTP or card auth required)
+- 80-89: hold (human review pending)
+- 90-100: deny (blocked)
+
+---
+
+## Quickstart with Better Auth
+
+3 steps with DATABASE_URL set.
+
+Step 1: pnpm add @freemium-guard/adapter-better-auth
+Step 2: npx freemium-guard init
+Step 3: Add freemiumGuard() to your betterAuth plugins array.
+
+Code:
+
+  import { betterAuth } from 'better-auth'
+  import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+  import { db } from './lib/db'
+
+  export const auth = betterAuth({
+    plugins: [
+      freemiumGuard({
+        db,
+        config: { hmacSecret: process.env.FG_HMAC_SECRET!, appId: 'my-app', mode: 'shadow' },
+      }),
+    ],
+  })
+
+From scratch is 5-6 steps: create Next.js app, install deps, set DATABASE_URL, run Better Auth
+migrations, run freemium-guard init, add the plugin.
+
+---
+
+## Concepts
+
+Signals are hard (OAuth sub, card fingerprint, verified phone, normalized email, Stytch visitor ID)
+or soft (device cookie, browser fingerprint, IP, ASN, bot verdict). Only hard signals trigger cluster
+merges. Soft signals alone never reach deny or hold.
+
+Scoring uses noisy-OR per category with caps (IDENTITY 60, DEVICE 30, NETWORK 20, BEHAVIOUR 20,
+PAYMENT 25, EMAIL 15). Worked example - low risk: normalized email (0.10), no canvas match (0.00),
+residential IP (0.05) = total 15 = allow. High risk: canvas 12 matches (0.70), data-center ASN (0.60),
+disposable email (0.50) = device 30 + network 20 + identity 50 = 100 = deny.
+
+Clusters group accounts by hard signals using union-find. Cap default: 50. Over-cap joiners get hold.
+
+Credits: grant amounts per tier are configurable. recordSpend() uses an atomic SQL decrement that
+rejects if remaining < cost, so credits can never go negative. Grants for a flagged cluster freeze
+immediately. Frozen grants clawback after 48h unless appealed.
+
+---
+
+## Guard in AI Routes
+
+  const result = await guard({ db, appId, accountId: user.id, benefitType: 'credits', cost: 1 })
+  if (!result.allowed) return Response.json({ error: 'Insufficient credits' }, { status: 402 })
+  const output = await callAIModel(input)
+  await recordSpend({ db, appId, accountId: user.id, benefitType: 'credits', amount: 1 })
+
+---
+
+## CLI Reference
+
+  fg init                    - Interactive setup wizard
+  fg migrate                 - Run pending migrations
+  fg shadow-report           - Decision summary for shadow mode
+  fg account inspect <id>    - Show account signals and decisions
+  fg account override <id>   - Override tier for an account
+  fg cluster list            - List clusters by status
+  fg cluster inspect <id>    - Show cluster members and decisions
+  fg cluster split <id>      - Emergency split
+  fg cluster approve <id>    - Approve a held cluster
+  fg cluster ban <id>        - Ban all accounts in a cluster
+  fg grants list             - List grants
+  fg grants unfreeze <id>    - Unfreeze a grant
+  fg add review-queue        - Copy ReviewQueue component into project
+  fg doctor                  - Check installation health
+  fg generate hmac-secret    - Generate a secure HMAC secret
+  fg sweep                   - Run maintenance (freeze, clawback, recheck)
+
+---
+
+## MCP Server Setup
+
+Add to .claude/settings.json:
+
+  {
+    "mcpServers": {
+      "freemium-guard": {
+        "command": "npx",
+        "args": ["@freemium-guard/mcp"],
+        "env": { "DATABASE_URL": "postgres://...", "FG_MCP_SCOPES": "read" }
+      }
+    }
+  }
+
+This is the operational MCP with database access. The docs MCP (no database) is at
+https://freemium-guard.dev/mcp and uses mcp-remote.
+
+Read tools: fg_get_decision, fg_get_account, fg_list_clusters, fg_get_cluster, fg_list_grants, fg_shadow_report.
+Write tools (require scope write + human confirmation): fg_approve_cluster, fg_ban_cluster,
+fg_split_cluster, fg_account_override.
+
+---
+
+## Privacy
+
+freemium-guard never stores raw PII. All identifiers are HMAC-SHA256 hashed. The host app
+owns raw PII. Gate init() on user consent. GDPR requires consent for fingerprinting under
+ePrivacy Directive. India DPDP requires explicit consent from 13 May 2027.
+
+---
+
+## Self-hosting
+
+Requires Postgres 14+. PgBouncer must run in session mode. Use createPostgresDatabase() with
+a pg Pool for connection pooling. Single-phase evaluate is default. Enable twoPhase: true for
+>1000 signups/min with @freemium-guard/queue.
+
+---
+
+## FAQ
+
+- Does it block legitimate users? Can have false positives. Run shadow mode first.
+- Can users appeal? Yes, via fileAppeal() or fg CLI.
+- Works with serverless? Yes, Vercel Queues and Inngest supported for queue worker.
+- Browser SDK required? No, it is optional.
+- Database unreachable? failureMode: 'open' (default) or 'closed'.
+- Multi-tenant? Yes, use appId to separate tenants.

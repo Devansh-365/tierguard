@@ -1,0 +1,65 @@
+<!-- Template: verification-needed.html -->
+<!-- Review with your legal counsel before use. Replace all {{placeholders}}. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Verify your identity to unlock your free credits</title>
+  </head>
+  <body
+    style="
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: #f7f5f0;
+      margin: 0;
+      padding: 24px;
+    "
+  >
+    <div
+      style="
+        max-width: 540px;
+        margin: 0 auto;
+        background: #fffdf9;
+        border: 1px solid #e3dfd5;
+        border-radius: 12px;
+        padding: 32px;
+      "
+    >
+      <h1 style="font-size: 20px; margin: 0 0 16px; color: #1d1c1a">
+        One more step to unlock your free credits
+      </h1>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        Hi {{name}},
+      </p>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        To protect the quality of our service for everyone, we ask new accounts to verify
+        their identity before we release free credits. This takes about 60 seconds.
+      </p>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        You can verify by:
+      </p>
+      <ul style="color: #3a3833; line-height: 2; padding-left: 20px; margin: 0 0 24px">
+        <li>Entering a phone number and confirming the OTP code we send, or</li>
+        <li>Adding a payment method (you will not be charged)</li>
+      </ul>
+      <a
+        href="{{verification_url}}"
+        style="
+          display: inline-block;
+          background: #2f5d50;
+          color: #fff;
+          padding: 10px 20px;
+          border-radius: 6px;
+          text-decoration: none;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+        "
+      >
+        Verify my identity
+      </a>
+      <p style="color: #888; font-size: 13px; margin: 0">
+        This link expires in {{expiry_hours}} hours. After that, contact {{support_email}}.
+      </p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,78 @@
+---
+title: Privacy and Consent
+description: How freemium-guard handles personal data. Guidance for GDPR and India DPDP compliance. Not legal advice.
+---
+
+This page explains how freemium-guard handles personal data and what you need to implement
+to comply with GDPR and the India DPDP Act. It is not legal advice. Review these notes
+with your own legal counsel.
+
+## What freemium-guard stores
+
+freemium-guard never stores raw PII. All identifiers are hashed with HMAC-SHA256 before they
+reach the database:
+
+| Data | What is stored |
+|---|---|
+| Email address | HMAC-SHA256 of the normalized (lowercased, dot-stripped) address |
+| Phone number | HMAC-SHA256 of the E.164-formatted number |
+| Canvas fingerprint | SHA-256 of the canvas rendering output |
+| IP address | Not stored (only used for scoring during evaluate()) |
+| Device cookie | An opaque random ID set server-side, never read by the browser SDK |
+
+The host app owns all raw PII. freemium-guard stores only hashed signal values and an opaque
+`external_id` that maps to the host app's user ID.
+
+## Consent requirements
+
+**GDPR (EU/UK):** Browser fingerprinting and cookie setting require consent under ePrivacy
+Directive Article 5(3) in most EU member states. Call `init({ consent: false })` until the
+user has accepted your cookie consent banner, then call `init({ consent: true })` after.
+
+**India DPDP Act:** India has no legitimate-interest ground. Explicit consent is mandatory
+from 13 May 2027 with a minimum 1-year consent log retention. Gate `init()` on DPDP consent.
+
+The browser SDK collects nothing when `consent` is `false` or when `init()` has not been
+called.
+
+## Consent code pattern
+
+```ts
+import { init } from '@freemium-guard/browser-sdk'
+
+// In your consent banner handler:
+async function onConsentAccepted() {
+  await init({ consent: true })
+}
+
+// On page load, check stored consent:
+const hasConsent = localStorage.getItem('fg_consent') === 'true'
+if (hasConsent) {
+  await init({ consent: true })
+}
+```
+
+## Retention
+
+The default retention period is 12 months. freemium-guard uses partitioned tables and drops
+old partitions automatically. Set `retentionDays` in your config to change the period.
+
+## Right to erasure
+
+To delete all data for a user:
+
+```bash
+fg account delete <externalId>
+```
+
+Or use the MCP write tool `fg_delete_account` from your coding agent.
+
+## Data residency
+
+freemium-guard runs entirely in your Postgres instance. Data never leaves your infrastructure.
+
+## Consent templates
+
+Ready-to-use consent text in English and Hindi is in `templates/legal/` of the freemium-guard
+repository. These templates are for reference only. Review them with your legal counsel before
+using them in production.

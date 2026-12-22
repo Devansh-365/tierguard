@@ -1,0 +1,102 @@
+---
+title: HTTP API for Other Languages
+description: Use the freemium-guard HTTP server from Python, Go, Rails, Laravel, or any other backend.
+---
+
+The optional `@freemium-guard/server` package exposes a Hono HTTP API with an OpenAPI 3.1 spec.
+Run it as a sidecar next to your app server.
+
+## Start the server
+
+```bash
+DATABASE_URL=postgres://... \
+FG_HMAC_SECRET=... \
+FG_API_KEYS='{"read":["rk_your_read_key"],"write":["wk_your_write_key"]}' \
+npx freemium-guard-server
+```
+
+The server starts on port 3101 by default. Set `PORT` to change it.
+
+## Evaluate a sign-up (curl)
+
+```bash
+curl -X POST http://localhost:3101/evaluate \
+  -H "Authorization: Bearer wk_your_write_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "my-app",
+    "externalId": "user_123",
+    "email": "user@example.com",
+    "ipAddress": "1.2.3.4",
+    "fingerprintHash": "abc123..."
+  }'
+```
+
+Response:
+
+```json
+{
+  "decisionId": "d_...",
+  "tier": "allow",
+  "score": 12,
+  "reasons": [],
+  "grantPlan": {
+    "benefitType": "credits",
+    "amount": 100,
+    "delaySeconds": 0
+  }
+}
+```
+
+## Check credits before an AI call (curl)
+
+```bash
+curl -X POST http://localhost:3101/guard \
+  -H "Authorization: Bearer wk_your_write_key" \
+  -H "Content-Type: application/json" \
+  -d '{"appId":"my-app","accountId":"acc_123","benefitType":"credits","cost":1}'
+```
+
+Response when allowed:
+
+```json
+{ "allowed": true, "remaining": 99 }
+```
+
+Response when credits are exhausted:
+
+```json
+{ "allowed": false, "reason": "insufficient_credits", "remaining": 0 }
+```
+
+## Python example
+
+```python
+import httpx
+
+FG_BASE = "http://localhost:3101"
+FG_KEY = "wk_your_write_key"
+
+def evaluate_signup(external_id: str, email: str) -> dict:
+    r = httpx.post(
+        f"{FG_BASE}/evaluate",
+        headers={"Authorization": f"Bearer {FG_KEY}"},
+        json={"appId": "my-app", "externalId": external_id, "email": email},
+    )
+    r.raise_for_status()
+    return r.json()
+
+def guard_credits(account_id: str, cost: int = 1) -> bool:
+    r = httpx.post(
+        f"{FG_BASE}/guard",
+        headers={"Authorization": f"Bearer {FG_KEY}"},
+        json={"appId": "my-app", "accountId": account_id, "benefitType": "credits", "cost": cost},
+    )
+    r.raise_for_status()
+    return r.json()["allowed"]
+```
+
+## OpenAPI spec
+
+The server publishes an OpenAPI 3.1 spec at `/openapi.json`. Import it into Postman,
+Insomnia, or any OpenAPI client.

@@ -1,0 +1,118 @@
+---
+title: Concepts
+description: How freemium-guard scores signals, clusters accounts, and enforces credit limits.
+---
+
+## Signals: strong vs weak
+
+A signal is any piece of evidence about an account. Signals are classified as hard or soft.
+
+**Hard signals** are deterministic identifiers that reliably link accounts. Only hard signals trigger cluster merges via the union-find structure.
+
+- OAuth sub (from Google, GitHub, etc.)
+- Card fingerprint (from Stripe or Razorpay)
+- Normalized email hash (SHA-256 of lowercase, dot-stripped address)
+- Verified phone hash (E.164 format, via OTP)
+- Stytch visitor ID
+
+**Soft signals** are probabilistic evidence:
+
+- Canvas fingerprint (identical devices produce identical values, but devices can share hardware)
+- IP address (CGNAT can put thousands of users behind a single IPv4)
+- WebGL renderer string
+- Audio fingerprint
+- Screen geometry
+
+A single soft signal never reaches the `deny` or `hold` tier. The scoring model requires a
+combination of signals above the linkage gate before it assigns a high risk tier.
+
+## Scoring
+
+Each signal has a confidence weight (0 to 1) and a category. The score for a category is
+the noisy-OR combination of its signal weights, multiplied by 100 and capped at the category
+maximum.
+
+**Worked example 1: low risk**
+
+A user signs up with a Gmail address, no prior canvas match, residential IP.
+
+| Signal | Weight | Category |
+|---|---|---|
+| Normalized email | 0.10 | Identity |
+| Canvas (no match) | 0.00 | Device |
+| Residential IP | 0.05 | Network |
+
+Identity score: 10. Device score: 0. Network score: 5. Total: 15. Tier: `allow`.
+
+**Worked example 2: high risk**
+
+A user signs up with the same canvas fingerprint as 12 existing accounts. IP is a data-center
+ASN known for VPNs. Email matches a known disposable domain pattern.
+
+| Signal | Weight | Category |
+|---|---|---|
+| Canvas (12 matches) | 0.70 | Device |
+| Data-center ASN | 0.60 | Network |
+| Disposable email pattern | 0.50 | Identity |
+
+Device score: 70 (capped at 30). Network score: 60 (capped at 20). Identity score: 50.
+Total: 100. Tier: `deny`.
+
+## Tiers
+
+| Score range | Tier | Default action |
+|---|---|---|
+| 0-39 | allow | Issue full benefit grant |
+| 40-59 | allow_reduced | Issue reduced benefit grant |
+| 60-79 | step_up | Require phone OTP or card auth |
+| 80-89 | hold | Queue for human review |
+| 90-100 | deny | Block account creation |
+
+Tier boundaries are defined in the shared constants and are not configurable at runtime. The cluster cap (`FreemiumGuardConfig.scoring.clusterCap`) and other scoring parameters are configurable.
+
+## Cluster model
+
+Accounts that share at least one hard signal are grouped into a cluster. The cluster uses a
+union-find data structure so it merges incrementally as new hard signals are discovered.
+
+New accounts that join an oversized cluster (default cap: 50 members) receive `hold` instead
+of their natural tier. Fresh merges are rechecked after 15 minutes to give the reconciler time
+to run.
+
+## Credit rules
+
+Each tier maps to a grant rule:
+
+```ts
+{
+  allow:          { amount: 100, delaySeconds: 0 },
+  allow_reduced:  { amount: 25, delaySeconds: 0 },
+  step_up:        { amount: 10, delaySeconds: 0, requiresVerification: true },
+  hold:           { amount: 0,  delaySeconds: 0 },
+  deny:           { amount: 0,  delaySeconds: 0 },
+}
+```
+
+Rules are configurable per tier. `delaySeconds` defers the grant release by that many seconds
+(useful for cooling off velocity attacks).
+
+## Freeze and clawback
+
+When a cluster is flagged for review (or exceeds the member cap), all released and pending
+grants for accounts in that cluster are frozen immediately. Frozen grants are reclaimed
+automatically after 48 hours unless the user files an appeal before the deadline.
+
+Spent credits are never charged back. Only the unspent remainder of a grant is eligible for
+clawback.
+
+## Shadow mode
+
+In shadow mode, freemium-guard evaluates every sign-up and logs the decision to `fg_decisions`,
+but it never blocks any user. Shadow mode is the default.
+
+After running in shadow mode, review the shadow report to understand the decision distribution
+before switching to enforce mode:
+
+```bash
+npx fg shadow-report
+```

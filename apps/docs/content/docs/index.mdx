@@ -1,0 +1,55 @@
+---
+title: freemium-guard
+description: Classify sign-up events by abuse risk and enforce credit limits before they reach your database. MIT-licensed, runs in your own Postgres.
+---
+
+freemium-guard detects free-tier abuse by scoring account signals, clustering accounts that share
+hard identity signals (OAuth sub, card fingerprint, verified phone, normalized email), and enforcing
+credit limits before they reach your AI routes.
+
+It runs entirely in your own Postgres database with no dependency on any external service. Shadow mode is on by default, so decisions are recorded without blocking anyone until you are confident in the thresholds.
+
+## What it does
+
+When a user signs up, freemium-guard collects device signals from the browser, scores them
+against a configurable signal catalogue, and places the account into a cluster with other
+accounts that share hard signals (OAuth sub, card fingerprint, verified phone, normalized email).
+
+If a cluster grows beyond the cap you configure, new joiners receive a `hold` decision until
+a human reviews them. Accounts in `deny` or `hold` can appeal.
+
+Credit limits are enforced atomically before each AI request. Spent credits are never charged
+back. Credits for accounts in a flagged cluster freeze immediately and clawback automatically
+after 48 hours unless the user appeals.
+
+## Install
+
+```bash
+pnpm add @freemium-guard/adapter-better-auth
+npx freemium-guard init
+```
+
+See the [Better Auth quickstart](/docs/quickstart/better-auth) for a complete walkthrough.
+
+## Signal types
+
+| Category | Signals | Cap |
+|---|---|---|
+| IDENTITY | OAuth sub, card fingerprint, normalized email, phone, Stripe radar | 60 pts |
+| DEVICE | Device cookie, browser fingerprint, Stytch visitor ID | 30 pts |
+| NETWORK | IP address, IPv6 /64 prefix, ASN, user-agent hash | 20 pts |
+| BEHAVIOUR | Bot detection verdict | 20 pts |
+| PAYMENT | Card BIN + last4 + expiry, billing name + postal code | 25 pts |
+| EMAIL | Email stem similarity | 15 pts |
+
+Scores are noisy-OR summed per category then capped. Weak signals alone never reach `deny`.
+
+## Tiers
+
+| Score | Tier | Behaviour |
+|---|---|---|
+| 0-39 | allow | Full benefit |
+| 40-59 | allow_reduced | Reduced benefit (configurable) |
+| 60-79 | step_up | Phone OTP or card auth required |
+| 80-89 | hold | Human review pending |
+| 90-100 | deny | Blocked |

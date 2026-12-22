@@ -1,0 +1,23 @@
+{
+  "title": "freemium-guard",
+  "pages": [
+    "index",
+    "---Quickstart---",
+    "quickstart/better-auth",
+    "quickstart/authjs",
+    "quickstart/supabase",
+    "quickstart/clerk",
+    "quickstart/express",
+    "quickstart/http-api",
+    "---Reference---",
+    "concepts/index",
+    "guard-ai-routes",
+    "cli-reference",
+    "mcp-setup",
+    "skills-install",
+    "---Operations---",
+    "privacy",
+    "self-hosting",
+    "faq"
+  ]
+}

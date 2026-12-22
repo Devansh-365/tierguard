@@ -1,0 +1,63 @@
+<!-- Template: benefit-reduced.html -->
+<!-- Review with your legal counsel before use. Replace all {{placeholders}}. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Your free credits have been adjusted</title>
+  </head>
+  <body
+    style="
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: #f7f5f0;
+      margin: 0;
+      padding: 24px;
+    "
+  >
+    <div
+      style="
+        max-width: 540px;
+        margin: 0 auto;
+        background: #fffdf9;
+        border: 1px solid #e3dfd5;
+        border-radius: 12px;
+        padding: 32px;
+      "
+    >
+      <h1 style="font-size: 20px; margin: 0 0 16px; color: #1d1c1a">
+        Your free credits have been adjusted
+      </h1>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        Hi {{name}},
+      </p>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        Our systems noticed activity on your account that triggered a review. As a precaution,
+        your free credit balance has been reduced to {{new_amount}} credits.
+      </p>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        If you think this is a mistake, you can appeal this decision. We review all appeals
+        within {{review_days}} business days.
+      </p>
+      <a
+        href="{{appeal_url}}"
+        style="
+          display: inline-block;
+          background: #2f5d50;
+          color: #fff;
+          padding: 10px 20px;
+          border-radius: 6px;
+          text-decoration: none;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+        "
+      >
+        Appeal this decision
+      </a>
+      <p style="color: #888; font-size: 13px; margin: 0">
+        You received this email because you have an account at {{company_name}}.
+        Questions? Reply to this email or contact {{support_email}}.
+      </p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,77 @@
+---
+title: Guard and recordSpend in AI Routes
+description: Use guard() and recordSpend() to enforce credit limits before and after AI calls.
+---
+
+Use `guard()` before an AI call to check whether the account has enough credits.
+Use `recordSpend()` after the AI call completes to deduct the actual cost.
+
+```ts
+import { guard, recordSpend } from '@freemium-guard/credit-policy'
+import { db } from '../lib/db'
+
+export async function POST(request: Request) {
+  const { user } = await getSession(request)
+
+  // Check credits before calling the model
+  const result = await guard({
+    db,
+    appId: 'my-app',
+    accountId: user.id,
+    benefitType: 'credits',
+    cost: 1,
+  })
+
+  if (!result.allowed) {
+    return Response.json(
+      { error: 'Insufficient credits', remaining: result.remainingCredits },
+      { status: 402 },
+    )
+  }
+
+  // Call your AI model
+  const output = await callAIModel(await request.json())
+
+  // Deduct actual cost after the call completes
+  await recordSpend({
+    db,
+    appId: 'my-app',
+    accountId: user.id,
+    benefitType: 'credits',
+    amount: 1,
+  })
+
+  return Response.json({ output })
+}
+```
+
+`guard()` is a read-only check. `recordSpend()` uses an atomic SQL decrement that rejects the
+update when `remaining < cost`, so credits can never go negative. If `guard()` returns
+`allowed: false`, do not call the model.
+
+## Cheaper-model routing
+
+Use `guard()` to route to a cheaper model when the account is on a reduced grant:
+
+```ts
+const result = await guard({
+  db,
+  appId: 'my-app',
+  accountId: user.id,
+  benefitType: 'credits',
+  cost: 1,
+})
+
+const model = result.allowed && result.modelTier === 'standard' ? 'claude-3-5-sonnet' : 'claude-3-haiku'
+```
+
+## Multiple benefit types
+
+You can track different resource types as separate benefit types:
+
+```ts
+await guard({ db, appId: 'my-app', accountId: user.id, benefitType: 'api_calls', cost: 1 })
+await guard({ db, appId: 'my-app', accountId: user.id, benefitType: 'storage_mb', cost: 10 })
+```
+
+Each benefit type has its own grant balance.

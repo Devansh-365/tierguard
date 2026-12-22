@@ -1,0 +1,60 @@
+---
+title: FAQ
+description: Common questions about freemium-guard.
+---
+
+## Does freemium-guard block legitimate users?
+
+It can. Any scoring system has false positives. This is why shadow mode is the default.
+Run in shadow mode for at least a week, review the shadow report, and tune thresholds before
+switching to enforce mode.
+
+The `allow_reduced` tier lets you give a smaller grant rather than blocking outright, which
+reduces the cost of false positives.
+
+## Can a user appeal a decision?
+
+Yes. Users can file an appeal via the `fileAppeal()` function or the CLI. Appeals pause the
+clawback timer and notify your review queue. The appeal flow is documented in the
+[CLI reference](/docs/cli-reference).
+
+## Does it work with serverless functions?
+
+Yes. All operations use standard Postgres queries. The queue worker (`@freemium-guard/queue`)
+supports Vercel Queues and Inngest for serverless environments. For the queue worker you need
+two-phase mode enabled.
+
+## Can I use it without the browser SDK?
+
+Yes. The browser SDK is optional. Without it, freemium-guard evaluates the signals it can
+derive server-side (email, IP, OAuth sub, etc.). Device fingerprinting signals will not
+contribute to the score.
+
+## What happens if the database is unreachable?
+
+`guard()` and `evaluate()` have configurable `failureMode`:
+
+- `failureMode: 'open'` (default): fail open, allow the request
+- `failureMode: 'closed'`: fail closed, block the request
+
+Shadow mode always fails open regardless of `failureMode`.
+
+## Does it support multi-tenant apps?
+
+Yes. Pass `appId` to separate data between tenants. Each `appId` has its own accounts,
+clusters, and grants tables (logically separate via the `app_id` column).
+
+## Can I use it without Better Auth?
+
+Yes. The core packages (`@freemium-guard/core`, `@freemium-guard/credit-policy`) work with
+any auth system. Use the adapters for the auth library you use, or call `evaluate()` directly
+from your own sign-up handler.
+
+## Does it support multi-currency credit limits?
+
+You can track any number of benefit types (credits, api_calls, storage_mb, etc.) independently.
+Each benefit type has its own grant balance and rules.
+
+## How do I report a problem?
+
+Open an issue on GitHub or use the operational MCP server to export relevant decision data.

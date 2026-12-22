@@ -1,0 +1,51 @@
+# freemium-guard
+
+> Protect your SaaS free tier from abuse. MIT-licensed, self-hosted, Postgres-native, no telemetry.
+
+freemium-guard detects free-tier abuse by scoring account signals, clustering accounts that share
+hard identity signals (OAuth sub, card fingerprint, verified phone, normalized email), and enforcing
+credit limits before they reach your AI routes.
+
+## Quickstart
+
+- [Better Auth quickstart](/docs/quickstart/better-auth): Add freemium-guard to a Better Auth app. 3 steps with DATABASE_URL set.
+- [Auth.js quickstart](/docs/quickstart/authjs): Auth.js (NextAuth v5) adapter setup.
+- [Supabase quickstart](/docs/quickstart/supabase): Supabase Auth webhook adapter.
+- [Clerk quickstart](/docs/quickstart/clerk): Clerk webhook adapter.
+- [Express / Fastify quickstart](/docs/quickstart/express): Express middleware and Fastify plugin.
+- [HTTP API for other languages](/docs/quickstart/http-api): Use from Python, Go, Rails, or any HTTP client.
+
+## Reference
+
+- [Concepts](/docs/concepts): Signals, scoring, cluster model, credit rules, freeze and clawback, shadow mode.
+- [Guard in AI routes](/docs/guard-ai-routes): Use guard() and recordSpend() to enforce credits in AI endpoints.
+- [CLI reference](/docs/cli-reference): All fg commands: init, migrate, shadow-report, account, cluster, grants.
+- [MCP server setup](/docs/mcp-setup): Claude Code, Cursor, Codex, Claude Desktop configuration.
+- [Skills and plugins](/docs/skills-install): Install freemium-guard skills for Claude Code, Codex, Cursor, Gemini CLI.
+
+## Operations
+
+- [Privacy and consent](/docs/privacy): How freemium-guard handles PII. GDPR and India DPDP guidance.
+- [Self-hosting](/docs/self-hosting): Postgres requirements, PgBouncer notes, two-phase mode.
+- [FAQ](/docs/faq): Common questions and answers.
+
+## Install
+
+```bash
+pnpm add @freemium-guard/adapter-better-auth
+npx freemium-guard init
+```
+
+## Key API
+
+```ts
+// Evaluate a sign-up
+const decision = await fg.evaluate({ appId, externalId, email, ipAddress, fingerprintHash })
+
+// Guard an AI route
+const result = await guard({ db, appId, accountId: user.id, benefitType: 'credits', cost: 1 })
+if (!result.allowed) return Response.json({ error: 'Insufficient credits' }, { status: 402 })
+
+// Record spend after the AI call completes
+await recordSpend({ db, appId, accountId: user.id, benefitType: 'credits', amount: 1 })
+```

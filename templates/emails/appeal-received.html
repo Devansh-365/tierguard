@@ -1,0 +1,65 @@
+<!-- Template: appeal-received.html -->
+<!-- Review with your legal counsel before use. Replace all {{placeholders}}. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>We received your appeal</title>
+  </head>
+  <body
+    style="
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: #f7f5f0;
+      margin: 0;
+      padding: 24px;
+    "
+  >
+    <div
+      style="
+        max-width: 540px;
+        margin: 0 auto;
+        background: #fffdf9;
+        border: 1px solid #e3dfd5;
+        border-radius: 12px;
+        padding: 32px;
+      "
+    >
+      <h1 style="font-size: 20px; margin: 0 0 16px; color: #1d1c1a">
+        We received your appeal
+      </h1>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        Hi {{name}},
+      </p>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        We have received your appeal (reference: {{appeal_id}}) and have paused any
+        automatic actions on your account while we review it.
+      </p>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 16px">
+        Our team will review your appeal within {{review_days}} business days. We will
+        email you at this address when the review is complete.
+      </p>
+      <p style="color: #3a3833; line-height: 1.6; margin: 0 0 24px">
+        In the meantime, you can check your appeal status at any time:
+      </p>
+      <a
+        href="{{appeal_status_url}}"
+        style="
+          display: inline-block;
+          background: #2f5d50;
+          color: #fff;
+          padding: 10px 20px;
+          border-radius: 6px;
+          text-decoration: none;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+        "
+      >
+        Check appeal status
+      </a>
+      <p style="color: #888; font-size: 13px; margin: 0">
+        Appeal reference: {{appeal_id}}
+      </p>
+    </div>
+  </body>
+</html>

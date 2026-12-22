@@ -1,0 +1,66 @@
+---
+title: Quickstart with Express / Fastify
+description: Add freemium-guard to an Express or Fastify app to guard AI routes.
+---
+
+The Express adapter adds middleware that checks credits before your route handler runs.
+It also ships a Fastify plugin.
+
+## Install
+
+```bash
+pnpm add @freemium-guard/adapter-express @freemium-guard/db-postgres
+npx freemium-guard init
+```
+
+## Express
+
+```ts
+import express from 'express'
+import { guardMiddleware } from '@freemium-guard/adapter-express'
+import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+
+const db = createPostgresDatabase(process.env.DATABASE_URL!)
+
+const app = express()
+app.use(express.json())
+
+app.post(
+  '/api/ai/generate',
+  guardMiddleware({
+    db,
+    appId: 'my-app',
+    mode: 'enforce',
+    getAccountId: (req) => (req as any).user.accountId,
+    cost: 1,
+    benefitType: 'credits',
+  }),
+  async (req, res) => {
+    // req.guardResult is available here
+    res.json({ result: 'Hello from the AI!' })
+  },
+)
+```
+
+When credits are exhausted the middleware responds with 402 Payment Required. In `shadow`
+mode it always calls `next()` regardless of credits.
+
+## Fastify
+
+```ts
+import Fastify from 'fastify'
+import { fastifyFreemiumGuard } from '@freemium-guard/adapter-express'
+import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+
+const db = createPostgresDatabase(process.env.DATABASE_URL!)
+const fastify = Fastify()
+
+await fastify.register(fastifyFreemiumGuard, { db, appId: 'my-app' })
+
+fastify.post('/api/ai/generate', {
+  preHandler: fastify.fg.guard({ cost: 1, benefitType: 'credits' }),
+  handler: async (request, reply) => {
+    return { result: 'Hello from the AI!' }
+  },
+})
+```

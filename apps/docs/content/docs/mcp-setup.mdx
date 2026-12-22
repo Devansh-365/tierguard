@@ -1,0 +1,132 @@
+---
+title: MCP Server Setup
+description: Set up the freemium-guard MCP server for Claude Code, Codex, Cursor, and Claude Desktop.
+---
+
+The freemium-guard MCP server gives your coding agent tools to inspect decisions, accounts,
+clusters, and grants. Write tools (approve, ban, split cluster) are gated behind a separate
+scope and require human confirmation.
+
+This is the **operational MCP server**. It has full access to your database. It is always
+self-hosted. There is a separate docs-only MCP with no database access built into this
+documentation site.
+
+## Claude Code
+
+Add to `.claude/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "freemium-guard": {
+      "command": "npx",
+      "args": ["@freemium-guard/mcp"],
+      "env": {
+        "DATABASE_URL": "postgres://user:pass@localhost:5432/mydb",
+        "FG_MCP_SCOPES": "read"
+      }
+    }
+  }
+}
+```
+
+For write tools (approve, ban, split), add `"write"` to `FG_MCP_SCOPES`:
+
+```json
+"FG_MCP_SCOPES": "read,write"
+```
+
+Write tools show a confirmation prompt before executing.
+
+## Cursor
+
+In Cursor Settings, go to **MCP** and add:
+
+```json
+{
+  "freemium-guard": {
+    "command": "npx",
+    "args": ["@freemium-guard/mcp"],
+    "env": {
+      "DATABASE_URL": "postgres://user:pass@localhost:5432/mydb",
+      "FG_MCP_SCOPES": "read"
+    }
+  }
+}
+```
+
+## Codex (OpenAI)
+
+Add to your Codex config:
+
+```json
+{
+  "mcpServers": {
+    "freemium-guard": {
+      "command": "npx",
+      "args": ["@freemium-guard/mcp"],
+      "env": {
+        "DATABASE_URL": "...",
+        "FG_MCP_SCOPES": "read"
+      }
+    }
+  }
+}
+```
+
+## Claude Desktop
+
+Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "freemium-guard": {
+      "command": "npx",
+      "args": ["@freemium-guard/mcp"],
+      "env": {
+        "DATABASE_URL": "postgres://user:pass@localhost:5432/mydb",
+        "FG_MCP_SCOPES": "read"
+      }
+    }
+  }
+}
+```
+
+## Available tools
+
+### Read tools (scope: read)
+
+| Tool | Description |
+|---|---|
+| `fg_get_decision` | Get a decision by ID with reasons and scores |
+| `fg_get_account` | Get an account with cluster, signals, and grants |
+| `fg_list_clusters` | List clusters by status |
+| `fg_get_cluster` | Get a cluster with all members |
+| `fg_list_grants` | List grants for an account |
+| `fg_shadow_report` | Get the shadow mode decision summary |
+
+### Write tools (scope: write, requires human confirmation)
+
+| Tool | Description |
+|---|---|
+| `fg_approve_cluster` | Approve a held cluster |
+| `fg_ban_cluster` | Ban all accounts in a cluster |
+| `fg_split_cluster` | Emergency split: remove a member into a new cluster |
+| `fg_account_override` | Override the tier for a specific account |
+
+## Docs-only MCP
+
+This documentation site includes a separate MCP server for browsing docs. It has no database
+access. Add it to Claude Code for context-aware docs lookup:
+
+```json
+{
+  "mcpServers": {
+    "freemium-guard-docs": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://freemium-guard.dev/mcp"]
+    }
+  }
+}
+```

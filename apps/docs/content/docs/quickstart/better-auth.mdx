@@ -1,0 +1,167 @@
+---
+title: Quickstart with Better Auth
+description: Add freemium-guard to a Better Auth app. 3 steps with DATABASE_URL set, 5 steps from scratch.
+---
+
+## If you already have DATABASE_URL set
+
+These three steps take under five minutes.
+
+### Step 1. Install
+
+```bash
+pnpm add @freemium-guard/adapter-better-auth
+```
+
+### Step 2. Run the init wizard
+
+```bash
+npx freemium-guard init
+```
+
+The wizard creates the database tables, generates an HMAC secret, and writes the environment
+variable to your `.env.local` file. It does not start in enforce mode.
+
+### Step 3. Add the plugin
+
+```ts
+// auth.ts
+import { betterAuth } from 'better-auth'
+import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+import { db } from './lib/db'
+
+export const auth = betterAuth({
+  plugins: [
+    freemiumGuard({
+      db,
+      config: {
+        hmacSecret: process.env.FG_HMAC_SECRET!,
+        appId: 'my-app',
+        mode: 'shadow',
+      },
+    }),
+  ],
+})
+```
+
+That's it. Every sign-up is now evaluated. Decisions are logged to `fg_decisions`. Nothing is
+blocked yet because `mode` is `shadow`.
+
+---
+
+## From scratch (5 to 6 steps)
+
+### Step 1. Create a Next.js app
+
+```bash
+npx create-next-app@latest my-app
+cd my-app
+```
+
+### Step 2. Install Better Auth and freemium-guard
+
+```bash
+pnpm add better-auth @freemium-guard/adapter-better-auth
+```
+
+### Step 3. Set up Postgres and Better Auth
+
+Create a `.env.local` with your Postgres connection string:
+
+```
+DATABASE_URL=postgres://user:pass@localhost:5432/mydb
+BETTER_AUTH_SECRET=your-secret-here
+BETTER_AUTH_URL=http://localhost:3000
+```
+
+Create `lib/auth.ts`:
+
+```ts
+import { betterAuth } from 'better-auth'
+import { Pool } from 'pg'
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+
+export const auth = betterAuth({
+  database: { db: pool, type: 'postgres' },
+  emailAndPassword: { enabled: true },
+})
+```
+
+### Step 4. Run Better Auth migrations
+
+```bash
+npx better-auth migrate
+```
+
+### Step 5. Run the freemium-guard init wizard
+
+```bash
+npx freemium-guard init
+```
+
+This creates the `freemium_guard` schema tables and writes `FG_HMAC_SECRET` to `.env.local`.
+
+### Step 6. Add the plugin
+
+```ts
+// lib/auth.ts
+import { betterAuth } from 'better-auth'
+import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+import { Pool } from 'pg'
+import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+const db = createPostgresDatabase(process.env.DATABASE_URL!)
+
+export const auth = betterAuth({
+  database: { db: pool, type: 'postgres' },
+  emailAndPassword: { enabled: true },
+  plugins: [
+    freemiumGuard({
+      db,
+      config: {
+        hmacSecret: process.env.FG_HMAC_SECRET!,
+        appId: 'my-app',
+        mode: 'shadow',
+      },
+    }),
+  ],
+})
+```
+
+## Browser SDK (optional but recommended)
+
+Add the browser SDK to your sign-up page to collect device fingerprints before the form
+is submitted:
+
+```ts
+// lib/auth-client.ts
+import { createAuthClient } from 'better-auth/client'
+import { freemiumGuardClient } from '@freemium-guard/adapter-better-auth'
+import { getSignupPayload } from '@freemium-guard/browser-sdk'
+
+export const authClient = createAuthClient({
+  plugins: [freemiumGuardClient({ getPayload: getSignupPayload })],
+})
+```
+
+In your sign-up component, call `init` with consent before the form renders:
+
+```ts
+import { init } from '@freemium-guard/browser-sdk'
+
+// Call after the user accepts your privacy/cookie consent banner
+await init({ consent: true })
+```
+
+## Switch to enforce mode
+
+After running in shadow mode for a week and reviewing the shadow report:
+
+```bash
+npx fg shadow-report
+```
+
+Change `mode: 'shadow'` to `mode: 'enforce'` in your auth config. Sign-ups with a `deny`
+decision will receive HTTP 403. `step_up` decisions will receive 403 with a challenge URL.

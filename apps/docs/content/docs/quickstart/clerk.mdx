@@ -1,0 +1,55 @@
+---
+title: Quickstart with Clerk
+description: Add freemium-guard to a Clerk app using webhook events.
+---
+
+The Clerk adapter verifies incoming Clerk webhook payloads using the svix library and runs
+freemium evaluation on `user.created` events.
+
+## Install
+
+```bash
+pnpm add @freemium-guard/adapter-clerk @freemium-guard/db-postgres svix
+npx freemium-guard init
+```
+
+## Set up the webhook endpoint
+
+```ts
+// app/api/fg/clerk/route.ts
+import { createFreemiumGuard } from '@freemium-guard/core'
+import { createClerkAdapter } from '@freemium-guard/adapter-clerk'
+import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+
+const db = createPostgresDatabase(process.env.DATABASE_URL!)
+
+const fg = createFreemiumGuard({
+  config: {
+    hmacSecret: process.env.FG_HMAC_SECRET!,
+    appId: 'my-app',
+    mode: 'shadow',
+  },
+  db,
+})
+
+const adapter = createClerkAdapter(fg, {
+  appId: 'my-app',
+  signingSecret: process.env.CLERK_WEBHOOK_SECRET!,
+})
+
+export async function POST(req: Request) {
+  return adapter.handler(req)
+}
+```
+
+## Configure the webhook in Clerk
+
+In your Clerk dashboard, go to **Webhooks** and create an endpoint pointing to your URL.
+Subscribe to the `user.created` event. Copy the signing secret (it starts with `whsec_`)
+and set it as `CLERK_WEBHOOK_SECRET`.
+
+## Notes
+
+The adapter verifies `svix-id`, `svix-timestamp`, and `svix-signature` headers. Requests
+with an invalid signature return 400. Timestamps outside the 5-minute tolerance window
+are also rejected.

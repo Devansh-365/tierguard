@@ -1,0 +1,61 @@
+---
+title: Skills and Plugins
+description: Install freemium-guard skills and plugins for Claude Code, Codex, Cursor, and Gemini CLI.
+---
+
+freemium-guard ships agent skills that give your coding agent the context to set up, debug,
+and tune freemium-guard without you writing the prompt every time.
+
+## Install skills (all agents)
+
+```bash
+npx skills add freemium-guard/freemium-guard
+```
+
+This installs all four skills into any agent that supports the Agent Skills standard:
+Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, Windsurf, and 20+ others.
+Skills are read by the agent at task time, not at startup.
+
+## Available skills
+
+| Skill | What it does |
+|---|---|
+| `freemium-guard-setup` | Guides the agent through installation and configuration |
+| `freemium-guard-tune-policy` | Adjusts scoring thresholds and credit rules |
+| `freemium-guard-investigate` | Inspects a specific account or cluster decision |
+| `freemium-guard-explain-decision` | Explains a decision in plain English |
+
+## Claude Code plugin
+
+```bash
+claude plugin marketplace add freemium-guard/freemium-guard
+claude plugin install freemium-guard@freemium-guard
+```
+
+The plugin bundles the four skills and pre-configures the MCP server in a single step.
+
+## Cursor
+
+Submit the repo to cursor.directory by pasting the GitHub URL at cursor.directory/plugins/new.
+Then install via the Cursor plugins panel, or add the MCP server in Cursor Settings > MCP
+(see [MCP Setup](/docs/mcp-setup)).
+
+## Gemini CLI
+
+```bash
+gemini plugin add freemium-guard
+```
+
+Or add the extension file from `agent/gemini-extension.json` in the freemium-guard repo to
+your Gemini CLI config.
+
+## Plugin manifest files
+
+All plugin manifest files are in the `agent/` directory of the freemium-guard repository.
+They follow the respective agent's plugin format:
+
+| File | Agent |
+|---|---|
+| `agent/.claude-plugin/manifest.json` | Claude Code |
+| `agent/.agents/plugins/freemium-guard.json` | Codex |
+| `agent/gemini-extension.json` | Gemini CLI |

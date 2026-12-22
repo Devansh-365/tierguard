@@ -1,0 +1,56 @@
+---
+title: Quickstart with Supabase
+description: Add freemium-guard to a Supabase Auth app using webhook hooks.
+---
+
+The Supabase adapter verifies incoming Supabase Auth Hook payloads using the Standard Webhooks
+signature scheme and runs freemium evaluation.
+
+## Install
+
+```bash
+pnpm add @freemium-guard/adapter-supabase @freemium-guard/db-postgres
+npx freemium-guard init
+```
+
+## Set up the webhook endpoint
+
+```ts
+// app/api/fg/supabase/route.ts
+import { createFreemiumGuard } from '@freemium-guard/core'
+import { createSupabaseAdapter } from '@freemium-guard/adapter-supabase'
+import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+
+const db = createPostgresDatabase(process.env.DATABASE_URL!)
+
+const fg = createFreemiumGuard({
+  config: {
+    hmacSecret: process.env.FG_HMAC_SECRET!,
+    appId: 'my-app',
+    mode: 'shadow',
+  },
+  db,
+})
+
+const adapter = createSupabaseAdapter(fg, {
+  appId: 'my-app',
+  webhookSecret: process.env.SUPABASE_WEBHOOK_SECRET!,
+})
+
+export async function POST(req: Request) {
+  return adapter.handler(req)
+}
+```
+
+## Configure the hook in Supabase
+
+In your Supabase project, go to **Authentication > Hooks** and add a hook for the `signup`
+event pointing to your endpoint URL. Copy the signing secret and set it as
+`SUPABASE_WEBHOOK_SECRET` in your environment.
+
+## Signature verification
+
+The adapter verifies the `webhook-id`, `webhook-timestamp`, and `webhook-signature` headers
+using HMAC-SHA256 (via Node.js `node:crypto`). No third-party signing library is needed.
+Requests with an invalid signature return 400. Timestamps outside the 5-minute tolerance
+window are also rejected.

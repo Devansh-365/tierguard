@@ -1,0 +1,170 @@
+---
+title: CLI Reference
+description: Commands available in the freemium-guard CLI (fg).
+---
+
+Install the CLI as a development dependency or run it via npx:
+
+```bash
+pnpm add -D @freemium-guard/cli
+# or
+npx freemium-guard <command>
+```
+
+The binary is available as both `freemium-guard` and `fg`.
+
+## init
+
+```bash
+fg init
+```
+
+Interactive wizard. Creates the `freemium_guard` schema tables in your Postgres database,
+generates an HMAC secret, and writes `FG_HMAC_SECRET` to `.env.local`.
+
+Options:
+
+| Flag | Description |
+|---|---|
+| `--url <url>` | Postgres connection string (defaults to DATABASE_URL) |
+| `--yes` | Non-interactive mode, accept all defaults |
+
+## migrate
+
+```bash
+fg migrate
+```
+
+Run pending migrations against your database. Safe to run repeatedly (idempotent).
+
+## shadow-report
+
+```bash
+fg shadow-report
+```
+
+Print a summary of decisions made in shadow mode: total evaluated, tier distribution,
+top signal contributions, and accounts that would have been blocked.
+
+Options:
+
+| Flag | Description |
+|---|---|
+| `--days <n>` | Report period in days (default: 7) |
+| `--json` | Machine-readable JSON output |
+
+## account inspect
+
+```bash
+fg account inspect <externalId>
+```
+
+Show all signals, cluster membership, decisions, and grants for an account.
+
+## account override
+
+```bash
+fg account override <externalId> --tier allow
+```
+
+Override the tier for a specific account. The override persists until manually removed.
+
+## cluster list
+
+```bash
+fg cluster list --status flagged
+```
+
+List clusters by status: `active`, `flagged`, `frozen`, `banned`.
+
+## cluster inspect
+
+```bash
+fg cluster inspect <clusterId>
+```
+
+Show all members, signals, decisions, and grants for a cluster.
+
+## cluster split
+
+```bash
+fg cluster split <clusterId> --member <accountId>
+```
+
+Emergency cluster split. Removes the specified account from the cluster and places it in a
+new cluster. Use this when a cluster incorrectly merged unrelated accounts.
+
+## cluster approve
+
+```bash
+fg cluster approve <clusterId>
+```
+
+Approve a held cluster, allowing its members to receive their grants.
+
+## cluster ban
+
+```bash
+fg cluster ban <clusterId>
+```
+
+Ban all accounts in a cluster.
+
+## grants list
+
+```bash
+fg grants list --status frozen
+```
+
+List grants by status: `active`, `frozen`, `clawback_pending`, `clawed_back`, `released`.
+
+## grants unfreeze
+
+```bash
+fg grants unfreeze <grantId>
+```
+
+Give a frozen grant back to its account. Use it when a review shows the account is not part of a farm. The grant goes back to `released`, the account can spend what is left, and it will not be clawed back.
+
+## add
+
+```bash
+fg add review-queue
+```
+
+Copy the ReviewQueue admin component into your project. The component shows flagged clusters
+and allows approving or banning them from a UI.
+
+## doctor
+
+```bash
+fg doctor
+```
+
+Check that the database schema is up to date, the HMAC secret is set, and the core packages
+are installed.
+
+## generate
+
+```bash
+fg generate hmac-secret
+```
+
+Generate a cryptographically secure HMAC secret. Writes it to stdout; pipe it to your
+`.env.local` or secrets manager.
+
+## sweep
+
+```bash
+fg sweep
+```
+
+Run the maintenance sweep: freeze inactive grants, trigger clawbacks, recheck pending
+cluster merges. This is normally called by a cron job or Postgres queue worker.
+
+## Global options
+
+| Flag | Description |
+|---|---|
+| `--json` | Output as machine-readable JSON |
+| `--yes` | Non-interactive, skip confirmations |
