@@ -1,15 +1,20 @@
 {
   "name": "freemium-guard",
   "version": "0.1.0",
-  "description": "Protect your SaaS from free trial abuse and credit farming. Self-hosted, Postgres-backed freemium abuse protection with agent skills and MCP tools.",
+  "description": "Stop free trial abuse and credit farming with a self-hosted, Postgres-backed library. Adds project context and the freemium-guard MCP server.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
     "freemium-guard": {
       "command": "npx",
-      "args": ["@freemium-guard/mcp"],
-      "env": {
-        "DATABASE_URL": "${DATABASE_URL}"
-      }
+      "args": ["-y", "--package=@freemium-guard/mcp", "freemium-guard-mcp", "--scopes", "read"]
     }
-  }
+  },
+  "settings": [
+    {
+      "name": "Database URL",
+      "description": "Postgres connection string for the database where freemium-guard stores its tables.",
+      "envVar": "DATABASE_URL",
+      "sensitive": true
+    }
+  ]
 }

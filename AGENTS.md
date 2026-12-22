@@ -95,12 +95,14 @@ npx freemium-guard add review-queue   # copy shadcn-style admin component into y
 Run locally against your database:
 
 ```bash
-DATABASE_URL=postgres://... npx @freemium-guard/mcp
+DATABASE_URL=postgres://... npx -y --package=@freemium-guard/mcp freemium-guard-mcp --scopes read
 ```
+
+`--scopes` defaults to `read`. Pass `--database-url` instead of the env var if you prefer. `--app-id` picks the app (default `default`).
 
 Read-only tools: `explain_decision`, `list_clusters`, `get_cluster`, `shadow_report`, `get_policy`, `search_accounts`, `integration_check`.
 
-Write tools (require `write:*` scope and human confirmation): `propose_policy_change`, `approve_appeal`, `ban_cluster`, `split_cluster`, `adjust_credits`.
+Write tools need a write scope and human confirmation: `propose_policy_change` needs `write:policy`, `approve_appeal` needs `write:appeals`, and `ban_cluster`, `split_cluster`, `adjust_credits` need `write:credits`. Example: `--scopes read,write:credits`.
 
 ## Agent skills
 

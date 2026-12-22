@@ -1,136 +1,110 @@
 # Agent plugin manifests
 
-Plugin manifests for Claude Code, Codex, Cursor, and Gemini CLI.
+Install files for Claude Code, Codex, Cursor, and Gemini CLI. Each one ships the four skills in `skills/`, the freemium-guard MCP server, or both.
 
-This directory bundles freemium-guard agent skills and MCP server configuration so coding agents can install them. The MCP server runs locally against your own Postgres: `npx @freemium-guard/mcp`.
+The MCP server is the `freemium-guard-mcp` bin from `packages/mcp`. Every config here starts it the same way:
 
-## Install commands
+```bash
+npx -y --package=@freemium-guard/mcp freemium-guard-mcp --scopes read
+```
 
-### Agent skills (all agents)
+It needs `DATABASE_URL` (or `--database-url`). `--scopes` defaults to `read`. Add `write:policy`, `write:appeals`, or `write:credits` to unlock write tools, for example `--scopes read,write:credits`. Write tools still ask a human to confirm.
+
+`@freemium-guard/mcp` is not on npm yet. Until it is, build it (`pnpm -F @freemium-guard/mcp build`) and swap the command for `node /path/to/freemium-guard/packages/mcp/dist/bin.js --scopes read`.
+
+## Why the manifests live in `agent/`
+
+Every tool below expects its marketplace file at the repo root and loads skills from a `skills/` folder next to the plugin manifest. Paths with `..` are rejected. So the marketplace files here point back at the whole repo as the plugin, and the repo root `skills/` folder is picked up by default. The catch: `owner/repo` shortcuts look for the marketplace file at the repo root, so for now you add these marketplaces from a local clone. Moving `.claude-plugin/` and `.agents/` from `agent/` to the repo root would make `claude plugin marketplace add freemium-guard/freemium-guard` and `codex plugin marketplace add freemium-guard/freemium-guard` work directly.
+
+## Install
+
+### Claude Code
+
+```bash
+git clone https://github.com/freemium-guard/freemium-guard
+claude plugin marketplace add ./freemium-guard/agent
+claude plugin install freemium-guard@freemium-guard --config database_url=postgres://...
+```
+
+The marketplace entry has no separate `plugin.json`, so the entry acts as the manifest. It pulls the plugin from GitHub, loads the four skills from `skills/`, and starts the MCP server with `DATABASE_URL` set from the `database_url` option. Claude Code stores that option in its credential store because it is marked sensitive. If you skip `--config`, run `/plugin configure freemium-guard@freemium-guard` later.
+
+Tested with Claude Code 2.1.354: `claude plugin validate --strict ./agent` passes, and a local install lists 4 skills and 1 MCP server.
+
+### Codex
+
+```bash
+git clone https://github.com/freemium-guard/freemium-guard
+codex plugin marketplace add ./freemium-guard/agent
+codex plugin add freemium-guard@freemium-guard
+```
+
+This installs the skills. Codex plugins read MCP servers from an `mcp.json` at the plugin root, and the repo has none yet, so add the server yourself:
+
+```bash
+codex mcp add freemium-guard --env DATABASE_URL=postgres://... -- npx -y --package=@freemium-guard/mcp freemium-guard-mcp --scopes read
+```
+
+Codex also reads the root `AGENTS.md` on its own.
+
+Tested with codex-cli 0.162.1: a marketplace added from a local folder installed a plugin from a `url` source and copied `skills/` into the plugin cache.
+
+### Cursor
+
+Cursor has a plugin format (`.cursor-plugin/plugin.json` at the plugin root, `.cursor-plugin/marketplace.json` at the repo root), and plugins reach users through review at cursor.com/marketplace/publish. Marketplace sources there are plain folder paths, so a plugin in `agent/` cannot reach `skills/`. The old `cursor-plugin.json` was not a file Cursor reads, so it is gone. Use these instead:
+
+1. MCP server: copy `agent/cursor/mcp.json` to `.cursor/mcp.json` in your project, or merge it into `~/.cursor/mcp.json`. It reads `DATABASE_URL` from your environment through `${env:DATABASE_URL}`.
+2. One-click MCP install link with the same config:
+
+   ```
+   cursor://anysphere.cursor-deeplink/mcp/install?name=freemium-guard&config=eyJ0eXBlIjoic3RkaW8iLCJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tcGFja2FnZT1AZnJlZW1pdW0tZ3VhcmQvbWNwIiwiZnJlZW1pdW0tZ3VhcmQtbWNwIiwiLS1zY29wZXMiLCJyZWFkIl0sImVudiI6eyJEQVRBQkFTRV9VUkwiOiIke2VudjpEQVRBQkFTRV9VUkx9In19
+   ```
+
+3. Skills: copy the folders in `skills/` into `.cursor/skills/` or `.agents/skills/` in your project.
+4. Rules: Cursor reads `AGENTS.md` at the project root, so no extra rule file is needed.
+
+To publish a real Cursor plugin later, add `.cursor-plugin/plugin.json` (only `name` is required) and an `mcp.json` at the repo root.
+
+### Gemini CLI
+
+```bash
+git clone https://github.com/freemium-guard/freemium-guard
+gemini extensions install ./freemium-guard/agent
+```
+
+`gemini extensions install` takes a GitHub URL or a local path and reads `gemini-extension.json` from the top of what it gets. It has no option for a subfolder, so install from the local path. The extension loads `GEMINI.md` as context and starts the MCP server. Extensions do not inherit your whole shell environment, so `DATABASE_URL` is declared as a sensitive setting. Gemini asks for it at install and keeps it in the system keychain.
+
+Skills are not bundled, since Gemini only loads extension skills from a `skills/` folder inside the extension. Install them with `npx skills add freemium-guard/freemium-guard`.
+
+Google replaced Gemini CLI with Antigravity CLI on June 18, 2026 for unpaid and Google One users. The Gemini docs don't say whether Antigravity loads Gemini extensions.
+
+### Any agent that reads Agent Skills
 
 ```bash
 npx skills add freemium-guard/freemium-guard
 ```
 
-Installs all four skills into any agent that supports the Agent Skills standard: Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, Windsurf, and others. Skills load at task time.
+## Sources checked (December 2026)
 
-### Claude Code
-
-```bash
-claude plugin marketplace add freemium-guard/freemium-guard
-claude plugin install freemium-guard@freemium-guard
-```
-
-Then add the MCP server to your Claude Code config:
-
-```json
-{
-  "mcpServers": {
-    "freemium-guard": {
-      "command": "npx",
-      "args": ["@freemium-guard/mcp"],
-      "env": {
-        "DATABASE_URL": "your-postgres-url"
-      }
-    }
-  }
-}
-```
-
-### Codex (OpenAI)
-
-```bash
-codex plugin marketplace add freemium-guard/freemium-guard
-codex plugin install freemium-guard@freemium-guard
-```
-
-### Cursor
-
-Submit the repo to cursor.directory by pasting the GitHub URL at cursor.directory/plugins/new. Then install via the Cursor plugins panel, or add the MCP server directly in Cursor Settings > MCP:
-
-```json
-{
-  "freemium-guard": {
-    "command": "npx",
-    "args": ["@freemium-guard/mcp"],
-    "env": { "DATABASE_URL": "your-postgres-url" }
-  }
-}
-```
-
-You can also use the Cursor deeplink to install the MCP server directly (replace `DATABASE_URL` with your URL):
-
-```
-cursor://anysphere.cursor-deeplink/mcp/install?name=freemium-guard&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyJAZnJlZW1pdW0tZ3VhcmQvbWNwIl19
-```
-
-### Gemini CLI
-
-```bash
-gemini extension install github:freemium-guard/freemium-guard/agent
-```
-
-The extension reads `gemini-extension.json` and loads `GEMINI.md` as project context. Set `DATABASE_URL` in your environment before running.
-
-### Grok API (remote MCP, no agent install needed)
-
-The Grok API supports remote MCP tools directly. If you have deployed the freemium-guard MCP server with HTTP transport:
-
-```python
-tools=[{
-    "type": "mcp",
-    "server_url": "https://your-host/api/fg/mcp",
-    "server_label": "freemium-guard",
-    "allowed_tools": ["explain_decision", "list_clusters", "shadow_report"]
-}]
-```
-
----
-
-## What is verified vs unverified
-
-This section records which manifest formats were checked against official documentation.
-
-### Verified formats
-
-| Format | Source |
+| Target | Docs |
 |---|---|
-| `skills/*/SKILL.md` frontmatter (`name`, `description`) | agentskills.io official docs and DEV Community spec page |
-| `gemini-extension.json` fields (`mcpServers`, `contextFileName`) | Official Gemini CLI extension reference at geminicli.com/docs/extensions/reference/ |
-| `.claude-plugin/marketplace.json` fields (`name`, `owner`, `plugins[].name`, `plugins[].source`) | Claude Code docs at code.claude.com/docs/en/plugin-marketplaces |
-| `.agents/plugins/marketplace.json` path | Codex docs at developers.openai.com |
+| Claude Code plugin manifest | https://code.claude.com/docs/en/plugins-reference |
+| Claude Code marketplaces | https://code.claude.com/docs/en/plugin-marketplaces and https://code.claude.com/docs/en/plugins/marketplace-reference |
+| Agent Skills `SKILL.md` | https://agentskills.io/specification |
+| Codex plugins and marketplaces | https://developers.openai.com/codex/plugins/build |
+| Codex skills | https://learn.chatgpt.com/docs/build-skills |
+| Codex `AGENTS.md` | https://learn.chatgpt.com/docs/agent-configuration/agents-md |
+| Gemini CLI extensions | https://geminicli.com/docs/extensions/reference/ |
+| Cursor MCP | https://cursor.com/docs/context/mcp (now redirects to docs.grok.com/build/agents-window/mcp) |
+| Cursor plugins | https://docs.grok.com/build/agents-window/plugins and https://docs.grok.com/build/agents-window/reference/plugins |
+| Cursor rules and skills | https://docs.grok.com/build/agents-window/rules and https://docs.grok.com/build/agents-window/skills |
 
-### Unverified formats
+Not covered: Grok Build's own terminal agent, Windsurf, Zed, Amp, and Goose. Most of them read `SKILL.md`, so `npx skills add` is the way in until their plugin formats are checked.
 
-The following manifests use fields that were inferred from secondary sources or by analogy with verified formats. Run `claude plugin validate` after install and check for field errors.
-
-| File | What is unverified |
-|---|---|
-| `.claude-plugin/plugin.json` | The `skills` and `mcpServers` field names within plugin.json. The Claude Code plugin.json schema was not fetched from official docs. The `source: "."` reference in marketplace.json may need adjustment depending on the actual publish path. |
-| `.agents/plugins/marketplace.json` | The `skills` and `mcpServers` fields inside the plugin entry. The Codex plugin.json schema was not verified against official OpenAI developer docs. |
-| `cursor-plugin.json` | The entire file format. The "Open Plugins" or "Agent Plugins" standard that Cursor 2.5 uses was not independently verified. The home URL and field spec for this standard were not found in research. Submit the repo to cursor.directory for the actual review. |
-| `gemini-extension.json` (`name`, `version`, `description`) | These extra fields are common in extension manifests but not explicitly listed in the Gemini CLI reference page fetched. The `mcpServers` and `contextFileName` fields are confirmed. |
-
-### Agents not covered here
-
-The following agents were investigated but their plugin or skills formats could not be verified against official documentation. Do not publish manifests for them until the format is confirmed.
-
-| Agent | Status | Notes |
-|---|---|---|
-| **Grok Build** (xAI terminal coding agent) | Unverified | Reportedly supports SKILL.md format and can import Claude Code MCP config. All sources are secondary blogs. Official xAI docs for Grok Build were not fetched. |
-| **Windsurf** | Unverified | Skills support is listed on skills.sh but the plugin format was not researched. |
-| **Zed** | Unverified | Appears on the agentskills.io showcase but its plugin or extension format was not researched. |
-| **Amp** | Unverified | Listed on skills.sh. Format not researched. |
-| **Goose** | Unverified | Listed on skills.sh. Format not researched. |
-
-The Agent Skills standard (SKILL.md) is likely the fastest path to coverage for all of these, since it is a cross-agent open standard. Install via `npx skills add freemium-guard/freemium-guard` should work for any agent that supports the standard.
-
----
-
-## Validating manifests
+## Validate
 
 ```bash
 node agent/validate.mjs
+claude plugin validate --strict ./agent
 ```
 
-Checks all SKILL.md files for valid frontmatter and all JSON manifests for valid JSON. Exits 0 on success.
+`validate.mjs` checks `SKILL.md` frontmatter against the Agent Skills rules, each manifest against the fields its tool documents, and that every MCP config runs the `freemium-guard-mcp` bin from `@freemium-guard/mcp`.

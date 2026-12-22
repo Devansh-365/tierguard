@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "freemium-guard": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "--package=@freemium-guard/mcp", "freemium-guard-mcp", "--scopes", "read"],
+      "env": {
+        "DATABASE_URL": "${env:DATABASE_URL}"
+      }
+    }
+  }
+}

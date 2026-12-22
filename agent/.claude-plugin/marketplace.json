@@ -1,11 +1,39 @@
 {
   "name": "freemium-guard",
-  "owner": "freemium-guard",
+  "description": "Plugins for freemium-guard, the self-hosted Postgres library that stops free trial abuse and credit farming.",
+  "owner": {
+    "name": "freemium-guard"
+  },
   "plugins": [
     {
       "name": "freemium-guard",
-      "description": "Protect your SaaS from free trial abuse, credit farming, and multiple accounts. Includes setup, policy tuning, cluster investigation, and decision explanation skills plus the freemium-guard MCP server.",
-      "source": "."
+      "source": {
+        "source": "github",
+        "repo": "freemium-guard/freemium-guard"
+      },
+      "description": "Four skills for setup, policy tuning, cluster investigation, and decision explanations, plus the freemium-guard MCP server running against your own Postgres.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "repository": "https://github.com/freemium-guard/freemium-guard",
+      "keywords": ["fraud", "free-trial-abuse", "credit-farming", "postgres", "mcp"],
+      "userConfig": {
+        "database_url": {
+          "type": "string",
+          "title": "Postgres connection string",
+          "description": "DATABASE_URL for the database where freemium-guard stores its tables.",
+          "required": true,
+          "sensitive": true
+        }
+      },
+      "mcpServers": {
+        "freemium-guard": {
+          "command": "npx",
+          "args": ["-y", "--package=@freemium-guard/mcp", "freemium-guard-mcp", "--scopes", "read"],
+          "env": {
+            "DATABASE_URL": "${user_config.database_url}"
+          }
+        }
+      }
     }
   ]
 }

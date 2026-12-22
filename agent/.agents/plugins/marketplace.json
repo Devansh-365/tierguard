@@ -1,27 +1,20 @@
 {
   "name": "freemium-guard",
-  "owner": "freemium-guard",
+  "interface": {
+    "displayName": "freemium-guard"
+  },
   "plugins": [
     {
       "name": "freemium-guard",
-      "description": "Protect your SaaS from free trial abuse, credit farming, multiple accounts, and signup fraud. Includes four agent skills and the freemium-guard MCP server (stdio, self-hosted).",
       "source": {
-        "type": "github",
-        "repo": "freemium-guard/freemium-guard",
-        "path": "agent/.agents/plugins"
+        "source": "url",
+        "url": "https://github.com/freemium-guard/freemium-guard.git"
       },
-      "skills": [
-        "skills/freemium-guard-setup",
-        "skills/freemium-guard-tune-policy",
-        "skills/freemium-guard-investigate",
-        "skills/freemium-guard-explain-decision"
-      ],
-      "mcpServers": {
-        "freemium-guard": {
-          "command": "npx",
-          "args": ["@freemium-guard/mcp"]
-        }
-      }
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
     }
   ]
 }
