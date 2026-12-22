@@ -1,0 +1,92 @@
+/**
+ * createServer: factory for the freemium-guard Hono HTTP API.
+ *
+ * Returns a Hono app with all routes registered.
+ * No HTTP server is started — the caller chooses the runtime
+ * (Node.js via @hono/node-server, Bun, Deno, or any WHATWG Fetch runtime).
+ *
+ * Usage:
+ *   import { createServer } from '@freemium-guard/server'
+ *   const app = createServer({ db, config, creditPolicy, apiKeys })
+ */
+
+import { createFreemiumGuard } from '@freemium-guard/core'
+import type { CreditPolicyEngine, DatabasePort, FreemiumGuardConfig } from '@freemium-guard/shared'
+import { createHasher } from '@freemium-guard/shared'
+import { Hono } from 'hono'
+import { requireRead, requireWrite } from './auth.js'
+import { generateOpenApiSpec } from './openapi.js'
+import { registerAccountsRoute } from './routes/accounts.js'
+import { registerAppealsRoutes } from './routes/appeals.js'
+import { registerChallengeRoute } from './routes/challenge.js'
+import { registerClustersRoutes } from './routes/clusters.js'
+import { registerEvaluateRoute } from './routes/evaluate.js'
+import { registerGrantsRoutes } from './routes/grants.js'
+import { registerGuardRoute } from './routes/guard.js'
+import { registerHealthRoute } from './routes/health.js'
+import { registerRecordSpendRoute } from './routes/record-spend.js'
+import { registerSweepRoute } from './routes/sweep.js'
+
+export interface ApiKeys {
+  /** Bearer tokens that allow read-only operations. */
+  read: string[]
+  /** Bearer tokens that allow write operations (and also read). */
+  write: string[]
+}
+
+export interface ServerOptions {
+  db: DatabasePort
+  config: FreemiumGuardConfig
+  creditPolicy: CreditPolicyEngine
+  apiKeys: ApiKeys
+}
+
+/**
+ * Creates and returns a Hono app with all freemium-guard routes registered.
+ *
+ * Routes:
+ *   GET  /v1/health               (no auth)
+ *   GET  /openapi.json             (no auth)
+ *   POST /v1/evaluate              (read key)
+ *   POST /v1/challenge             (read key)
+ *   POST /v1/guard                 (read key)
+ *   POST /v1/record-spend          (read key)
+ *   GET  /v1/accounts/:id          (read key, PII redacted)
+ *   GET  /v1/clusters              (read key)
+ *   GET  /v1/clusters/:id          (read key)
+ *   POST /v1/clusters/:id/split    (write key)
+ *   POST /v1/grants/:id/unfreeze   (write key)
+ *   POST /v1/appeals               (write key)
+ *   POST /v1/appeals/:id/resolve   (write key)
+ *   POST /v1/sweep                 (write key)
+ */
+export function createServer(options: ServerOptions): Hono {
+  const { db, config, creditPolicy, apiKeys } = options
+
+  const hasher = createHasher(config.hmacSecret)
+  const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+
+  const app = new Hono()
+
+  const readAuth = requireRead(apiKeys.read, apiKeys.write)
+  const writeAuth = requireWrite(apiKeys.write)
+
+  // No-auth routes
+  registerHealthRoute(app, db)
+  app.get('/openapi.json', (c) => c.json(generateOpenApiSpec()))
+
+  // Read routes
+  registerEvaluateRoute(app, fg, readAuth)
+  registerChallengeRoute(app, fg, readAuth)
+  registerGuardRoute(app, db, readAuth)
+  registerRecordSpendRoute(app, db, readAuth)
+  registerAccountsRoute(app, db, readAuth)
+  registerClustersRoutes(app, db, fg, readAuth, writeAuth)
+
+  // Write routes
+  registerGrantsRoutes(app, db, writeAuth)
+  registerAppealsRoutes(app, db, writeAuth)
+  registerSweepRoute(app, db, creditPolicy, fg, writeAuth)
+
+  return app
+}

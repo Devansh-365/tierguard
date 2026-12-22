@@ -1,0 +1,250 @@
+# @freemium-guard/server
+
+Optional standalone HTTP API for non-JS backends: Python, Go, Rails, Laravel, PHP. Built on [Hono](https://hono.dev).
+
+If your backend is TypeScript or JavaScript, import the library directly instead. This package adds an HTTP hop and is meant for polyglot stacks where you cannot run Node.js in the same process.
+
+## Routes
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | /v1/health | none | Liveness probe |
+| GET | /openapi.json | none | OpenAPI 3.1 spec |
+| POST | /v1/evaluate | read | Full scoring + credit policy |
+| POST | /v1/challenge | read | Issue anti-tamper challenge token |
+| POST | /v1/guard | read | Pre-spend credit check |
+| POST | /v1/record-spend | read | Atomic credit deduction |
+| GET | /v1/accounts/:id | read | Account metadata (PII redacted) |
+| GET | /v1/clusters | read | List clusters |
+| GET | /v1/clusters/:id | read | Get cluster by ID |
+| POST | /v1/clusters/:id/split | write | Emergency cluster split |
+| POST | /v1/grants/:id/unfreeze | write | Manually unfreeze a grant |
+| POST | /v1/appeals | write | File an appeal |
+| POST | /v1/appeals/:id/resolve | write | Approve or reject an appeal |
+| POST | /v1/sweep | write | Release grants, run clawbacks, recheck merges |
+
+## Authentication
+
+All routes except `/v1/health` and `/openapi.json` require a `Bearer` token in the `Authorization` header.
+
+Two key types:
+
+- **Read keys**: Allow non-mutating operations (GET routes + evaluate, guard, record-spend).
+- **Write keys**: Allow mutating operations (split, unfreeze, appeals, sweep). Write keys also satisfy read auth.
+
+Comparison is constant-time (`timingSafeEqual`) to prevent timing attacks.
+
+## Quick start (Node.js)
+
+```bash
+DATABASE_URL=postgres://user:pass@localhost:5432/mydb \
+FG_HMAC_SECRET=$(openssl rand -hex 32) \
+FG_API_KEYS='{"read":["rk_my_read_key"],"write":["wk_my_write_key"]}' \
+  npx @freemium-guard/server
+```
+
+Environment variables:
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `DATABASE_URL` | yes | - | Postgres connection string |
+| `FG_HMAC_SECRET` | yes | - | HMAC secret for PII hashing. Run `openssl rand -hex 32` to generate |
+| `FG_API_KEYS` | yes | - | JSON: `{"read":["key1"],"write":["key2"]}` |
+| `FG_APP_ID` | no | `default` | App identifier |
+| `FG_MODE` | no | `shadow` | `shadow` or `enforce` |
+| `PORT` | no | `3000` | HTTP port |
+
+## Library usage (bring your own runtime)
+
+```typescript
+import { createServer } from '@freemium-guard/server'
+import { serve } from '@hono/node-server'
+import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+import { createCreditPolicy } from '@freemium-guard/credit-policy'
+import { resolveConfig } from '@freemium-guard/shared'
+
+const db = createPostgresDatabase(process.env.DATABASE_URL!)
+const config = resolveConfig({ hmacSecret: process.env.FG_HMAC_SECRET! })
+const creditPolicy = createCreditPolicy(config.creditPolicy)
+
+const app = createServer({
+  db,
+  config,
+  creditPolicy,
+  apiKeys: {
+    read: ['rk_my_read_key'],
+    write: ['wk_my_write_key'],
+  },
+})
+
+serve({ fetch: app.fetch, port: 3000 })
+```
+
+## curl examples
+
+### Evaluate a signup
+
+```bash
+curl -X POST http://localhost:3000/v1/evaluate \
+  -H "Authorization: Bearer rk_my_read_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "default",
+    "externalId": "user_abc123",
+    "email": "alice@example.com",
+    "ipAddress": "1.2.3.4"
+  }'
+```
+
+```json
+{
+  "tier": "allow",
+  "decision": "allow",
+  "phase": "sync",
+  "rawScore": 0,
+  "finalScore": 0,
+  "reasons": [],
+  "evaluationDurationMs": 12
+}
+```
+
+### Pre-spend guard check
+
+```bash
+curl -X POST http://localhost:3000/v1/guard \
+  -H "Authorization: Bearer rk_my_read_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "default",
+    "accountId": "uuid-of-account",
+    "benefitType": "credits",
+    "cost": 10
+  }'
+```
+
+```json
+{
+  "allowed": true,
+  "remainingCredits": 990,
+  "dailyRemaining": 9007199254740991,
+  "modelTier": "standard",
+  "reason": null
+}
+```
+
+### Record actual spend
+
+```bash
+curl -X POST http://localhost:3000/v1/record-spend \
+  -H "Authorization: Bearer rk_my_read_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "default",
+    "accountId": "uuid-of-account",
+    "benefitType": "credits",
+    "amount": 10
+  }'
+```
+
+```json
+{ "ok": true, "remaining": 980, "dailyRemaining": 9007199254740991 }
+```
+
+### Health check
+
+```bash
+curl http://localhost:3000/v1/health
+```
+
+```json
+{ "status": "ok", "db": "connected", "timestamp": "2027-01-01T00:00:00.000Z" }
+```
+
+### Emergency cluster split (write key required)
+
+```bash
+curl -X POST http://localhost:3000/v1/clusters/cluster-uuid/split \
+  -H "Authorization: Bearer wk_my_write_key" \
+  -H "Content-Type: application/json" \
+  -d '{ "accountIds": ["account-uuid-1", "account-uuid-2"] }'
+```
+
+## Python requests example
+
+```python
+import requests
+
+BASE_URL = "http://localhost:3000"
+READ_KEY = "rk_my_read_key"
+WRITE_KEY = "wk_my_write_key"
+
+def evaluate(external_id: str, email: str) -> dict:
+    resp = requests.post(
+        f"{BASE_URL}/v1/evaluate",
+        headers={"Authorization": f"Bearer {READ_KEY}"},
+        json={"appId": "default", "externalId": external_id, "email": email},
+        timeout=5,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+def guard(account_id: str, cost: float) -> dict:
+    resp = requests.post(
+        f"{BASE_URL}/v1/guard",
+        headers={"Authorization": f"Bearer {READ_KEY}"},
+        json={"appId": "default", "accountId": account_id, "benefitType": "credits", "cost": cost},
+        timeout=5,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+def record_spend(account_id: str, amount: float) -> dict:
+    resp = requests.post(
+        f"{BASE_URL}/v1/record-spend",
+        headers={"Authorization": f"Bearer {READ_KEY}"},
+        json={"appId": "default", "accountId": account_id, "benefitType": "credits", "amount": amount},
+        timeout=5,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+# Example flow
+decision = evaluate("user_123", "alice@example.com")
+print(decision["tier"])  # e.g. "allow"
+
+guard_result = guard(decision["grant"]["accountId"], cost=10)
+if guard_result["allowed"]:
+    # ... run your AI call ...
+    spend_result = record_spend(decision["grant"]["accountId"], amount=10)
+    print(f"Remaining: {spend_result['remaining']}")
+```
+
+## OpenAPI spec
+
+The spec is served at `/openapi.json` (no auth) and written to `packages/server/openapi.json` during build.
+
+```bash
+curl http://localhost:3000/openapi.json | python3 -m json.tool | head -20
+```
+
+## Error format
+
+All errors use the same envelope:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body validation failed",
+    "details": [...]
+  }
+}
+```
+
+| HTTP status | code | When |
+|-------------|------|------|
+| 401 | `UNAUTHORIZED` | Missing or invalid Bearer token |
+| 403 | `FORBIDDEN` | Write key required |
+| 404 | `NOT_FOUND` | Resource not found |
+| 422 | `VALIDATION_ERROR` | Request body failed Zod validation |
+| 500 | `INTERNAL_ERROR` | Unexpected server error |
