@@ -1,15 +1,44 @@
 {
   "name": "@freemium-guard/shared",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
+  "license": "MIT",
+  "description": "Shared types and utilities for freemium-guard packages",
+  "keywords": [
+    "freemium",
+    "guard",
+    "shared",
+    "types"
+  ],
+  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/shared#readme",
+  "bugs": {
+    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "directory": "packages/shared"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./testing": {
-      "import": "./dist/testing.js",
-      "types": "./dist/testing.d.ts"
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
     }
   },
   "scripts": {

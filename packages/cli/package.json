@@ -1,12 +1,45 @@
 {
   "name": "@freemium-guard/cli",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
+  "license": "MIT",
+  "description": "CLI for freemium-guard setup and management",
+  "keywords": [
+    "freemium",
+    "guard",
+    "cli"
+  ],
+  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/cli#readme",
+  "bugs": {
+    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "directory": "packages/cli"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "registry",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     }
+  },
+  "bin": {
+    "freemium-guard": "./dist/index.js",
+    "fg": "./dist/index.js"
   },
   "scripts": {
     "build": "tsup && tsc -p tsconfig.build.json",
@@ -20,10 +53,6 @@
     "@freemium-guard/db-postgres": "workspace:*",
     "@freemium-guard/shared": "workspace:*",
     "commander": "^15.1.0"
-  },
-  "bin": {
-    "freemium-guard": "./dist/index.js",
-    "fg": "./dist/index.js"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

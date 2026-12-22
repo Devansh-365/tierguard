@@ -1,11 +1,40 @@
 {
   "name": "@freemium-guard/server",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
+  "license": "MIT",
+  "description": "HTTP server for freemium-guard",
+  "keywords": [
+    "freemium",
+    "guard",
+    "server",
+    "api"
+  ],
+  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/server#readme",
+  "bugs": {
+    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "directory": "packages/server"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     }
   },
   "bin": {
