@@ -10,6 +10,7 @@ import {
   scenarioDailyCap,
   scenarioFarmDetectedLate,
   scenarioIdempotency,
+  scenarioLateSignalFarm,
   scenarioRaceCondition,
   scenarioSignupToSpend,
   scenarioTwoPhase,
@@ -59,5 +60,10 @@ describe('PGlite integration', () => {
   it('scenario 7: two-phase', async () => {
     const db = makePGliteDb()
     await scenarioTwoPhase(db)
+  })
+
+  it('scenario 9: late signal farm (recordVerifiedSignals)', async () => {
+    const db = makePGliteDb()
+    await scenarioLateSignalFarm(db)
   })
 })

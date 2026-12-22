@@ -5,21 +5,44 @@
  * On successful OTP verify:
  *   1. Normalizes the phone to E.164 (default country code +91)
  *   2. HMAC-hashes the phone number via HashingPort
- *   3. Upserts a phone hard signal in the database
+ *   3. Calls guard.recordVerifiedSignals() with the phone hard signal — this
+ *      upserts the signal, runs cluster merge, and applies the farm-detection
+ *      rule (freezing non-oldest members' credits when a farm is confirmed)
  *   4. Calls completeVerification() to release the step_up grant
  *
  * Raw phone numbers are NEVER logged or stored. The core stores only the
- * HMAC hash. This service stores the hash directly via DatabasePort.
+ * HMAC hash. The guard handles signal storage and cluster logic.
  */
 
 import { completeVerification } from '@freemium-guard/credit-policy'
-import type { DatabasePort, HashingPort, OtpProvider } from '@freemium-guard/shared'
-import { normalizePhone, recordVerifiedSignals } from '@freemium-guard/shared'
+import type {
+  DatabasePort,
+  HashingPort,
+  OtpProvider,
+  VerifiedSignalInput,
+} from '@freemium-guard/shared'
+import { normalizePhone } from '@freemium-guard/shared'
 import type { OtpRateLimiter } from './rate-limiter.js'
 import { InMemoryOtpRateLimiter } from './rate-limiter.js'
 
+/** Minimal interface this service needs from the FreemiumGuard facade. */
+interface SignalRecorderPort {
+  recordVerifiedSignals(params: {
+    appId: string
+    accountId: string
+    signals: VerifiedSignalInput[]
+  }): Promise<unknown>
+}
+
 export interface OtpVerificationServiceOptions {
   provider: OtpProvider
+  /**
+   * FreemiumGuard facade (or any compatible object). Used to record the
+   * verified phone signal and trigger farm-detection after OTP success.
+   * Pass the value returned by createFreemiumGuard().
+   */
+  guard: SignalRecorderPort
+  /** DatabasePort -- still required for completeVerification (grant release). */
   db: DatabasePort
   hasher: HashingPort
   appId: string
@@ -32,12 +55,6 @@ export interface OtpVerificationServiceOptions {
    * Custom rate limiter. Defaults to in-memory sliding window (3 sends/hour).
    */
   rateLimiter?: OtpRateLimiter
-  /**
-   * Cluster member cap forwarded from FreemiumGuardConfig.scoring.clusterCap.
-   * When a verified phone links two clusters above this cap the cluster is
-   * flagged and all grants are frozen. Default: 50.
-   */
-  clusterCap?: number
 }
 
 export interface SendOtpResult {
@@ -102,8 +119,8 @@ export class OtpVerificationService {
   }
 
   /**
-   * Verify the OTP code, then - on success - store the phone hard signal and
-   * release the step_up grant.
+   * Verify the OTP code, then - on success - store the phone hard signal via
+   * the guard facade and release the step_up grant.
    */
   async verifyAndRelease(params: VerifyAndReleaseParams): Promise<VerifyAndReleaseResult> {
     const { rawPhone, code, verificationId, grantId, accountId } = params
@@ -124,11 +141,11 @@ export class OtpVerificationService {
       }
     }
 
-    // Step 2: Store phone hard signal (hashed), merge clusters, enforce cap
+    // Step 2: Record phone hard signal via the guard (hashed), merge clusters, enforce farm rule
     try {
       const phoneHash = this.opts.hasher.hash(normalizedPhone, this.opts.hasher.activeKeyVersion)
 
-      await recordVerifiedSignals({
+      await this.opts.guard.recordVerifiedSignals({
         appId: this.opts.appId,
         accountId,
         signals: [
@@ -140,8 +157,6 @@ export class OtpVerificationService {
             linkable: true,
           },
         ],
-        clusterCap: this.opts.clusterCap ?? 50,
-        db: this.opts.db,
       })
 
       const releaseResult = await completeVerification({ db: this.opts.db, grantId })

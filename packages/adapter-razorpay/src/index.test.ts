@@ -130,15 +130,27 @@ describe('RazorpayCardCheckFlow', () => {
 
   function makeFlow(clientOverrides: Partial<{ [K in keyof RazorpayClient]: unknown }> = {}) {
     const db = createInMemoryDatabase()
+    const guard = {
+      recordVerifiedSignals: vi.fn().mockResolvedValue({
+        merged: false,
+        frozen: false,
+        clusterId: null,
+        frozenGrantIds: [],
+        tier: 'allow',
+        score: 0,
+        reasons: [],
+      }),
+    }
     const client = makeClient(clientOverrides)
     const flow = new RazorpayCardCheckFlow({
       client,
       keySecret: KEY_SECRET,
+      guard,
       db,
       hasher,
       appId: 'app1',
     })
-    return { flow, db, client }
+    return { flow, db, client, guard }
   }
 
   it('createOrder returns orderId and 100 paise amount', async () => {
@@ -178,14 +190,14 @@ describe('RazorpayCardCheckFlow', () => {
     expect(result.error).toBe('SIGNATURE_MISMATCH')
   })
 
-  it('verifyAndRelease with correct signature stores card signal (hashed) and releases grant', async () => {
+  it('verifyAndRelease with correct signature calls guard with hashed card signal and releases grant', async () => {
     const orderId = 'order_test123'
     const paymentId = 'pay_test456'
     const correctSig = createHmac('sha256', KEY_SECRET)
       .update(`${orderId}|${paymentId}`)
       .digest('hex')
 
-    const { flow, db } = makeFlow()
+    const { flow, db, guard } = makeFlow()
 
     // Insert a pending grant
     await db.transaction(async (tx) => {
@@ -212,12 +224,16 @@ describe('RazorpayCardCheckFlow', () => {
     expect(result.released).toBe(true)
     expect(result.refunded).toBe(true)
 
-    // Raw card_id must NOT be stored; only the HMAC hash
-    const signals = Array.from(db.store.signals.values())
-    const cardSignal = signals.find((s) => s.signalType === 'card_fingerprint')
-    expect(cardSignal).toBeDefined()
-    expect(cardSignal!.valueHash).not.toBe('card_xyz789')
-    expect(cardSignal!.valueHash).toMatch(/^v\d+:/)
+    // Guard was called with card signal — valueHash must be a hash, not the raw card_id
+    expect(guard.recordVerifiedSignals).toHaveBeenCalledOnce()
+    const callArgs = guard.recordVerifiedSignals.mock.calls[0]![0]
+    expect(callArgs.appId).toBe('app1')
+    expect(callArgs.accountId).toBe('acct_1')
+    expect(callArgs.signals).toHaveLength(1)
+    const sig = callArgs.signals[0]!
+    expect(sig.signalType).toBe('card_fingerprint')
+    expect(sig.valueHash).not.toBe('card_xyz789')
+    expect(sig.valueHash).toMatch(/^v\d+:/)
   })
 
   it('releases grant even when refund fails', async () => {

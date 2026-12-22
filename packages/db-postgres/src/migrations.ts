@@ -265,6 +265,22 @@ export const MIGRATION_002_STATEMENTS: readonly string[] = [
 ]
 
 /**
+ * Migration 003: covering index on fg_grants for guard() / recordSpend().
+ *
+ * An index on (app_id, account_id, benefit_type, status) lets the
+ * atomicDecrement UPDATE and the guard SELECT resolve the account+benefit
+ * filter on the index alone without a filtered heap scan.
+ */
+export const MIGRATION_003_STATEMENTS: readonly string[] = [
+  `CREATE INDEX IF NOT EXISTS fg_grants_guard_idx
+   ON freemium_guard.fg_grants (app_id, account_id, benefit_type, status)`,
+
+  `INSERT INTO freemium_guard.fg_migrations (version)
+   VALUES ('003_grants_guard_idx')
+   ON CONFLICT (version) DO NOTHING`,
+]
+
+/**
  * Generate SQL to create a decision partition for a given year/month.
  * Returns a SQL string (no trailing semicolon).
  */

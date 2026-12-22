@@ -12,8 +12,8 @@ import { issueChallenge, verifyChallenge } from './challenge/tokens.js'
 import type { SplitClusterResult } from './cluster/index.js'
 import { recheckMerges, splitCluster } from './cluster/index.js'
 import type {
-  RecordVerifiedSignalsParams,
   RecordVerifiedSignalsResult,
+  VerifiedSignalInput,
 } from './evaluate/record-verified-signals.js'
 import { recordVerifiedSignals as _recordVerifiedSignals } from './evaluate/record-verified-signals.js'
 import { evaluateSinglePhase } from './evaluate/single-phase.js'
@@ -62,13 +62,19 @@ export interface FreemiumGuardInstance {
    * a user completes a verification step.
    *
    * Runs advisory-locked signal upsert, cluster union-find merge, and
-   * cluster-cap enforcement in a single transaction. Use this from adapters
-   * (OTP, Razorpay, Stripe, Better Auth) instead of calling tx.signals.upsert
-   * directly, so that late-arriving hard signals correctly link farms.
+   * farm-detection enforcement in a single transaction. When a merge occurs
+   * (two accounts share a hard signal), all cluster members except the oldest
+   * have their unused credits frozen immediately. A late_signal decision is
+   * recorded for the joining account. The cluster-cap rule still applies on top.
+   *
+   * Use this from adapters (OTP, Razorpay, Stripe, Better Auth) instead of
+   * calling tx.signals.upsert directly.
    */
-  recordVerifiedSignals(
-    params: Omit<RecordVerifiedSignalsParams, 'clusterCap' | 'db'>,
-  ): Promise<RecordVerifiedSignalsResult>
+  recordVerifiedSignals(params: {
+    appId: string
+    accountId: string
+    signals: VerifiedSignalInput[]
+  }): Promise<RecordVerifiedSignalsResult>
 }
 
 export interface CreateFreemiumGuardOptions {
@@ -119,12 +125,15 @@ export function createFreemiumGuard(options: CreateFreemiumGuardOptions): Freemi
       return recheckMerges({ config, db, minutesThreshold })
     },
 
-    async recordVerifiedSignals(
-      params: Omit<RecordVerifiedSignalsParams, 'clusterCap' | 'db'>,
-    ): Promise<RecordVerifiedSignalsResult> {
+    async recordVerifiedSignals(params: {
+      appId: string
+      accountId: string
+      signals: VerifiedSignalInput[]
+    }): Promise<RecordVerifiedSignalsResult> {
       return _recordVerifiedSignals({
         ...params,
         clusterCap: config.scoring.clusterCap,
+        mode: config.mode,
         db,
       })
     },

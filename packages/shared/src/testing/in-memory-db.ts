@@ -201,6 +201,80 @@ function buildTx(store: InMemoryStore): Tx {
             s.firstSeen > cutoff,
         ).length
       },
+      async upsertMany(data: UpsertSignalData[]): Promise<Signal[]> {
+        const results: Signal[] = []
+        for (const d of data) {
+          const key = `${d.appId}:${d.signalType}:${d.valueHash}:${d.accountId}`
+          const existing = store.signals.get(key)
+          if (existing) {
+            const staleHours = (Date.now() - existing.lastSeen.getTime()) / 3600000
+            const updated: Signal = {
+              ...existing,
+              seenCount: existing.seenCount + 1,
+              lastSeen: staleHours > SIGNAL_LAST_SEEN_THROTTLE_HOURS ? now() : existing.lastSeen,
+            }
+            store.signals.set(key, updated)
+            results.push(updated)
+          } else {
+            const signal: Signal = {
+              id: uuid(),
+              appId: d.appId,
+              accountId: d.accountId,
+              signalType: d.signalType,
+              valueHash: d.valueHash,
+              valueMeta: d.valueMeta ?? null,
+              confidence: d.confidence,
+              linkTier: d.linkTier,
+              source: d.source,
+              linkable: d.linkable,
+              hmacKeyVersion: d.hmacKeyVersion,
+              firstSeen: now(),
+              lastSeen: now(),
+              seenCount: 1,
+            }
+            store.signals.set(key, signal)
+            results.push(signal)
+          }
+        }
+        return results
+      },
+      async findCoSharingMany(
+        appId: string,
+        queries: Array<{ signalType: SignalType; valueHash: string; limit: number }>,
+      ): Promise<Map<string, Array<{ accountId: string }>>> {
+        const result = new Map<string, Array<{ accountId: string }>>()
+        for (const q of queries) {
+          const mapKey = `${q.signalType}:${q.valueHash}`
+          const matches = Array.from(store.signals.values()).filter(
+            (s) =>
+              s.appId === appId && s.signalType === q.signalType && s.valueHash === q.valueHash,
+          )
+          result.set(
+            mapKey,
+            matches.slice(0, q.limit).map((s) => ({ accountId: s.accountId })),
+          )
+        }
+        return result
+      },
+      async countBurstMany(
+        appId: string,
+        signals: Array<{ signalType: SignalType; valueHash: string }>,
+        windowSeconds: number,
+      ): Promise<Map<string, number>> {
+        const cutoff = new Date(Date.now() - windowSeconds * 1000)
+        const result = new Map<string, number>()
+        for (const sig of signals) {
+          const count = Array.from(store.signals.values()).filter(
+            (s) =>
+              s.appId === appId &&
+              s.signalType === sig.signalType &&
+              s.valueHash === sig.valueHash &&
+              s.firstSeen > cutoff,
+          ).length
+          if (count > 0) result.set(`${sig.signalType}:${sig.valueHash}`, count)
+        }
+        return result
+      },
       async getByAccount(accountId: string): Promise<Signal[]> {
         return Array.from(store.signals.values()).filter((s) => s.accountId === accountId)
       },
@@ -209,6 +283,7 @@ function buildTx(store: InMemoryStore): Tx {
     locks: {
       // In-memory: no actual locking needed (single-threaded JS)
       async hardSignal(_appId: string, _signalKey: string): Promise<void> {},
+      async hardSignalMany(_appId: string, _signalKeys: string[]): Promise<void> {},
     },
 
     clusters: {
@@ -513,7 +588,11 @@ function buildTx(store: InMemoryStore): Tx {
           dailySpentDate: todayStr,
         }
         store.grants.set(eligibleGrant.id, updated)
-        return { remaining: updated.remaining, dailySpent: updated.dailySpent }
+        return {
+          remaining: updated.remaining,
+          dailySpent: updated.dailySpent,
+          dailyCap: updated.dailyCap,
+        }
       },
       async freezeForCluster(clusterId: string, appId: string): Promise<number> {
         const clusterAccountIds = new Set(
@@ -573,6 +652,35 @@ function buildTx(store: InMemoryStore): Tx {
         return Array.from(store.grants.values()).filter(
           (g) => g.appId === appId && g.accountId === accountId,
         )
+      },
+      async listForAccountWithClusterStatus(
+        appId: string,
+        accountId: string,
+      ): Promise<{ grants: Grant[]; clusterStatus: ClusterStatus | null }> {
+        const grants = Array.from(store.grants.values()).filter(
+          (g) => g.appId === appId && g.accountId === accountId,
+        )
+        const account = store.accounts.get(accountId)
+        const cluster = account?.clusterId ? store.clusters.get(account.clusterId) : undefined
+        return { grants, clusterStatus: cluster?.status ?? null }
+      },
+      async listForExternalIdWithClusterStatus(
+        appId: string,
+        externalId: string,
+      ): Promise<{
+        accountId: string | null
+        grants: Grant[]
+        clusterStatus: ClusterStatus | null
+      }> {
+        const account = Array.from(store.accounts.values()).find(
+          (a) => a.appId === appId && a.externalId === externalId,
+        )
+        if (!account) return { accountId: null, grants: [], clusterStatus: null }
+        const grants = Array.from(store.grants.values()).filter(
+          (g) => g.appId === appId && g.accountId === account.id,
+        )
+        const cluster = account.clusterId ? store.clusters.get(account.clusterId) : undefined
+        return { accountId: account.id, grants, clusterStatus: cluster?.status ?? null }
       },
       async processClawbacks(cutoffTime: Date, appId: string): Promise<number> {
         let count = 0

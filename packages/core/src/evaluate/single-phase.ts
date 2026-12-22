@@ -320,21 +320,22 @@ export async function evaluateSinglePhase(
         hmacKeyVersion: keyVersion,
       })
 
-      // Step 3: acquire advisory locks for hard signals in sorted order (deadlock prevention)
+      // Step 3: acquire advisory locks for all hard signals in one round trip (deadlock prevention).
+      // Keys are sorted before passing so UNNEST acquires them in stable order.
       const hardSorted = hardPreHashed.sort((a, b) =>
         stableId(a.signalType, a.valueHash).localeCompare(stableId(b.signalType, b.valueHash)),
       )
-      for (const sig of hardSorted) {
-        await tx.locks.hardSignal(appId, stableId(sig.signalType, sig.valueHash))
+      if (hardSorted.length > 0) {
+        await tx.locks.hardSignalMany(
+          appId,
+          hardSorted.map((s) => stableId(s.signalType, s.valueHash)),
+        )
       }
 
-      // Step 4: upsert all signals and collect co-sharing counts
-      const signalScores: SignalScore[] = []
-      const hardCoSharers = new Map<string, Array<{ accountId: string }>>() // key: valueHash
-
-      for (const { raw, valueHash, signalType } of preHashed) {
+      // Step 4a: build all UpsertSignalData rows (no DB call yet).
+      const allSignalData: UpsertSignalData[] = preHashed.map(({ raw, valueHash, signalType }) => {
         const entry = SIGNAL_CATALOGUE_MAP.get(signalType)
-        const signalData: UpsertSignalData = {
+        return {
           appId,
           accountId: account.id,
           signalType,
@@ -346,23 +347,35 @@ export async function evaluateSinglePhase(
           linkable: raw.linkable ?? entry?.linkable ?? true,
           hmacKeyVersion: keyVersion,
         }
+      })
 
-        await tx.signals.upsert(signalData)
+      // Step 4b: upsert all signals in a single multi-row INSERT ... ON CONFLICT.
+      await tx.signals.upsertMany(allSignalData)
 
-        const fanOutCap = entry?.fanOutCap ?? 20
-        const isLinkable = signalData.linkable
+      // Step 4c: co-sharing lookup for all linkable signals in one round trip.
+      const linkableQueries = allSignalData
+        .filter((d) => d.linkable)
+        .map((d) => ({
+          signalType: d.signalType,
+          valueHash: d.valueHash,
+          limit: (SIGNAL_CATALOGUE_MAP.get(d.signalType)?.fanOutCap ?? 20) + 1,
+        }))
+      const coSharingMap = await tx.signals.findCoSharingMany(appId, linkableQueries)
 
-        let totalSharingCount = 1 // default: just this account
-        if (isLinkable) {
-          const coSharers = await tx.signals.findCoSharing(
-            appId,
-            signalType,
-            valueHash,
-            fanOutCap + 1,
-          )
+      // Step 4d: build signalScores and collect hard-signal co-sharers for cluster merging.
+      const signalScores: SignalScore[] = []
+      const hardCoSharers = new Map<string, Array<{ accountId: string }>>() // key: valueHash
+
+      for (const signalData of allSignalData) {
+        const { signalType, valueHash, linkable } = signalData
+        const entry = SIGNAL_CATALOGUE_MAP.get(signalType)
+        let totalSharingCount = 1
+
+        if (linkable) {
+          const mapKey = `${signalType}:${valueHash}`
+          const coSharers = coSharingMap.get(mapKey) ?? []
           totalSharingCount = coSharers.length // includes current account after upsert
 
-          // Collect co-sharers for hard signals (for cluster merging)
           if (HARD_SIGNAL_TYPES.has(signalType) && coSharers.length > 1) {
             const others = coSharers.filter((s) => s.accountId !== account.id)
             if (others.length > 0) {
@@ -374,7 +387,7 @@ export async function evaluateSinglePhase(
         signalScores.push({
           signalType,
           confidence: signalData.confidence,
-          linkable: isLinkable,
+          linkable,
           linkTier: signalData.linkTier,
           category: entry?.category ?? 'NETWORK',
           totalSharingCount,

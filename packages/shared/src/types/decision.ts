@@ -12,7 +12,13 @@ export type DecisionTier = 'allow' | 'allow_reduced' | 'step_up' | 'hold' | 'den
 
 /** What triggered this evaluation. */
 export type DecisionTrigger =
-  'signup' | 'benefit_claim' | 'spend_check' | 'periodic_sweep' | 'manual' | 'async_rescore'
+  | 'signup'
+  | 'benefit_claim'
+  | 'spend_check'
+  | 'periodic_sweep'
+  | 'manual'
+  | 'async_rescore'
+  | 'late_signal'
 
 /** Whether evaluation happened synchronously or asynchronously. */
 export type EvaluationPhase = 'sync' | 'async'

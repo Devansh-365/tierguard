@@ -14,5 +14,9 @@ export type { RadarEvaluationResult, RadarEvaluationsProvider } from './radar-si
 export { RadarAccountEvaluationsSource } from './radar-signal-source.js'
 export type { StripeSignalSourceOptions } from './stripe-signal-source.js'
 export { StripeSignalSource } from './stripe-signal-source.js'
-export type { StripeWebhookHelperOptions } from './stripe-webhook-helper.js'
+export type {
+  StripeWebhookHelperOptions,
+  VerifyAndRecordOptions,
+  VerifyAndRecordResult,
+} from './stripe-webhook-helper.js'
 export { StripeWebhookHelper } from './stripe-webhook-helper.js'

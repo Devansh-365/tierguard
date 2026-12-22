@@ -70,4 +70,6 @@ export interface AtomicDecrementParams {
 export interface AtomicDecrementResult {
   readonly remaining: number
   readonly dailySpent: number
+  /** The daily cap configured on the grant, or null if none. */
+  readonly dailyCap: number | null
 }

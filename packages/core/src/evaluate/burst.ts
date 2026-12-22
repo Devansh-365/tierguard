@@ -30,9 +30,13 @@ export async function checkBurst(
   windowSeconds: number,
 ): Promise<BurstCheckResult> {
   const hardSignals = hashedSignals.filter((s) => HARD_SIGNAL_TYPES.has(s.signalType))
+  if (hardSignals.length === 0) return { fired: false, triggeringSignalType: null, reason: null }
+
+  // Single round trip for all hard signals instead of one per signal.
+  const counts = await tx.signals.countBurstMany(appId, hardSignals, windowSeconds)
 
   for (const sig of hardSignals) {
-    const count = await tx.signals.countBurst(appId, sig.signalType, sig.valueHash, windowSeconds)
+    const count = counts.get(`${sig.signalType}:${sig.valueHash}`) ?? 0
     if (count >= limit) {
       return {
         fired: true,

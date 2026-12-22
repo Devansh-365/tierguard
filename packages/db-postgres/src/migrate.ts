@@ -14,7 +14,12 @@
  */
 
 import postgres from 'postgres'
-import { MIGRATION_002_STATEMENTS, SCHEMA_STATEMENTS, upcomingPartitionSql } from './migrations.js'
+import {
+  MIGRATION_002_STATEMENTS,
+  MIGRATION_003_STATEMENTS,
+  SCHEMA_STATEMENTS,
+  upcomingPartitionSql,
+} from './migrations.js'
 
 /**
  * Run all pending migrations against the given Postgres database URL.
@@ -45,6 +50,11 @@ export async function migrate(connectionString: string): Promise<void> {
 
     // Migration 002: run_after column on fg_async_jobs.
     for (const stmt of MIGRATION_002_STATEMENTS) {
+      await sql.unsafe(stmt)
+    }
+
+    // Migration 003: covering index on fg_grants for guard() / recordSpend().
+    for (const stmt of MIGRATION_003_STATEMENTS) {
       await sql.unsafe(stmt)
     }
   } finally {
@@ -104,6 +114,7 @@ export function generateSql(): string {
     ...SCHEMA_STATEMENTS,
     ...upcomingPartitionSql(12), // 12 months ahead
     ...MIGRATION_002_STATEMENTS,
+    ...MIGRATION_003_STATEMENTS,
   ]
   return `${all.join(';\n\n')};`
 }

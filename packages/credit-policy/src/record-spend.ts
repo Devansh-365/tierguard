@@ -72,13 +72,10 @@ export async function recordSpend(params: RecordSpendParams): Promise<RecordSpen
       }
     }
 
-    // Find the updated grant to compute dailyRemaining
-    const grants = await tx.grants.getActive(appId, accountId, benefitType)
-    const updatedGrant = grants.find((g) => g.remaining === result.remaining) ?? grants[0] ?? null
-
+    // daily_cap is now returned by atomicDecrement; no second SELECT needed.
     const dailyRemaining =
-      updatedGrant?.dailyCap != null
-        ? Math.max(0, updatedGrant.dailyCap - result.dailySpent)
+      result.dailyCap != null
+        ? Math.max(0, result.dailyCap - result.dailySpent)
         : Number.MAX_SAFE_INTEGER
 
     return { ok: true, remaining: result.remaining, dailyRemaining }

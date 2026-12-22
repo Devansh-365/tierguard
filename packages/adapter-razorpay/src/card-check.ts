@@ -6,7 +6,9 @@
  *   2. verifyAndRelease() - Caller provides paymentId + signature after user completes payment.
  *      a. Verify HMAC signature: SHA256(orderId + "|" + paymentId, keySecret)
  *      b. Fetch payment to get card_id (hard identity signal)
- *      c. Store card_fingerprint signal in database
+ *      c. Call guard.recordVerifiedSignals() with the card_fingerprint -- this upserts
+ *         the signal, runs cluster merge, and applies farm-detection (freezing
+ *         non-oldest members' credits when a farm is confirmed)
  *      d. Call completeVerification() to release the step_up grant
  *      e. Trigger refund for the Rs 1 payment
  *
@@ -18,23 +20,32 @@
  */
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { completeVerification } from '@freemium-guard/credit-policy'
-import type { DatabasePort, HashingPort } from '@freemium-guard/shared'
-import { recordVerifiedSignals } from '@freemium-guard/shared'
+import type { DatabasePort, HashingPort, VerifiedSignalInput } from '@freemium-guard/shared'
 import type { RazorpayClient } from './razorpay-client.js'
+
+/** Minimal interface this flow needs from the FreemiumGuard facade. */
+interface SignalRecorderPort {
+  recordVerifiedSignals(params: {
+    appId: string
+    accountId: string
+    signals: VerifiedSignalInput[]
+  }): Promise<unknown>
+}
 
 export interface RazorpayCardCheckOptions {
   client: RazorpayClient
   /** Razorpay key_secret - used only for HMAC signature verification, never logged. */
   keySecret: string
+  /**
+   * FreemiumGuard facade (or any compatible object). Used to record the
+   * verified card signal and trigger farm-detection after a successful card check.
+   * Pass the value returned by createFreemiumGuard().
+   */
+  guard: SignalRecorderPort
+  /** DatabasePort -- still required for completeVerification (grant release). */
   db: DatabasePort
   hasher: HashingPort
   appId: string
-  /**
-   * Cluster member cap forwarded from FreemiumGuardConfig.scoring.clusterCap.
-   * When a verified card links two clusters above this cap the cluster is
-   * flagged and all grants are frozen. Default: 50.
-   */
-  clusterCap?: number
 }
 
 export interface CreateOrderResult {
@@ -84,8 +95,8 @@ export class RazorpayCardCheckFlow {
   }
 
   /**
-   * Verify the Razorpay payment signature, store the card signal, release the
-   * step_up grant, and trigger a refund of the Rs 1 charge.
+   * Verify the Razorpay payment signature, store the card signal via the guard
+   * facade, release the step_up grant, and trigger a refund of the Rs 1 charge.
    *
    * Returns verified=false if the signature is invalid or the payment has no
    * associated card.
@@ -100,8 +111,6 @@ export class RazorpayCardCheckFlow {
       .digest('hex')
 
     // Timing-safe comparison: convert hex strings to Buffers of equal length.
-    // If lengths differ, compare against a zeroed dummy so the timingSafeEqual
-    // still runs constant-time and length difference is not a timing oracle.
     const expectedBuf = Buffer.from(expectedSignature, 'hex')
     const submittedBuf = Buffer.from(
       signature.length === expectedSignature.length
@@ -133,12 +142,12 @@ export class RazorpayCardCheckFlow {
       return { verified: true, released: false, refunded: false, error: 'NO_CARD_ID' }
     }
 
-    // Step 3: Store card_fingerprint signal (hashed), merge clusters, enforce cap
+    // Step 3: Record card_fingerprint signal via the guard (hashed), merge clusters, enforce farm rule
     let released = false
     try {
       const hash = this.opts.hasher.hash(cardId, this.opts.hasher.activeKeyVersion)
 
-      await recordVerifiedSignals({
+      await this.opts.guard.recordVerifiedSignals({
         appId: this.opts.appId,
         accountId,
         signals: [
@@ -150,8 +159,6 @@ export class RazorpayCardCheckFlow {
             linkable: true,
           },
         ],
-        clusterCap: this.opts.clusterCap ?? 50,
-        db: this.opts.db,
       })
 
       const result = await completeVerification({ db: this.opts.db, grantId })

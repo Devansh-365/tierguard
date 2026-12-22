@@ -1,4 +1,4 @@
-import type { DatabasePort, GuardResult } from '@freemium-guard/shared'
+import type { ClusterStatus, DatabasePort, Grant, GuardResult } from '@freemium-guard/shared'
 
 export interface GuardParams {
   db: DatabasePort
@@ -38,25 +38,31 @@ export async function guard(params: GuardParams): Promise<GuardResult> {
   const { db, appId, benefitType, cost } = params
 
   return db.transaction(async (tx) => {
-    // Resolve accountId from externalId if needed
+    // Resolve accountId and fetch grants+cluster status in as few round trips as possible.
     let accountId = params.accountId
+    let allGrants: Grant[]
+    let clusterStatus: ClusterStatus | null
+
     if (!accountId) {
       if (!params.externalId) {
         return denied('NO_GRANT', FALLBACK_MODEL_TIER)
       }
-      const acct = await tx.accounts.getByExternalId(appId, params.externalId)
-      if (!acct) return denied('NO_GRANT', FALLBACK_MODEL_TIER)
-      accountId = acct.id
+      // 1 round trip: combines the externalId lookup with the grants+cluster fetch.
+      const result = await tx.grants.listForExternalIdWithClusterStatus(appId, params.externalId)
+      if (!result.accountId) return denied('NO_GRANT', FALLBACK_MODEL_TIER)
+      accountId = result.accountId
+      allGrants = result.grants
+      clusterStatus = result.clusterStatus
+    } else {
+      // accountId already known: 1 round trip for grants+cluster.
+      const result = await tx.grants.listForAccountWithClusterStatus(appId, accountId)
+      allGrants = result.grants
+      clusterStatus = result.clusterStatus
     }
 
-    // 1. Cluster ban check
-    const cluster = await tx.clusters.getForAccount(accountId)
-    if (cluster?.status === 'banned') {
+    if (clusterStatus === 'banned') {
       return denied('CLUSTER_BANNED', FALLBACK_MODEL_TIER)
     }
-
-    // 2. Fetch all grants for this account and filter by benefitType
-    const allGrants = await tx.grants.listForAccount(appId, accountId)
     const grants = allGrants.filter((g) => g.benefitType === benefitType)
 
     if (grants.length === 0) {

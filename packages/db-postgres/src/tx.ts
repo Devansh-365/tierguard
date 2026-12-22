@@ -215,6 +215,107 @@ export function buildTx(runner: QueryRunner): Tx {
         return Number((rows[0] as { cnt: unknown })?.cnt ?? 0)
       },
 
+      async upsertMany(data: UpsertSignalData[]): Promise<Signal[]> {
+        if (data.length === 0) return []
+        // Build a multi-row VALUES clause. 10 params per row.
+        // The throttle window is a compile-time constant (6 h) so it is safe to
+        // interpolate it directly into the SQL rather than pass as a parameter.
+        const throttleHours = SIGNAL_LAST_SEEN_THROTTLE_HOURS
+        const params: unknown[] = []
+        const valueClauses: string[] = []
+        for (const d of data) {
+          const base = params.length + 1
+          valueClauses.push(
+            `($${base}, $${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9})`,
+          )
+          params.push(
+            d.appId,
+            d.accountId,
+            d.signalType,
+            d.valueHash,
+            d.valueMeta ? JSON.stringify(d.valueMeta) : null,
+            d.confidence,
+            d.linkTier,
+            d.source,
+            d.linkable,
+            d.hmacKeyVersion,
+          )
+        }
+        const rows = await runner.query(
+          `INSERT INTO ${S}.fg_signals
+            (app_id, account_id, signal_type, value_hash, value_meta, confidence, link_tier, source, linkable, hmac_key_version)
+           VALUES ${valueClauses.join(', ')}
+           ON CONFLICT (app_id, signal_type, value_hash, account_id) DO UPDATE SET
+             seen_count = ${S}.fg_signals.seen_count + 1,
+             last_seen = CASE
+               WHEN ${S}.fg_signals.last_seen < now() - ('${throttleHours} hours')::interval
+               THEN now()
+               ELSE ${S}.fg_signals.last_seen
+             END
+           RETURNING *`,
+          params,
+        )
+        return rows.map(mapSignal)
+      },
+
+      async findCoSharingMany(
+        appId: string,
+        queries: Array<{ signalType: SignalType; valueHash: string; limit: number }>,
+      ): Promise<Map<string, Array<{ accountId: string }>>> {
+        const result = new Map<string, Array<{ accountId: string }>>()
+        if (queries.length === 0) return result
+        const signalTypes = queries.map((q) => q.signalType)
+        const valueHashes = queries.map((q) => q.valueHash)
+        const limits = queries.map((q) => q.limit)
+        // ROW_NUMBER with per-group LIMIT: returns at most lim rows per (st, vh).
+        const rows = await runner.query(
+          `SELECT st, vh, account_id
+           FROM (
+             SELECT q.st, q.vh, s.account_id, q.lim,
+               ROW_NUMBER() OVER (PARTITION BY q.st, q.vh ORDER BY s.ctid) AS rn
+             FROM UNNEST($2::text[], $3::text[], $4::int[]) AS q(st, vh, lim)
+             JOIN ${S}.fg_signals s
+               ON s.app_id = $1 AND s.signal_type = q.st AND s.value_hash = q.vh
+           ) sub
+           WHERE rn <= lim`,
+          [appId, signalTypes, valueHashes, limits],
+        )
+        for (const row of rows) {
+          const key = `${row.st}:${row.vh}`
+          const arr = result.get(key) ?? []
+          arr.push({ accountId: String(row.account_id) })
+          result.set(key, arr)
+        }
+        return result
+      },
+
+      async countBurstMany(
+        appId: string,
+        signals: Array<{ signalType: SignalType; valueHash: string }>,
+        windowSeconds: number,
+      ): Promise<Map<string, number>> {
+        const result = new Map<string, number>()
+        if (signals.length === 0) return result
+        const signalTypes = signals.map((s) => s.signalType)
+        const valueHashes = signals.map((s) => s.valueHash)
+        const rows = await runner.query(
+          `SELECT q.st, q.vh, COUNT(s.id) AS cnt
+           FROM UNNEST($2::text[], $3::text[]) AS q(st, vh)
+           LEFT JOIN ${S}.fg_signals s
+             ON s.app_id = $1
+             AND s.signal_type = q.st
+             AND s.value_hash = q.vh
+             AND s.first_seen > now() - ($4::text || ' seconds')::interval
+           GROUP BY q.st, q.vh`,
+          [appId, signalTypes, valueHashes, windowSeconds.toString()],
+        )
+        for (const row of rows) {
+          const count = Number((row as { cnt: unknown }).cnt ?? 0)
+          if (count > 0) result.set(`${row.st}:${row.vh}`, count)
+        }
+        return result
+      },
+
       async getByAccount(accountId: string): Promise<Signal[]> {
         const rows = await runner.query(`SELECT * FROM ${S}.fg_signals WHERE account_id = $1`, [
           accountId,
@@ -234,6 +335,16 @@ export function buildTx(runner: QueryRunner): Tx {
           appId,
           signalKey,
         ])
+      },
+      async hardSignalMany(appId: string, signalKeys: string[]): Promise<void> {
+        if (signalKeys.length === 0) return
+        // signalKeys must be pre-sorted by the caller (deadlock prevention).
+        // UNNEST preserves array order so locks are acquired in stable order.
+        await runner.query(
+          `SELECT pg_advisory_xact_lock(hashtext($1)::int, hashtext(key)::int)
+           FROM UNNEST($2::text[]) AS key`,
+          [appId, signalKeys],
+        )
       },
     },
 
@@ -602,7 +713,7 @@ export function buildTx(runner: QueryRunner): Tx {
                OR (daily_spent_date = CURRENT_DATE AND daily_spent + $4 <= daily_cap)
                OR (daily_spent_date IS DISTINCT FROM CURRENT_DATE AND $4 <= daily_cap)
              )
-           RETURNING remaining, daily_spent`,
+           RETURNING remaining, daily_spent, daily_cap`,
           [params.appId, params.accountId, params.benefitType, params.cost],
         )
         if (rows.length === 0) return null
@@ -610,6 +721,7 @@ export function buildTx(runner: QueryRunner): Tx {
         return {
           remaining: Number(row.remaining),
           dailySpent: Number(row.daily_spent),
+          dailyCap: row.daily_cap != null ? Number(row.daily_cap) : null,
         }
       },
 
@@ -669,6 +781,60 @@ export function buildTx(runner: QueryRunner): Tx {
           [appId, accountId],
         )
         return rows.map(mapGrant)
+      },
+
+      async listForAccountWithClusterStatus(
+        appId: string,
+        accountId: string,
+      ): Promise<{ grants: Grant[]; clusterStatus: ClusterStatus | null }> {
+        // Start from fg_accounts so we always get a row (and thus the cluster status)
+        // even when the account has no grants yet. Grant columns are NULL on that row.
+        const rows = await runner.query(
+          `SELECT g.*, c.status AS cluster_status
+           FROM ${S}.fg_accounts a
+           LEFT JOIN ${S}.fg_grants g
+             ON g.account_id = a.id AND g.app_id = $1
+           LEFT JOIN ${S}.fg_clusters c ON a.cluster_id = c.id
+           WHERE a.id = $2
+           ORDER BY g.created_at NULLS LAST`,
+          [appId, accountId],
+        )
+        // The first row always carries the cluster status (even if grant columns are null).
+        const clusterStatus =
+          rows.length > 0
+            ? ((rows[0] as { cluster_status: ClusterStatus | null }).cluster_status ?? null)
+            : null
+        // Filter out the placeholder row (no grant: id is null).
+        const grants = rows.filter((row) => (row as { id: unknown }).id !== null).map(mapGrant)
+        return { grants, clusterStatus }
+      },
+
+      async listForExternalIdWithClusterStatus(
+        appId: string,
+        externalId: string,
+      ): Promise<{
+        accountId: string | null
+        grants: Grant[]
+        clusterStatus: ClusterStatus | null
+      }> {
+        // Combines accounts.getByExternalId + listForAccountWithClusterStatus into
+        // one round trip for the common guard() externalId path.
+        const rows = await runner.query(
+          `SELECT a.id AS acct_id, g.*, c.status AS cluster_status
+           FROM ${S}.fg_accounts a
+           LEFT JOIN ${S}.fg_grants g
+             ON g.account_id = a.id AND g.app_id = $1
+           LEFT JOIN ${S}.fg_clusters c ON a.cluster_id = c.id
+           WHERE a.app_id = $1 AND a.external_id = $2
+           ORDER BY g.created_at NULLS LAST`,
+          [appId, externalId],
+        )
+        if (rows.length === 0) return { accountId: null, grants: [], clusterStatus: null }
+        const accountId = (rows[0] as { acct_id: string }).acct_id
+        const clusterStatus =
+          (rows[0] as { cluster_status: ClusterStatus | null }).cluster_status ?? null
+        const grants = rows.filter((row) => (row as { id: unknown }).id !== null).map(mapGrant)
+        return { accountId, grants, clusterStatus }
       },
 
       /**

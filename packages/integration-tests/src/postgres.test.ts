@@ -12,6 +12,7 @@ import {
   scenarioDailyCap,
   scenarioFarmDetectedLate,
   scenarioIdempotency,
+  scenarioLateSignalFarm,
   scenarioRaceCondition,
   scenarioSignupToSpend,
   scenarioStatementTimeout,
@@ -77,5 +78,10 @@ describe.skipIf(!databaseUrl)('Postgres integration', () => {
   it('scenario 8: statement timeout', async () => {
     if (!dbHandle) return
     await scenarioStatementTimeout(dbHandle.db)
+  })
+
+  it('scenario 9: late signal farm (recordVerifiedSignals)', async () => {
+    if (!dbHandle) return
+    await scenarioLateSignalFarm(dbHandle.db)
   })
 })

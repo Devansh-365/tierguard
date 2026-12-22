@@ -518,6 +518,149 @@ export async function scenarioTwoPhase(db: DatabasePort): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Scenario 9: Late signal farm (recordVerifiedSignals path)
+// ---------------------------------------------------------------------------
+/**
+ * Two accounts sign up and each receive a free-credit grant. Account 1
+ * spends some credits. Later both verify the same card via recordVerifiedSignals
+ * (mocking the Razorpay/Stripe adapter flow). The engine must:
+ *   - Merge them into one cluster
+ *   - Mark the cluster flagged
+ *   - Freeze account 2's unused grant (account 1 is the oldest member)
+ *   - Leave account 1's grant untouched
+ * 48 hours later runClawbacks claws back account 2's frozen grant only.
+ */
+export async function scenarioLateSignalFarm(db: DatabasePort): Promise<void> {
+  const { fg, config } = makeGuard(db)
+
+  // Step 1: Both accounts evaluate at signup, get free-credit grants
+  const d1 = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'late-farm-acct-1',
+    email: 'latefarm1@example.com',
+  })
+  expect(d1.tier).toBe('allow')
+  expect(d1.grant).not.toBeNull()
+  expect(d1.grant!.status).toBe('released')
+
+  // Small delay so account 2 has a strictly later createdAt
+  await new Promise<void>((r) => setTimeout(r, 5))
+
+  const d2 = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'late-farm-acct-2',
+    email: 'latefarm2@example.com',
+  })
+  expect(d2.tier).toBe('allow')
+  expect(d2.grant).not.toBeNull()
+  expect(d2.grant!.status).toBe('released')
+
+  const account1 = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'late-farm-acct-1'))
+    .then((a) => a!)
+  const account2 = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'late-farm-acct-2'))
+    .then((a) => a!)
+
+  // Step 2: Account 1 spends 20 credits before detection
+  await recordSpend({
+    db,
+    appId: TEST_APP_ID,
+    accountId: account1.id,
+    benefitType: 'credits',
+    amount: 20,
+  })
+
+  // Verify account 1 spent credits
+  const grants1Before = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account1.id),
+  )
+  const grant1 = grants1Before.find((g) => g.status === 'released')
+  expect(grant1).toBeDefined()
+  expect(grant1!.remaining).toBe(config.creditPolicy.defaultGrantAmount - 20)
+
+  // Step 3: Both accounts verify the same card fingerprint via recordVerifiedSignals.
+  // Account 1 verifies first; no co-sharers yet so no cluster merge.
+  const sharedCardHash = 'card-fingerprint-' + Date.now()
+  await fg.recordVerifiedSignals({
+    appId: TEST_APP_ID,
+    accountId: account1.id,
+    signals: [
+      {
+        signalType: 'card_fingerprint',
+        valueHash: sharedCardHash,
+        confidence: 0.95,
+        hmacKeyVersion: 1,
+        linkable: true,
+      },
+    ],
+  })
+
+  // Account 2 verifies the same card; this triggers the merge + farm rule.
+  const result2 = await fg.recordVerifiedSignals({
+    appId: TEST_APP_ID,
+    accountId: account2.id,
+    signals: [
+      {
+        signalType: 'card_fingerprint',
+        valueHash: sharedCardHash,
+        confidence: 0.95,
+        hmacKeyVersion: 1,
+        linkable: true,
+      },
+    ],
+  })
+
+  // After the second call a cluster must have formed
+  expect(result2.clusterId).not.toBeNull()
+  expect(result2.merged).toBe(true)
+
+  // Step 4: Verify cluster membership and frozen state
+  const cluster = await db.transaction((tx) => tx.accounts.getById(account1.id)).then((a) => a!)
+  expect(cluster.clusterId).not.toBeNull()
+
+  // Account 1 is the oldest - its grant must NOT be frozen
+  const grants1After = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account1.id),
+  )
+  const grant1After = grants1After.find((g) => g.id === grant1!.id)
+  expect(grant1After).toBeDefined()
+  expect(grant1After!.status).toBe('released')
+  // Remaining reflects spent credits only - nothing extra was deducted
+  expect(grant1After!.remaining).toBe(config.creditPolicy.defaultGrantAmount - 20)
+
+  // Account 2 is younger - its unused grant must be frozen
+  const grants2After = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account2.id),
+  )
+  const frozenGrant2 = grants2After.find((g) => g.status === 'frozen')
+  expect(frozenGrant2, 'account 2 grant should be frozen after farm detection').toBeDefined()
+
+  // frozenGrantIds must include account 2's grant
+  expect(result2.frozenGrantIds).toContain(frozenGrant2!.id)
+
+  // Step 5: 48h later runClawbacks claws back account 2 only
+  const after48h = new Date(Date.now() + config.creditPolicy.clawbackHours * 3_600_000 + 60_000)
+  const clawbackResult = await runClawbacks({ db, appId: TEST_APP_ID, now: after48h })
+  expect(clawbackResult.clawedBackCount).toBeGreaterThanOrEqual(1)
+
+  const grants1Final = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account1.id),
+  )
+  const grants2Final = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account2.id),
+  )
+
+  // Account 1 grant untouched
+  const grant1Final = grants1Final.find((g) => g.id === grant1!.id)
+  expect(grant1Final!.status).toBe('released')
+
+  // Account 2 grant clawed back
+  const grant2Final = grants2Final.find((g) => g.id === frozenGrant2!.id)
+  expect(grant2Final!.status).toBe('clawed_back')
+}
+
+// ---------------------------------------------------------------------------
 // Scenario 8: Statement timeout (Postgres only)
 // ---------------------------------------------------------------------------
 /**

@@ -49,6 +49,13 @@ export interface TxSignals {
    */
   upsert(data: UpsertSignalData): Promise<Signal>
   /**
+   * Batch upsert all signals for a signup in one multi-row
+   * INSERT ... ON CONFLICT ... RETURNING statement.
+   * Preserves the same conflict semantics as upsert().
+   * Returns the rows in the same order as the input array.
+   */
+  upsertMany(data: UpsertSignalData[]): Promise<Signal[]>
+  /**
    * Find accounts co-sharing this exact (appId, signalType, valueHash) value.
    * Uses the fixed cardinality subquery (CR7): LIMIT cap+1 so callers can detect overflow.
    * Returns at most limit rows.
@@ -60,6 +67,15 @@ export interface TxSignals {
     limit: number,
   ): Promise<Array<{ accountId: string }>>
   /**
+   * Batch co-sharing lookup for multiple (signalType, valueHash, limit) tuples in
+   * one round trip. Each entry applies its own LIMIT (cap+1). Returns a Map keyed
+   * by `${signalType}:${valueHash}`.
+   */
+  findCoSharingMany(
+    appId: string,
+    queries: Array<{ signalType: SignalType; valueHash: string; limit: number }>,
+  ): Promise<Map<string, Array<{ accountId: string }>>>
+  /**
    * Count signups sharing this hard signal in the last windowSeconds (CR3 burst check).
    * Uses first_seen > now() - interval '${windowSeconds} seconds'.
    */
@@ -69,6 +85,16 @@ export interface TxSignals {
     valueHash: string,
     windowSeconds: number,
   ): Promise<number>
+  /**
+   * Batch burst count for multiple hard signals in one round trip.
+   * Returns a Map keyed by `${signalType}:${valueHash}` with the count for each.
+   * Signals with zero matches are omitted from the map.
+   */
+  countBurstMany(
+    appId: string,
+    signals: Array<{ signalType: SignalType; valueHash: string }>,
+    windowSeconds: number,
+  ): Promise<Map<string, number>>
   getByAccount(accountId: string): Promise<Signal[]>
 }
 
@@ -82,6 +108,13 @@ export interface TxLocks {
    * Never call pg_advisory_lock (session-scoped) - incompatible with PgBouncer.
    */
   hardSignal(appId: string, signalKey: string): Promise<void>
+  /**
+   * Acquire advisory locks for multiple signal keys in one round trip.
+   * signalKeys must already be sorted (stable order prevents deadlocks).
+   * Equivalent to calling hardSignal() once per key but uses a single
+   * UNNEST query so the network overhead is O(1) instead of O(N).
+   */
+  hardSignalMany(appId: string, signalKeys: string[]): Promise<void>
 }
 
 /** Cluster operations within a transaction. */
@@ -190,6 +223,24 @@ export interface TxGrants {
   setStatus(grantId: string, status: GrantStatus): Promise<void>
   getById(id: string): Promise<Grant | null>
   listForAccount(appId: string, accountId: string): Promise<Grant[]>
+  /**
+   * Fetch all grants for an account joined with the account's cluster status in
+   * one round trip. Used by guard() to combine what was previously two queries
+   * (clusters.getForAccount + grants.listForAccount) into one.
+   */
+  listForAccountWithClusterStatus(
+    appId: string,
+    accountId: string,
+  ): Promise<{ grants: Grant[]; clusterStatus: ClusterStatus | null }>
+  /**
+   * Like listForAccountWithClusterStatus but resolves the account by externalId,
+   * combining the accounts.getByExternalId lookup and the grants+cluster query into
+   * a single round trip. Returns accountId=null when no account exists.
+   */
+  listForExternalIdWithClusterStatus(
+    appId: string,
+    externalId: string,
+  ): Promise<{ accountId: string | null; grants: Grant[]; clusterStatus: ClusterStatus | null }>
   /**
    * Process automatic clawbacks: for frozen grants where
    * frozen_at + clawbackHours < cutoffTime and no pending appeal exists,

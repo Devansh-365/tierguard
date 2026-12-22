@@ -37,8 +37,6 @@ export interface FreemiumGuardPluginOptions {
   mode?: 'shadow' | 'enforce'
   /** Hasher implementation. Defaults to NodeCryptoHasher. */
   hasher?: HashingPort
-  /** Also run evaluate() on sign-in, not just sign-up. Default: false. */
-  runOnSignIn?: boolean
 }
 
 /**

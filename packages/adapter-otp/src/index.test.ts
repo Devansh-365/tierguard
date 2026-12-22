@@ -225,6 +225,17 @@ describe('OtpVerificationService', () => {
 
   function makeService(providerOverrides: Partial<Record<string, ReturnType<typeof vi.fn>>> = {}) {
     const db = createInMemoryDatabase()
+    const guard = {
+      recordVerifiedSignals: vi.fn().mockResolvedValue({
+        merged: false,
+        frozen: false,
+        clusterId: null,
+        frozenGrantIds: [],
+        tier: 'allow',
+        score: 0,
+        reasons: [],
+      }),
+    }
     const provider = {
       name: 'mock_otp',
       sendOtp: vi.fn().mockResolvedValue({ success: true, verificationId: 'vid_123' }),
@@ -233,12 +244,13 @@ describe('OtpVerificationService', () => {
     } as unknown as OtpProvider
     const service = new OtpVerificationService({
       provider,
+      guard,
       db,
       hasher,
       appId: 'app1',
       defaultCountryCode: '91',
     })
-    return { db, provider, service }
+    return { db, provider, service, guard }
   }
 
   it('sendOtp normalizes to E.164 and delegates to provider', async () => {
@@ -259,6 +271,7 @@ describe('OtpVerificationService', () => {
   it('sendOtp enforces rate limit per phone hash', async () => {
     const rateLimiter = new InMemoryOtpRateLimiter({ maxSends: 2, windowMs: 60_000 })
     const db = createInMemoryDatabase()
+    const guard = { recordVerifiedSignals: vi.fn().mockResolvedValue({}) }
     const provider = {
       name: 'mock',
       sendOtp: vi.fn().mockResolvedValue({ success: true, verificationId: 'v1' }),
@@ -266,6 +279,7 @@ describe('OtpVerificationService', () => {
     }
     const service = new OtpVerificationService({
       provider,
+      guard,
       db,
       hasher,
       appId: 'app1',
@@ -281,8 +295,8 @@ describe('OtpVerificationService', () => {
     expect(provider.sendOtp).toHaveBeenCalledTimes(2)
   })
 
-  it('verifyAndRelease stores phone signal (hashed) and releases grant', async () => {
-    const { service, db } = makeService()
+  it('verifyAndRelease calls guard with hashed phone signal and releases grant', async () => {
+    const { service, db, guard } = makeService()
 
     // Insert a pending grant
     await db.transaction(async (tx) => {
@@ -307,13 +321,17 @@ describe('OtpVerificationService', () => {
     expect(result.released).toBe(true)
     expect(result.normalizedPhone).toBe('+919876543210')
 
-    // Phone signal stored as hash, not raw
-    const signals = Array.from(db.store.signals.values())
-    const phoneSignal = signals.find((s) => s.signalType === 'phone')
-    expect(phoneSignal).toBeDefined()
-    expect(phoneSignal!.valueHash).not.toBe('+919876543210')
-    expect(phoneSignal!.valueHash).toMatch(/^v\d+:/)
-    expect(phoneSignal!.linkTier).toBe('hard')
+    // Guard was called with phone signal — valueHash must be a hash, not the raw phone
+    expect(guard.recordVerifiedSignals).toHaveBeenCalledOnce()
+    const callArgs = guard.recordVerifiedSignals.mock.calls[0]![0]
+    expect(callArgs.appId).toBe('app1')
+    expect(callArgs.accountId).toBe('acct_1')
+    expect(callArgs.signals).toHaveLength(1)
+    const sig = callArgs.signals[0]!
+    expect(sig.signalType).toBe('phone')
+    expect(sig.valueHash).not.toBe('+919876543210')
+    expect(sig.valueHash).toMatch(/^v\d+:/)
+    expect(sig.linkable).toBe(true)
 
     // Grant should now be released
     const grant = db.store.grants.get(grantId)
@@ -321,7 +339,7 @@ describe('OtpVerificationService', () => {
   })
 
   it('verifyAndRelease returns verified=false on wrong OTP', async () => {
-    const { service, db } = makeService({
+    const { service, guard } = makeService({
       verifyOtp: vi.fn().mockResolvedValue({ success: false, error: 'OTP not matched' }),
     })
 
@@ -337,8 +355,8 @@ describe('OtpVerificationService', () => {
     expect(result.released).toBe(false)
     expect(result.error).toContain('OTP not matched')
 
-    // No phone signal stored on failure
-    expect(db.store.signals.size).toBe(0)
+    // Guard must NOT be called on OTP failure
+    expect(guard.recordVerifiedSignals).not.toHaveBeenCalled()
   })
 
   it('verifyAndRelease returns INVALID_PHONE for bad phone', async () => {

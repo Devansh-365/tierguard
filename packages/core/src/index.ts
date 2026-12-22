@@ -26,7 +26,10 @@ export type {
   RecordVerifiedSignalsResult,
   VerifiedSignalInput,
 } from './evaluate/record-verified-signals.js'
-export { recordVerifiedSignals } from './evaluate/record-verified-signals.js'
+export {
+  _recordVerifiedSignalsTx,
+  recordVerifiedSignals,
+} from './evaluate/record-verified-signals.js'
 // Single-phase evaluate (exported for direct use without the facade)
 export { evaluateSinglePhase } from './evaluate/single-phase.js'
 // Two-phase evaluate (exported for direct use without the facade)

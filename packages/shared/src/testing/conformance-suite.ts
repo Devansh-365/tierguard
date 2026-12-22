@@ -137,6 +137,372 @@ export function databasePortConformanceSuite(makeDb: () => DatabasePort): void {
     })
 
     // -----------------------------------------------------------------------
+    // Signals - batch upsert (upsertMany)
+    // -----------------------------------------------------------------------
+    describe('signals.upsertMany', () => {
+      it('inserts multiple signals in one call', async () => {
+        const a = await db.transaction((tx) =>
+          tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'upsertmany-1',
+            emailNormHash: makeMagicHash('um1'),
+            hmacKeyVersion: 1,
+          }),
+        )
+        const signals = await db.transaction((tx) =>
+          tx.signals.upsertMany([
+            {
+              appId: MAGIC_APP_ID,
+              accountId: a.id,
+              signalType: 'email_norm',
+              valueHash: makeMagicHash('um-email'),
+              confidence: 0.9,
+              linkTier: 'hard',
+              source: 'builtin',
+              linkable: true,
+              hmacKeyVersion: 1,
+            },
+            {
+              appId: MAGIC_APP_ID,
+              accountId: a.id,
+              signalType: 'ip',
+              valueHash: makeMagicHash('um-ip'),
+              confidence: 0.5,
+              linkTier: 'soft',
+              source: 'builtin',
+              linkable: true,
+              hmacKeyVersion: 1,
+            },
+          ]),
+        )
+        expect(signals).toHaveLength(2)
+        expect(signals[0]?.signalType).toBe('email_norm')
+        expect(signals[1]?.signalType).toBe('ip')
+      })
+
+      it('returns empty array for empty input', async () => {
+        const signals = await db.transaction((tx) => tx.signals.upsertMany([]))
+        expect(signals).toHaveLength(0)
+      })
+    })
+
+    // -----------------------------------------------------------------------
+    // Signals - batch co-sharing lookup (findCoSharingMany)
+    // -----------------------------------------------------------------------
+    describe('signals.findCoSharingMany', () => {
+      it('returns co-sharers for multiple signals in one call', async () => {
+        const emailHash = makeMagicHash('csm-email')
+        const ipHash = makeMagicHash('csm-ip')
+        for (let i = 0; i < 3; i++) {
+          await db.transaction(async (tx) => {
+            const a = await tx.accounts.upsert({
+              appId: MAGIC_APP_ID,
+              externalId: `csm-${i}`,
+              emailNormHash: makeMagicHash(`csm-em${i}`),
+              hmacKeyVersion: 1,
+            })
+            await tx.signals.upsert({
+              appId: MAGIC_APP_ID,
+              accountId: a.id,
+              signalType: 'email_norm',
+              valueHash: emailHash,
+              confidence: 0.9,
+              linkTier: 'hard',
+              source: 'builtin',
+              linkable: true,
+              hmacKeyVersion: 1,
+            })
+            await tx.signals.upsert({
+              appId: MAGIC_APP_ID,
+              accountId: a.id,
+              signalType: 'ip',
+              valueHash: ipHash,
+              confidence: 0.5,
+              linkTier: 'soft',
+              source: 'builtin',
+              linkable: true,
+              hmacKeyVersion: 1,
+            })
+          })
+        }
+        const result = await db.transaction((tx) =>
+          tx.signals.findCoSharingMany(MAGIC_APP_ID, [
+            { signalType: 'email_norm', valueHash: emailHash, limit: 10 },
+            { signalType: 'ip', valueHash: ipHash, limit: 10 },
+          ]),
+        )
+        expect(result.get(`email_norm:${emailHash}`)?.length).toBe(3)
+        expect(result.get(`ip:${ipHash}`)?.length).toBe(3)
+      })
+
+      it('respects per-signal limit', async () => {
+        const fpHash = makeMagicHash('csm-fp-limit')
+        for (let i = 0; i < 5; i++) {
+          await db.transaction(async (tx) => {
+            const a = await tx.accounts.upsert({
+              appId: MAGIC_APP_ID,
+              externalId: `csm-lim-${i}`,
+              emailNormHash: makeMagicHash(`csm-lem${i}`),
+              hmacKeyVersion: 1,
+            })
+            await tx.signals.upsert({
+              appId: MAGIC_APP_ID,
+              accountId: a.id,
+              signalType: 'fingerprint',
+              valueHash: fpHash,
+              confidence: 0.5,
+              linkTier: 'soft',
+              source: 'builtin',
+              linkable: true,
+              hmacKeyVersion: 1,
+            })
+          })
+        }
+        const result = await db.transaction((tx) =>
+          tx.signals.findCoSharingMany(MAGIC_APP_ID, [
+            { signalType: 'fingerprint', valueHash: fpHash, limit: 3 },
+          ]),
+        )
+        expect(result.get(`fingerprint:${fpHash}`)?.length).toBeLessThanOrEqual(3)
+      })
+
+      it('returns empty map for empty query list', async () => {
+        const result = await db.transaction((tx) => tx.signals.findCoSharingMany(MAGIC_APP_ID, []))
+        expect(result.size).toBe(0)
+      })
+    })
+
+    // -----------------------------------------------------------------------
+    // Signals - batch burst count (countBurstMany)
+    // -----------------------------------------------------------------------
+    describe('signals.countBurstMany', () => {
+      it('counts recent signups for multiple signals in one call', async () => {
+        const h1 = makeMagicHash('cbm-card-1')
+        const h2 = makeMagicHash('cbm-card-2')
+        for (let i = 0; i < 2; i++) {
+          await db.transaction(async (tx) => {
+            const a = await tx.accounts.upsert({
+              appId: MAGIC_APP_ID,
+              externalId: `cbm-${i}`,
+              emailNormHash: makeMagicHash(`cbm-e${i}`),
+              hmacKeyVersion: 1,
+            })
+            await tx.signals.upsert({
+              appId: MAGIC_APP_ID,
+              accountId: a.id,
+              signalType: 'card_fingerprint',
+              valueHash: h1,
+              confidence: 0.95,
+              linkTier: 'hard',
+              source: 'builtin',
+              linkable: true,
+              hmacKeyVersion: 1,
+            })
+          })
+        }
+        await db.transaction(async (tx) => {
+          const a = await tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'cbm-h2',
+            emailNormHash: makeMagicHash('cbm-eh2'),
+            hmacKeyVersion: 1,
+          })
+          await tx.signals.upsert({
+            appId: MAGIC_APP_ID,
+            accountId: a.id,
+            signalType: 'card_fingerprint',
+            valueHash: h2,
+            confidence: 0.95,
+            linkTier: 'hard',
+            source: 'builtin',
+            linkable: true,
+            hmacKeyVersion: 1,
+          })
+        })
+        const counts = await db.transaction((tx) =>
+          tx.signals.countBurstMany(
+            MAGIC_APP_ID,
+            [
+              { signalType: 'card_fingerprint', valueHash: h1 },
+              { signalType: 'card_fingerprint', valueHash: h2 },
+            ],
+            60,
+          ),
+        )
+        expect(counts.get(`card_fingerprint:${h1}`)).toBe(2)
+        expect(counts.get(`card_fingerprint:${h2}`)).toBe(1)
+      })
+
+      it('omits signals with zero matches from the map', async () => {
+        const counts = await db.transaction((tx) =>
+          tx.signals.countBurstMany(
+            MAGIC_APP_ID,
+            [{ signalType: 'card_fingerprint', valueHash: makeMagicHash('cbm-no-match') }],
+            60,
+          ),
+        )
+        expect(counts.size).toBe(0)
+      })
+    })
+
+    // -----------------------------------------------------------------------
+    // Locks - batch advisory lock (hardSignalMany)
+    // -----------------------------------------------------------------------
+    describe('locks.hardSignalMany', () => {
+      it('acquires multiple locks without error', async () => {
+        await expect(
+          db.transaction((tx) =>
+            tx.locks.hardSignalMany(MAGIC_APP_ID, ['key-a', 'key-b', 'key-c']),
+          ),
+        ).resolves.toBeUndefined()
+      })
+
+      it('handles empty key list without error', async () => {
+        await expect(
+          db.transaction((tx) => tx.locks.hardSignalMany(MAGIC_APP_ID, [])),
+        ).resolves.toBeUndefined()
+      })
+    })
+
+    // -----------------------------------------------------------------------
+    // Grants - listForAccountWithClusterStatus
+    // -----------------------------------------------------------------------
+    describe('grants.listForAccountWithClusterStatus', () => {
+      it('returns grants and null cluster status when account has no cluster', async () => {
+        const a = await db.transaction((tx) =>
+          tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'lfawcs-1',
+            emailNormHash: makeMagicHash('lfawcs-1'),
+            hmacKeyVersion: 1,
+          }),
+        )
+        const { grants, clusterStatus } = await db.transaction((tx) =>
+          tx.grants.listForAccountWithClusterStatus(MAGIC_APP_ID, a.id),
+        )
+        expect(grants).toHaveLength(0)
+        expect(clusterStatus).toBeNull()
+      })
+
+      it('returns cluster status when account belongs to a cluster', async () => {
+        const c = await db.transaction((tx) => tx.clusters.create(MAGIC_APP_ID))
+        const a = await db.transaction(async (tx) => {
+          const acc = await tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'lfawcs-2',
+            emailNormHash: makeMagicHash('lfawcs-2'),
+            hmacKeyVersion: 1,
+          })
+          await tx.accounts.updateCluster(acc.id, c.id)
+          return acc
+        })
+        const { clusterStatus } = await db.transaction((tx) =>
+          tx.grants.listForAccountWithClusterStatus(MAGIC_APP_ID, a.id),
+        )
+        expect(clusterStatus).toBe('active')
+      })
+    })
+
+    // -----------------------------------------------------------------------
+    // Grants - listForExternalIdWithClusterStatus
+    // -----------------------------------------------------------------------
+    describe('grants.listForExternalIdWithClusterStatus', () => {
+      it('returns null accountId for unknown externalId', async () => {
+        const result = await db.transaction((tx) =>
+          tx.grants.listForExternalIdWithClusterStatus(MAGIC_APP_ID, 'lfeics-nonexistent'),
+        )
+        expect(result.accountId).toBeNull()
+        expect(result.grants).toHaveLength(0)
+        expect(result.clusterStatus).toBeNull()
+      })
+
+      it('returns accountId, grants and cluster status in one call', async () => {
+        const c = await db.transaction((tx) => tx.clusters.create(MAGIC_APP_ID))
+        await db.transaction(async (tx) => {
+          const acc = await tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'lfeics-1',
+            emailNormHash: makeMagicHash('lfeics-1'),
+            hmacKeyVersion: 1,
+          })
+          await tx.accounts.updateCluster(acc.id, c.id)
+        })
+        const result = await db.transaction((tx) =>
+          tx.grants.listForExternalIdWithClusterStatus(MAGIC_APP_ID, 'lfeics-1'),
+        )
+        expect(result.accountId).not.toBeNull()
+        expect(result.clusterStatus).toBe('active')
+        expect(result.grants).toHaveLength(0)
+      })
+    })
+
+    // -----------------------------------------------------------------------
+    // Grants - atomicDecrement returns dailyCap
+    // -----------------------------------------------------------------------
+    describe('grants.atomicDecrement returns dailyCap', () => {
+      it('includes dailyCap in the result', async () => {
+        const a = await db.transaction((tx) =>
+          tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'adc-daily-1',
+            emailNormHash: makeMagicHash('adc-d1'),
+            hmacKeyVersion: 1,
+          }),
+        )
+        await db.transaction(async (tx) => {
+          const { grant } = await tx.grants.insert({
+            appId: MAGIC_APP_ID,
+            accountId: a.id,
+            benefitType: 'credits',
+            amount: 100,
+            dailyCap: 10,
+          })
+          await tx.grants.setStatus(grant.id, 'released')
+        })
+        const result = await db.transaction((tx) =>
+          tx.grants.atomicDecrement({
+            appId: MAGIC_APP_ID,
+            accountId: a.id,
+            benefitType: 'credits',
+            cost: 1,
+          }),
+        )
+        expect(result).not.toBeNull()
+        expect(result?.dailyCap).toBe(10)
+        expect(result?.remaining).toBe(99)
+      })
+
+      it('returns null dailyCap when no daily cap is set', async () => {
+        const a = await db.transaction((tx) =>
+          tx.accounts.upsert({
+            appId: MAGIC_APP_ID,
+            externalId: 'adc-nodaily-1',
+            emailNormHash: makeMagicHash('adc-nd1'),
+            hmacKeyVersion: 1,
+          }),
+        )
+        await db.transaction(async (tx) => {
+          const { grant } = await tx.grants.insert({
+            appId: MAGIC_APP_ID,
+            accountId: a.id,
+            benefitType: 'credits',
+            amount: 50,
+          })
+          await tx.grants.setStatus(grant.id, 'released')
+        })
+        const result = await db.transaction((tx) =>
+          tx.grants.atomicDecrement({
+            appId: MAGIC_APP_ID,
+            accountId: a.id,
+            benefitType: 'credits',
+            cost: 1,
+          }),
+        )
+        expect(result?.dailyCap).toBeNull()
+      })
+    })
+
+    // -----------------------------------------------------------------------
     // Cluster merge / split
     // -----------------------------------------------------------------------
     describe('clusters.merge and split', () => {

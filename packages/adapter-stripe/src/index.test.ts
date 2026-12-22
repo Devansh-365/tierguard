@@ -245,6 +245,70 @@ describe('StripeWebhookHelper', () => {
 
     expect(helper.extractPaymentMethodId(event)).toBeNull()
   })
+
+  it('verifyAndRecord calls guard with hashed card fingerprint on setup_intent.succeeded', async () => {
+    const stripe = makeStripeClient()
+    ;(stripe.paymentMethods.retrieve as ReturnType<typeof vi.fn>).mockResolvedValue(FAKE_PM)
+
+    const helper = new StripeWebhookHelper({ stripe: stripe as never, webhookSecret: 'whsec_test' })
+
+    const guard = {
+      recordVerifiedSignals: vi.fn().mockResolvedValue({
+        merged: true,
+        frozen: true,
+        clusterId: 'cluster_1',
+        frozenGrantIds: ['grant_2'],
+        tier: 'review',
+        score: 0.9,
+        reasons: ['cluster_abuse'],
+      }),
+    }
+
+    const hashFn = (v: string, _keyVersion: number) => `v1:${Buffer.from(v).toString('hex')}`
+
+    const event = {
+      type: 'setup_intent.succeeded',
+      data: { object: { payment_method: 'pm_test123' } },
+    } as never
+
+    const result = await helper.verifyAndRecord(event, {
+      accountId: 'acct_1',
+      appId: 'app1',
+      guard,
+      hmacKeyVersion: 1,
+      hashFn,
+    })
+
+    expect(result.processed).toBe(true)
+    expect(result.cardFingerprint).toBe('fp_abc123def456')
+    expect(guard.recordVerifiedSignals).toHaveBeenCalledOnce()
+
+    const callArgs = guard.recordVerifiedSignals.mock.calls[0]![0]
+    expect(callArgs.appId).toBe('app1')
+    expect(callArgs.accountId).toBe('acct_1')
+    expect(callArgs.signals).toHaveLength(1)
+    expect(callArgs.signals[0]!.signalType).toBe('card_fingerprint')
+    expect(callArgs.signals[0]!.valueHash).not.toBe('fp_abc123def456')
+    expect(callArgs.signals[0]!.linkable).toBe(true)
+  })
+
+  it('verifyAndRecord returns processed=false for non-setup_intent events', async () => {
+    const stripe = makeStripeClient()
+    const helper = new StripeWebhookHelper({ stripe: stripe as never, webhookSecret: 'whsec_test' })
+    const guard = { recordVerifiedSignals: vi.fn() }
+
+    const event = { type: 'payment_intent.succeeded', data: { object: {} } } as never
+    const result = await helper.verifyAndRecord(event, {
+      accountId: 'acct_1',
+      appId: 'app1',
+      guard,
+      hmacKeyVersion: 1,
+      hashFn: (v) => v,
+    })
+
+    expect(result.processed).toBe(false)
+    expect(guard.recordVerifiedSignals).not.toHaveBeenCalled()
+  })
 })
 
 // ---------------------------------------------------------------------------
