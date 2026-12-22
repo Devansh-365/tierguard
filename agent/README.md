@@ -1,18 +1,18 @@
-# Agent Plugin Manifests
+# Agent plugin manifests
 
-Plugin manifests for Claude Code, Codex, Cursor, and Gemini CLI. Built in WP12.
+Plugin manifests for Claude Code, Codex, Cursor, and Gemini CLI.
 
-This directory bundles the freemium-guard agent skills and MCP server configuration into manifests that coding agents can install. The MCP server always runs locally against your own Postgres instance: `npx @freemium-guard/mcp`.
+This directory bundles freemium-guard agent skills and MCP server configuration so coding agents can install them. The MCP server runs locally against your own Postgres: `npx @freemium-guard/mcp`.
 
 ## Install commands
 
-### Agent Skills (all agents, recommended first step)
+### Agent skills (all agents)
 
 ```bash
 npx skills add freemium-guard/freemium-guard
 ```
 
-This installs all four skills into any agent that supports the Agent Skills standard (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, Windsurf, and 20+ others). Skills are read by the agent at task time, not at startup.
+Installs all four skills into any agent that supports the Agent Skills standard: Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, Windsurf, and others. Skills load at task time.
 
 ### Claude Code
 

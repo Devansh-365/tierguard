@@ -1,6 +1,6 @@
 ---
 name: freemium-guard-explain-decision
-description: "Translate a raw freemium-guard decision into plain-language text suitable for a support reply or an internal review note. Reads decision reasons (signal matches, score, tier) and rewrites them in terms a non-technical support agent can use. Does not expose raw signal hashes or PII. Use this skill when a user asks why their account was flagged, when you need a canned support reply, when writing an appeal outcome notification, or when explaining a credit denial to a user."
+description: "Translate freemium-guard decision data into plain-language text for user-facing responses. Converts reason codes and scores into clear explanations without exposing hashes or PII. Use this skill when writing a support reply to a flagged account, explaining why a user was held or denied, handling an appeal, or documenting a credit decision for internal review."
 ---
 
 # freemium-guard-explain-decision

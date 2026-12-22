@@ -1,6 +1,6 @@
 ---
 name: freemium-guard-investigate
-description: "Investigate a flagged cluster or suspicious account in freemium-guard. Lists clusters, inspects members and shared signals, reads the scoring evidence, and proposes an emergency split when accounts were wrongly merged. Any split, ban, or override requires explicit human confirmation before the command runs. Use this skill when a cluster has been flagged or frozen, when you suspect a false positive cluster merge, when a user reports being incorrectly blocked, or when you need to review credit farming evidence."
+description: "Investigate a flagged cluster or account in freemium-guard. Lists clusters, inspects shared signals and scoring evidence, and proposes splits or bans. All writes require explicit confirmation. Use this skill when a cluster was flagged or frozen, when you suspect a false positive merge, when a user reports being wrongly blocked, or when reviewing credit farming evidence."
 ---
 
 # freemium-guard-investigate

@@ -1,6 +1,6 @@
 # freemium-guard: project context for Gemini CLI
 
-freemium-guard is a TypeScript + Postgres library that protects SaaS products from free trial abuse, credit farming, and multiple-account signups. It is self-hosted, MIT-licensed, and stores everything in the integrator's own Postgres database (Postgres 14+). No external service account or API key is required.
+freemium-guard is a TypeScript + Postgres library that stops credit farming by linking signups to existing accounts. It runs self-hosted on Postgres 14+ in your database. No external service account or API key needed. MIT-licensed.
 
 ## Repo layout
 

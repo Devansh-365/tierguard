@@ -1,6 +1,6 @@
 # AGENTS.md: guide for AI coding agents working in this repo
 
-freemium-guard is a TypeScript + Postgres library that protects SaaS products from free trial abuse, credit farming, and multiple-account signups. It is a pnpm monorepo using TypeScript strict mode, Vitest for tests, and Biome for linting and formatting.
+freemium-guard is a TypeScript + Postgres library that stops credit farming by linking signups to existing accounts through shared signals (card, phone, device, email, OAuth). The repo is a pnpm monorepo with TypeScript strict mode, Vitest tests, and Biome linting.
 
 ## Repo layout
 

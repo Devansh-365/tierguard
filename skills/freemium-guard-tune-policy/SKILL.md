@@ -1,6 +1,6 @@
 ---
 name: freemium-guard-tune-policy
-description: "Tune a freemium-guard credit policy after reviewing a shadow report. Reads the shadow report, identifies which accounts would have been held or denied, estimates the false-positive rate, and proposes tier-rule changes (grant amounts, score thresholds, model routing). Never applies any change without your explicit confirmation. Use this skill when you have shadow-mode data and want to move from observe to enforce, or when you need to reduce false positives or tighten thresholds against credit farming."
+description: "Review shadow-mode data and propose credit policy changes. Reads the decision distribution, analyzes false positives, and suggests adjustments to grant amounts, score thresholds, or account routing. Never applies changes without your confirmation. Use this skill after running in shadow mode for a few days, when you want to reduce false positives, or before switching to enforce mode."
 ---
 
 # freemium-guard-tune-policy

@@ -1,6 +1,6 @@
 ---
 name: freemium-guard-setup
-description: "Install and configure freemium-guard to protect your SaaS from free trial abuse, credit farming, multiple accounts, and signup fraud. Runs the init wizard in non-interactive mode, starts in shadow mode (observe only, never blocks), checks the setup with the doctor command, and generates a proof page at /fg-check. Use this skill when you want to add freemium abuse protection, guard AI credits against multi-account exploits, or stop disposable email signups."
+description: "Install freemium-guard into a TypeScript project. Runs the init wizard to generate config, database schema, and signup hooks. Starts in shadow mode (observe only). Use this skill when you want to stop credit farming, detect multiple accounts on the same card or device, or add free trial abuse protection to a Next.js or Express app."
 ---
 
 # freemium-guard-setup
