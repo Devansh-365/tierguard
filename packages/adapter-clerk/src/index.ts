@@ -1,2 +1,200 @@
-/** @freemium-guard/adapter-clerk: placeholder until its work package lands. */
-export const PACKAGE_NAME = '@freemium-guard/adapter-clerk'
+/**
+ * @freemium-guard/adapter-clerk
+ *
+ * Clerk webhook adapter for freemium-guard.
+ *
+ * Uses svix for webhook signature verification.
+ * Handles user.created events to evaluate and gate freemium credits.
+ */
+
+import type { FreemiumGuardInstance } from '@freemium-guard/core'
+import type {
+  AdapterOptions,
+  AuthAdapterContract,
+  DecisionResponse,
+  EvaluateInput,
+  SignalSourceContext,
+} from '@freemium-guard/shared'
+import { Webhook, WebhookVerificationError } from 'svix'
+
+// ---------------------------------------------------------------------------
+// Clerk webhook payload types
+// ---------------------------------------------------------------------------
+
+interface ClerkEmailAddress {
+  id: string
+  email_address: string
+  verification?: { status: string } | null
+}
+
+interface ClerkPhoneNumber {
+  id: string
+  phone_number: string
+}
+
+interface ClerkExternalAccount {
+  provider?: string
+  provider_user_id?: string
+}
+
+interface ClerkUserData {
+  id: string
+  email_addresses: ClerkEmailAddress[]
+  phone_numbers: ClerkPhoneNumber[]
+  primary_email_address_id?: string | null
+  primary_phone_number_id?: string | null
+  external_accounts?: ClerkExternalAccount[]
+  created_at?: number
+}
+
+interface ClerkWebhookEvent {
+  type: string
+  data: ClerkUserData
+}
+
+/** Options for createClerkAdapter. */
+export interface ClerkAdapterOptions extends AdapterOptions {
+  /** Webhook signing secret from the Clerk dashboard (starts with "whsec_"). */
+  webhookSecret: string
+}
+
+/** Clerk adapter instance. Implements AuthAdapterContract + exposes handler(). */
+export interface ClerkAdapter extends AuthAdapterContract {
+  /**
+   * HTTP handler for Clerk webhook events.
+   *
+   * Mount this at the endpoint configured in the Clerk dashboard:
+   * ```ts
+   * // Next.js App Router
+   * export const POST = fgAdapter.handler.bind(fgAdapter)
+   *
+   * // Express
+   * app.post('/api/webhooks/clerk', async (req, res) => {
+   *   const r = await fgAdapter.handler(req as unknown as Request)
+   *   res.status(r.status).json(await r.json())
+   * })
+   * ```
+   *
+   * Returns:
+   * - 200: event acknowledged, decision in response body
+   * - 400: webhook signature verification failed
+   */
+  handler(request: Request): Promise<Response>
+}
+
+/**
+ * Create a Clerk webhook adapter for freemium-guard.
+ *
+ * Verifies incoming Clerk webhooks using svix and evaluates users on
+ * user.created events.
+ *
+ * Known limits:
+ * - Clerk cannot block signups synchronously. The webhook fires AFTER the
+ *   user is created. This adapter records the freemium-guard decision; the
+ *   host application must call guard() separately to gate AI routes.
+ * - Other event types (user.updated, etc.) are acknowledged but not evaluated.
+ * - step_up and hold tiers: the user is created; notify them via email or
+ *   show a step-up prompt before releasing credits.
+ */
+export function createClerkAdapter(
+  fg: FreemiumGuardInstance,
+  opts: ClerkAdapterOptions,
+): ClerkAdapter {
+  const appId = opts.appId ?? 'default'
+
+  return {
+    async evaluate(input: EvaluateInput): Promise<DecisionResponse> {
+      return fg.evaluate(input)
+    },
+
+    async buildContext(request: unknown): Promise<SignalSourceContext> {
+      const data = (request ?? {}) as Partial<ClerkUserData>
+      const primaryEmail =
+        data.email_addresses?.find((e) => e.id === data.primary_email_address_id) ??
+        data.email_addresses?.[0]
+      return {
+        appId,
+        accountId: data.id ?? 'unknown',
+        email: primaryEmail?.email_address ?? null,
+        ipAddress: null,
+        userAgent: null,
+        browserPayload: null,
+        extra: null,
+      }
+    },
+
+    async handler(request: Request): Promise<Response> {
+      const svixId = request.headers.get('svix-id') ?? ''
+      const svixTimestamp = request.headers.get('svix-timestamp') ?? ''
+      const svixSignature = request.headers.get('svix-signature') ?? ''
+
+      const rawBody = await request.text()
+
+      // Verify signature using the svix library
+      const wh = new Webhook(opts.webhookSecret)
+      let event: ClerkWebhookEvent
+      try {
+        wh.verify(rawBody, {
+          'svix-id': svixId,
+          'svix-timestamp': svixTimestamp,
+          'svix-signature': svixSignature,
+        })
+        event = JSON.parse(rawBody) as ClerkWebhookEvent
+      } catch (err) {
+        if (err instanceof WebhookVerificationError) {
+          return jsonResponse({ error: 'invalid_signature' }, 400)
+        }
+        return jsonResponse({ error: 'invalid_payload' }, 400)
+      }
+
+      // Only handle user.created; acknowledge other events
+      if (event.type !== 'user.created') {
+        return jsonResponse({ received: true }, 200)
+      }
+
+      const userData = event.data
+      const primaryEmail =
+        userData.email_addresses.find((e) => e.id === userData.primary_email_address_id) ??
+        userData.email_addresses[0]
+      const primaryPhone =
+        userData.phone_numbers?.find((p) => p.id === userData.primary_phone_number_id) ??
+        userData.phone_numbers?.[0]
+      const externalAccount = userData.external_accounts?.[0]
+
+      try {
+        const result = await fg.evaluate({
+          appId,
+          externalId: userData.id,
+          email: primaryEmail?.email_address ?? null,
+          phone: primaryPhone?.phone_number ?? null,
+          provider: externalAccount?.provider ?? null,
+          providerSub: externalAccount?.provider_user_id ?? null,
+        })
+
+        // Clerk cannot block signups: always return 200.
+        // The decision is recorded; use guard() to gate AI routes.
+        return jsonResponse(
+          {
+            received: true,
+            decision: {
+              tier: result.tier,
+              decisionId: result.decisionId,
+              mode: result.mode,
+            },
+          },
+          200,
+        )
+      } catch {
+        // Fail open: evaluation error should not break the signup flow
+        return jsonResponse({ received: true, error: 'evaluation_failed' }, 200)
+      }
+    },
+  }
+}
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
