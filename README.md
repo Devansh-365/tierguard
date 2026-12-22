@@ -168,56 +168,64 @@ When a strong clue shows up late (say a card check a week after sign-up), the ol
 
 ## Architecture
 
-tierguard is a set of libraries that run inside your app, and the engine writes only to your own Postgres. The HTTP server wraps the same engine for apps written in other languages.
-
 ```mermaid
-flowchart TB
-  subgraph APP["Your app"]
-    SDK["Sign-up page<br/>browser-sdk, optional bot check"]
-    AUTH["Auth adapter<br/>Better Auth · Auth.js · Supabase<br/>Clerk · Express · Fastify"]
-    LATE["Card and phone checks<br/>Stripe · Razorpay · OTP"]
-    PAID["Paid routes<br/>guard() then recordSpend()"]
-    HTTP["@tierguard/server<br/>for Python, Go, Rails, PHP"]
+%%{init: {"look": "handDrawn", "theme": "base", "themeVariables": {"fontSize": "15px", "lineColor": "#495057", "clusterBkg": "#fff0f3", "clusterBorder": "#d6345a", "edgeLabelBackground": "#ffffff"}, "flowchart": {"curve": "basis", "nodeSpacing": 24, "rankSpacing": 56}}}%%
+flowchart LR
+  Page["Sign-up page"]
+  Auth["Your auth<br/>Better Auth, Auth.js,<br/>Supabase, Clerk,<br/>Express, Fastify"]
+  Paid["Paid routes"]
+  Backend["Backend in Python,<br/>Go, Rails or PHP"]
+  Agent["Coding agent"]
+  You["You, in a terminal"]
+
+  SDK["browser-sdk<br/>consent first"]
+  Adapter["auth adapter<br/>scores every sign-up"]
+  Server["tierguard-server<br/>HTTP, OpenAPI"]
+  MCP["tierguard mcp<br/>stdio"]
+  CLI["tierguard CLI<br/>init, shadow report"]
+
+  Card["Card check<br/>Stripe, Razorpay"]
+  Phone["Phone check<br/>Twilio, MSG91"]
+
+  subgraph Engine["tierguard engine"]
+    Core["core<br/>normalise, link, score"] --> Policy["credit-policy<br/>bands, grants, freezes"] --> Queue["queue<br/>delayed releases"]
   end
 
-  subgraph ENGINE["tierguard engine, runs in your process"]
-    CORE["core<br/>normalise clues, link accounts, score 0 to 100"]
-    POLICY["credit-policy + queue<br/>grants by band, delayed releases,<br/>freezes and appeals"]
-  end
+  DB[("Your Postgres<br/>keyed hashes only")]
 
-  subgraph DATA["Your infrastructure"]
-    DB[("Postgres · db-postgres<br/>clues, decisions, credit ledger<br/>stored as keyed hashes")]
-    OPS["CLI, MCP server and skills<br/>shadow report, review queue,<br/>ask your coding agent"]
-  end
+  Page -- "device clues" --> SDK --> Adapter
+  Auth --> Adapter
+  Backend -- "evaluate, guard" --> Server
+  Agent --> MCP
+  You --> CLI
+  Adapter --> Core
+  Server --> Core
+  Card -- "late strong clue" --> Core
+  Phone -- "late strong clue" --> Core
+  Paid -- "guard, recordSpend" --> Policy
+  Queue --> DB
+  MCP -- "look up, review" --> DB
+  CLI -- "migrate, report" --> DB
 
-  SDK -- "device clues, with consent" --> AUTH
-  AUTH -- "evaluate sign-up" --> CORE
-  LATE -- "card or phone clue" --> CORE
-  HTTP -- "same calls over HTTP" --> CORE
-  CORE -- "score and group" --> POLICY
-  PAID -- "check, then debit" --> POLICY
-  CORE --> DB
-  POLICY --> DB
-  DB <-- "look up, review, adjust" --> OPS
-
-  classDef box fill:#ffffff,stroke:#c9c9c6,color:#1d1d1c
-  classDef engine fill:#ffffff,stroke:#d6345a,stroke-width:2px,color:#1d1d1c
-  classDef store fill:#eef6f0,stroke:#1f7a45,stroke-width:1.5px,color:#1d1d1c
-  class SDK,AUTH,LATE,PAID,HTTP,OPS box
-  class CORE,POLICY engine
+  classDef client fill:#dbe4ff,stroke:#4263eb,color:#1c2a6b
+  classDef entry fill:#d3f9d8,stroke:#2f9e44,color:#1b5e2b
+  classDef check fill:#ffe8cc,stroke:#e8590c,color:#7a2e06
+  classDef engine fill:#ffdeeb,stroke:#d6345a,color:#7a1631
+  classDef store fill:#fff3bf,stroke:#f08c00,color:#6b4200
+  class Page,Auth,Paid,Backend,Agent,You client
+  class SDK,Adapter,Server,MCP,CLI entry
+  class Card,Phone check
+  class Core,Policy,Queue engine
   class DB store
-  style APP fill:#f6f6f5,stroke:#e2e2df,color:#55554f
-  style ENGINE fill:#fdf2f5,stroke:#f0c2cf,color:#a3233f
-  style DATA fill:#f6f6f5,stroke:#e2e2df,color:#55554f
 ```
 
-A sign-up goes through it like this:
+Every path reaches the same engine and the same tables, so a sign-up scored through Better Auth and one scored over HTTP can land in the same group.
 
-1. The browser script collects device clues, only after you call it with `consent: true`.
-2. Your auth adapter hands the sign-up to `core`, which hashes every clue with your secret, normalises emails and links the account to any group that shares a strong clue.
-3. `core` returns a score and its reasons. `credit-policy` turns the band into a grant: all now, part later, after a check, or held for review.
-4. When a card or phone check lands later, the group is re-scored and the copies have their unused credits frozen.
-5. Before each paid call, `guard()` checks the balance in one transaction, and `recordSpend()` debits it after the call succeeds.
+- The browser script collects nothing until you call it with `consent: true`.
+- `core` hashes every clue with your secret before it reaches the database, then links the account to any group that shares a strong clue.
+- `credit-policy` turns the score into a grant: all now, part later, after a check, or held for review. `queue` releases the delayed credits.
+- A card or phone check that lands later re-scores the group, and the copies have their unused credits frozen.
+- `guard()` checks the balance inside one database transaction, so parallel spend requests can't overdraw.
 
 Every package lives in [`packages/`](packages). `@tierguard/shared` holds the types and config the rest use. Design notes and trade-offs are in [docs/adr](docs/adr).
 
