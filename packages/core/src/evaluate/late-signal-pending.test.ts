@@ -1,6 +1,10 @@
 import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@freemium-guard/shared'
 import { NodeCryptoHasher, resolveConfig } from '@freemium-guard/shared'
-import { createInMemoryDatabase, MAGIC_APP_ID, TEST_HMAC_SECRET } from '@freemium-guard/shared/testing'
+import {
+  createInMemoryDatabase,
+  MAGIC_APP_ID,
+  TEST_HMAC_SECRET,
+} from '@freemium-guard/shared/testing'
 import { describe, expect, it } from 'vitest'
 import { createFreemiumGuard } from '../guard.js'
 
@@ -27,7 +31,11 @@ describe('late hard signal on a farm', () => {
   it('freezes credits that are still waiting to release and marks the copy as held', async () => {
     const db = createInMemoryDatabase()
     const hasher = new NodeCryptoHasher([{ version: 1, secret: TEST_HMAC_SECRET }])
-    const config = resolveConfig({ hmacSecret: TEST_HMAC_SECRET, appId: MAGIC_APP_ID, mode: 'enforce' })
+    const config = resolveConfig({
+      hmacSecret: TEST_HMAC_SECRET,
+      appId: MAGIC_APP_ID,
+      mode: 'enforce',
+    })
     const fg = createFreemiumGuard({ config, db, creditPolicy: policy, hasher })
 
     await fg.evaluate({ appId: MAGIC_APP_ID, externalId: 'first', email: 'first@fg.test' })
