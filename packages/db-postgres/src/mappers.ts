@@ -66,6 +66,24 @@ function bool(v: unknown): boolean {
   return Boolean(v)
 }
 
+/**
+ * Safely coerce a JSONB column to an array.
+ * postgres.js with unsafe() can return JSONB columns as JSON strings instead of
+ * already-parsed objects. This function handles both cases.
+ */
+function parseJsonbArray(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v
+  if (typeof v === 'string') {
+    try {
+      const parsed = JSON.parse(v)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
 export function mapAccount(row: DbRow): Account {
   return {
     id: str(row.id),
@@ -141,7 +159,7 @@ export function mapDecision(row: DbRow): Decision {
     phase: str(row.phase) as Decision['phase'],
     decision: str(row.decision) as Decision['decision'],
     scoringModelVersion: str(row.scoring_model_version),
-    reasons: (row.reasons as Decision['reasons']) ?? [],
+    reasons: parseJsonbArray(row.reasons) as Decision['reasons'],
     rawScore: num(row.raw_score),
     finalScore: num(row.final_score),
     creditPolicy: (row.credit_policy as Record<string, unknown> | null) ?? null,

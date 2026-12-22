@@ -355,4 +355,10 @@ export interface DatabasePort {
    * The Tx object is only valid within the callback.
    */
   transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
+  /**
+   * Close the underlying connection pool (Postgres) or release resources.
+   * Call this after CLI commands that open a DatabasePort so the process exits cleanly.
+   * Optional: in-memory implementations are no-ops.
+   */
+  end?(): Promise<void>
 }

@@ -224,7 +224,7 @@ describe('RazorpayCardCheckFlow', () => {
     expect(result.released).toBe(true)
     expect(result.refunded).toBe(true)
 
-    // Guard was called with card signal — valueHash must be a hash, not the raw card_id
+    // Guard was called with card signal: valueHash must be a hash, not the raw card_id
     expect(guard.recordVerifiedSignals).toHaveBeenCalledOnce()
     const callArgs = guard.recordVerifiedSignals.mock.calls[0]![0]
     expect(callArgs.appId).toBe('app1')

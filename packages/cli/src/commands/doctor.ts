@@ -101,6 +101,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
   }
 
   // Check 3: schema health via a simple transaction on accounts
+  let schemaPassed = false
   try {
     // If PGlite: migrations run lazily on first transaction (via pglite-factory).
     // For Postgres: migrations must have been run separately.
@@ -109,6 +110,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
       await tx.accounts.getByExternalId('doctor-test', '__doctor__')
     })
     record('schema', 'ok', 'fg_accounts table accessible')
+    schemaPassed = true
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     if (
@@ -119,10 +121,17 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
       record('schema', 'fail', 'Tables missing. Run: fg migrate')
     } else {
       record('schema', 'ok', 'fg_accounts reachable (upsert-on-conflict worked)')
+      schemaPassed = true
     }
   }
 
   // Check 4: magic-email test evaluate
+  if (!schemaPassed) {
+    record('magic-email', 'skip', 'Run fg migrate first')
+    await db.end?.()
+    return finalize(ctx, result, opts.json)
+  }
+
   const secret = hmacSecret ?? 'dev-only-fallback-32-chars-xxxxxxx'
   try {
     const { resolveConfig, NodeCryptoHasher } = await import('@freemium-guard/shared')
@@ -150,6 +159,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     record('magic-email', 'fail', err instanceof Error ? err.message : String(err))
   }
 
+  await db.end?.()
   return finalize(ctx, result, opts.json)
 }
 

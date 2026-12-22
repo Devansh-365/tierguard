@@ -64,6 +64,9 @@ export class PGliteDatabasePort implements DatabasePort {
     }
   }
 
+  /** No-op: PGlite has no connection pool to drain. */
+  async end(): Promise<void> {}
+
   /** Expose the underlying PGlite instance for advanced test use. */
   get raw(): PGlite {
     return this.pg

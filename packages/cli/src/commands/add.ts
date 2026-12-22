@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 /**
  * fg add <component> - copy a registry component into your project.
  *
@@ -32,19 +33,16 @@ interface Manifest {
 }
 
 function findRegistryDir(): string {
-  // When running from dist/index.js, registry is at ../registry/ (sibling of dist/)
-  // When running from src (via tsx/vitest), registry is at ../../registry/
-  const thisFile = fileURLToPath(import.meta.url)
-  const thisDir = path.dirname(thisFile)
-
-  // Try dist sibling first
-  const fromDist = path.resolve(thisDir, '..', 'registry')
-  // Try src sibling (for tests)
-  const fromSrc = path.resolve(thisDir, '..', '..', 'registry')
-
-  // Return the one that is likely to exist - we check both but prefer the dist path.
-  // The caller will verify existence via readFile.
-  return fromDist.includes('/dist/') ? fromDist : fromSrc
+  // The registry folder ships at the package root (see package.json "files").
+  // The built CLI is bundled into dist/index.js, while tests run from src/commands/,
+  // so walk up from this file until a folder with registry/manifest.json is found.
+  let dir = path.dirname(fileURLToPath(import.meta.url))
+  for (let i = 0; i < 4; i++) {
+    const candidate = path.join(dir, 'registry')
+    if (existsSync(path.join(candidate, 'manifest.json'))) return candidate
+    dir = path.dirname(dir)
+  }
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'registry')
 }
 
 async function loadManifest(): Promise<Manifest> {

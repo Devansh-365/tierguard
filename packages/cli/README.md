@@ -78,14 +78,14 @@ fg doctor --json                # machine-readable output
 Manage identity clusters.
 
 ```bash
-fg clusters list                        # list clusters (default: flagged)
-fg clusters list --status approved      # filter by status
+fg clusters list                           # list clusters (default: flagged)
+fg clusters list --status approved         # filter by status
 fg clusters list --limit 50
-fg clusters inspect <clusterId>         # inspect a single cluster
-fg clusters ban <clusterId>             # ban a cluster
-fg clusters approve <clusterId>         # approve a cluster
-fg clusters split <clusterId> <id1,id2,...>  # split accounts into a new cluster
-fg clusters split ... --yes             # skip confirmation prompt
+fg cluster inspect <clusterId>             # inspect a single cluster
+fg cluster ban <clusterId>                 # ban a cluster
+fg cluster approve <clusterId>             # approve a cluster
+fg cluster split <clusterId> --accounts <id1,id2,...>  # split accounts into a new cluster
+fg cluster split <clusterId> --accounts <id1,id2,...> --yes  # skip confirmation prompt
 ```
 
 ### `fg account`
@@ -94,7 +94,7 @@ Inspect and override individual accounts.
 
 ```bash
 fg account inspect <externalId>
-fg account override <externalId> <allow|deny>
+fg account override <externalId> --tier <allow|allow_reduced|step_up|hold|deny> --reason "reason text"
 ```
 
 ### `fg shadow-report`
@@ -112,8 +112,8 @@ fg shadow-report --json
 Inspect and unfreeze grants.
 
 ```bash
-fg grants list <externalId>           # list grants for an account
-fg grants unfreeze <grantId>          # unfreeze a frozen grant
+fg grants list --account <externalId>  # list grants for an account
+fg grants unfreeze <grantId>           # unfreeze a frozen grant
 ```
 
 ### `fg sweep`

@@ -99,21 +99,23 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 | Tool | Description |
 |---|---|
-| `fg_get_decision` | Get a decision by ID with reasons and scores |
-| `fg_get_account` | Get an account with cluster, signals, and grants |
-| `fg_list_clusters` | List clusters by status |
-| `fg_get_cluster` | Get a cluster with all members |
-| `fg_list_grants` | List grants for an account |
-| `fg_shadow_report` | Get the shadow mode decision summary |
+| `explain_decision` | Show signals, score, reasons, cluster link, and credit policy for a decision |
+| `search_accounts` | Search accounts by email, external ID, or provider |
+| `list_clusters` | List clusters filtered by status |
+| `get_cluster` | Get a cluster with all its members |
+| `shadow_report` | Get the shadow mode decision summary |
+| `get_policy` | Get the current credit policy config |
+| `integration_check` | Verify the server integration is working |
 
 ### Write tools (scope: write, requires human confirmation)
 
 | Tool | Description |
 |---|---|
-| `fg_approve_cluster` | Approve a held cluster |
-| `fg_ban_cluster` | Ban all accounts in a cluster |
-| `fg_split_cluster` | Emergency split: remove a member into a new cluster |
-| `fg_account_override` | Override the tier for a specific account |
+| `propose_policy_change` | Draft a policy change; pass `proposed` (key/value config fields) and `rationale` |
+| `approve_appeal` | Approve a pending appeal by ID |
+| `ban_cluster` | Ban all accounts in a cluster |
+| `split_cluster` | Emergency split: remove members into a new cluster |
+| `adjust_credits` | Adjust the credit balance for an account |
 
 ## Docs-only MCP
 

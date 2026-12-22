@@ -64,7 +64,7 @@ Show all signals, cluster membership, decisions, and grants for an account.
 ## account override
 
 ```bash
-fg account override <externalId> --tier allow
+fg account override <externalId> --tier <allow|allow_reduced|step_up|hold|deny> --reason "reason text"
 ```
 
 Override the tier for a specific account. The override persists until manually removed.
@@ -72,7 +72,7 @@ Override the tier for a specific account. The override persists until manually r
 ## cluster list
 
 ```bash
-fg cluster list --status flagged
+fg clusters list --status flagged
 ```
 
 List clusters by status: `active`, `flagged`, `frozen`, `banned`.
@@ -113,10 +113,10 @@ Ban all accounts in a cluster.
 ## grants list
 
 ```bash
-fg grants list --status frozen
+fg grants list --account <externalId>
 ```
 
-List grants by status: `active`, `frozen`, `clawback_pending`, `clawed_back`, `released`.
+List grants for a specific account. Pass the account's external ID or internal UUID via `--account`.
 
 ## grants unfreeze
 

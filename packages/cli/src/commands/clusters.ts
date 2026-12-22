@@ -74,6 +74,8 @@ export async function runClustersList(opts: ClustersListOptions): Promise<void> 
   } catch (err) {
     fail(ctx, `clusters list failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }
 
@@ -114,6 +116,8 @@ export async function runClusterInspect(opts: ClusterActionOptions): Promise<voi
   } catch (err) {
     fail(ctx, `cluster inspect failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }
 
@@ -132,6 +136,8 @@ export async function runClusterBan(opts: ClusterActionOptions): Promise<void> {
   } catch (err) {
     fail(ctx, `cluster ban failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }
 
@@ -150,6 +156,8 @@ export async function runClusterApprove(opts: ClusterActionOptions): Promise<voi
   } catch (err) {
     fail(ctx, `cluster approve failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }
 
@@ -201,5 +209,7 @@ export async function runClusterSplit(opts: ClusterSplitOptions): Promise<void> 
   } catch (err) {
     fail(ctx, `cluster split failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }

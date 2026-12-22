@@ -142,6 +142,7 @@ export async function evaluateTwoPhase(
         if (existing) {
           return {
             decisionId: existing.id,
+            accountId: existing.accountId,
             tier: existing.decision,
             score: existing.finalScore,
             reasons: existing.reasons,
@@ -190,6 +191,7 @@ export async function evaluateTwoPhase(
         const decision = await tx.decisions.insert(decisionData)
         return {
           decisionId: decision.id,
+          accountId: account.id,
           tier: 'hold',
           score: 0,
           reasons: [burstResult.reason!],
@@ -336,6 +338,7 @@ export async function evaluateTwoPhase(
 
       return {
         decisionId: decision.id,
+        accountId: account.id,
         tier,
         score: phase1Score,
         reasons: hardScorerOutput.reasons,
@@ -353,6 +356,7 @@ export async function evaluateTwoPhase(
     if (config.creditPolicy.failureMode === 'closed') {
       return {
         decisionId: `failclosed-${Date.now()}`,
+        accountId: null,
         tier: 'deny',
         score: 100,
         reasons: [
@@ -372,6 +376,7 @@ export async function evaluateTwoPhase(
     }
     return {
       decisionId: `failopen-${Date.now()}`,
+      accountId: null,
       tier: 'allow',
       score: 0,
       reasons: [

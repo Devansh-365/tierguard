@@ -127,5 +127,7 @@ export async function runShadowReport(opts: ShadowReportOptions): Promise<Shadow
       topReasons: [],
       rows: [],
     }
+  } finally {
+    await db.end?.()
   }
 }

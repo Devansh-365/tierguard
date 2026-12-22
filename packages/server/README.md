@@ -13,7 +13,7 @@ If your backend is TypeScript or JavaScript, import the library directly instead
 | POST | /v1/evaluate | read | Full scoring + credit policy |
 | POST | /v1/challenge | read | Issue anti-tamper challenge token |
 | POST | /v1/guard | read | Pre-spend credit check |
-| POST | /v1/record-spend | read | Atomic credit deduction |
+| POST | /v1/record-spend | write | Atomic credit deduction |
 | GET | /v1/accounts/:id | read | Account metadata (PII redacted) |
 | GET | /v1/clusters | read | List clusters |
 | GET | /v1/clusters/:id | read | Get cluster by ID |
@@ -29,8 +29,8 @@ All routes except `/v1/health` and `/openapi.json` require a `Bearer` token in t
 
 Two key types:
 
-- **Read keys**: Allow non-mutating operations (GET routes + evaluate, guard, record-spend).
-- **Write keys**: Allow mutating operations (split, unfreeze, appeals, sweep). Write keys also satisfy read auth.
+- **Read keys**: Allow non-mutating operations (GET routes + evaluate, guard).
+- **Write keys**: Allow mutating operations (record-spend, split, unfreeze, appeals, sweep). Write keys also satisfy read auth.
 
 Comparison is constant-time (`timingSafeEqual`) to prevent timing attacks.
 
@@ -84,6 +84,8 @@ serve({ fetch: app.fetch, port: 3000 })
 
 ### Evaluate a signup
 
+Required fields: `appId`, `externalId`. All others are optional and improve detection accuracy.
+
 ```bash
 curl -X POST http://localhost:3000/v1/evaluate \
   -H "Authorization: Bearer rk_my_read_key" \
@@ -92,9 +94,15 @@ curl -X POST http://localhost:3000/v1/evaluate \
     "appId": "default",
     "externalId": "user_abc123",
     "email": "alice@example.com",
-    "ipAddress": "1.2.3.4"
+    "ipAddress": "1.2.3.4",
+    "fingerprintHash": "optional-browser-fingerprint",
+    "phoneNumber": "+15550001234",
+    "provider": "google",
+    "providerSub": "google-uid-optional"
   }'
 ```
+
+> `email`, `ipAddress`, `fingerprintHash`, `phoneNumber`, `provider`, and `providerSub` are all optional. Omitting them is valid and returns a 200 response with a lower-confidence decision.
 
 ```json
 {
@@ -136,7 +144,7 @@ curl -X POST http://localhost:3000/v1/guard \
 
 ```bash
 curl -X POST http://localhost:3000/v1/record-spend \
-  -H "Authorization: Bearer rk_my_read_key" \
+  -H "Authorization: Bearer wk_my_write_key" \
   -H "Content-Type: application/json" \
   -d '{
     "appId": "default",
@@ -148,6 +156,24 @@ curl -X POST http://localhost:3000/v1/record-spend \
 
 ```json
 { "ok": true, "remaining": 980, "dailyRemaining": 9007199254740991 }
+```
+
+### File an appeal (write key required)
+
+```bash
+curl -X POST http://localhost:3000/v1/appeals \
+  -H "Authorization: Bearer wk_my_write_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "default",
+    "accountId": "uuid-of-account",
+    "grantId": "uuid-of-grant",
+    "reason": "User contacted support and confirmed legitimate activity"
+  }'
+```
+
+```json
+{ "ok": true, "appealId": "uuid-of-appeal" }
 ```
 
 ### Health check
@@ -201,7 +227,7 @@ def guard(account_id: str, cost: float) -> dict:
 def record_spend(account_id: str, amount: float) -> dict:
     resp = requests.post(
         f"{BASE_URL}/v1/record-spend",
-        headers={"Authorization": f"Bearer {READ_KEY}"},
+        headers={"Authorization": f"Bearer {WRITE_KEY}"},
         json={"appId": "default", "accountId": account_id, "benefitType": "credits", "amount": amount},
         timeout=5,
     )

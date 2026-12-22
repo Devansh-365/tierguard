@@ -27,8 +27,14 @@ export async function runAccountInspect(opts: AccountInspectOptions): Promise<vo
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
   try {
+    // Try internal UUID lookup first; fall back to externalId lookup.
+    // This lets the caller pass either the internal UUID or the app-assigned externalId.
+    const appId = 'default'
     const account = await db.transaction(async (tx) => {
-      return tx.accounts.getById(opts.accountId)
+      const byId = await tx.accounts.getById(opts.accountId)
+      if (byId) return byId
+      // Not a UUID or not found by ID: try externalId
+      return tx.accounts.getByExternalId(appId, opts.accountId)
     })
 
     if (!account) {
@@ -52,6 +58,8 @@ export async function runAccountInspect(opts: AccountInspectOptions): Promise<vo
   } catch (err) {
     fail(ctx, `account inspect failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }
 
@@ -100,5 +108,7 @@ export async function runAccountOverride(opts: AccountOverrideOptions): Promise<
   } catch (err) {
     fail(ctx, `account override failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }

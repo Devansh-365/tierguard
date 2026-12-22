@@ -321,7 +321,7 @@ describe('OtpVerificationService', () => {
     expect(result.released).toBe(true)
     expect(result.normalizedPhone).toBe('+919876543210')
 
-    // Guard was called with phone signal — valueHash must be a hash, not the raw phone
+    // Guard was called with phone signal: valueHash must be a hash, not the raw phone
     expect(guard.recordVerifiedSignals).toHaveBeenCalledOnce()
     const callArgs = guard.recordVerifiedSignals.mock.calls[0]![0]
     expect(callArgs.appId).toBe('app1')

@@ -108,6 +108,11 @@ export interface Decision {
  */
 export interface DecisionResponse {
   readonly decisionId: string
+  /**
+   * Internal account UUID. Pass this (or the externalId) to guard and record-spend.
+   * Null only when evaluation failed before account creation (fail-open / fail-closed).
+   */
+  readonly accountId: string | null
   readonly tier: DecisionTier
   readonly score: number
   readonly reasons: readonly DecisionReason[]

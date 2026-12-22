@@ -93,6 +93,7 @@ async function hasClusterAbuse(tx: Tx, clusterId: string | null, appId: string):
 
 function buildDecisionResponse(params: {
   decisionId: string
+  accountId: string | null
   tier: DecisionTier
   score: number
   reasons: readonly DecisionReason[]
@@ -104,6 +105,7 @@ function buildDecisionResponse(params: {
 }): DecisionResponse {
   return {
     decisionId: params.decisionId,
+    accountId: params.accountId,
     tier: params.tier,
     score: params.score,
     reasons: params.reasons,
@@ -115,10 +117,11 @@ function buildDecisionResponse(params: {
   }
 }
 
-function failOpenResponse(error: unknown, appId: string, startTime: number): DecisionResponse {
+function failOpenResponse(error: unknown, _appId: string, startTime: number): DecisionResponse {
   const msg = error instanceof Error ? error.message : String(error)
   return {
     decisionId: `failopen-${Date.now()}`,
+    accountId: null,
     tier: 'allow',
     score: 0,
     reasons: [
@@ -137,10 +140,11 @@ function failOpenResponse(error: unknown, appId: string, startTime: number): Dec
   }
 }
 
-function failClosedResponse(error: unknown, appId: string, startTime: number): DecisionResponse {
+function failClosedResponse(error: unknown, _appId: string, startTime: number): DecisionResponse {
   const msg = error instanceof Error ? error.message : String(error)
   return {
     decisionId: `failclosed-${Date.now()}`,
+    accountId: null,
     tier: 'deny',
     score: 100,
     reasons: [
@@ -233,6 +237,7 @@ export async function evaluateSinglePhase(
           // Replay: return same decision, no second grant
           return buildDecisionResponse({
             decisionId: existing.id,
+            accountId: existing.accountId,
             tier: existing.decision,
             score: existing.finalScore,
             reasons: existing.reasons,
@@ -298,6 +303,7 @@ export async function evaluateSinglePhase(
         const decision = await tx.decisions.insert(decisionData)
         return buildDecisionResponse({
           decisionId: decision.id,
+          accountId: account.id,
           tier: 'hold',
           score: 0,
           reasons: [burstResult.reason!],
@@ -640,6 +646,7 @@ export async function evaluateSinglePhase(
 
         return buildDecisionResponse({
           decisionId: decision.id,
+          accountId: account.id,
           tier: 'allow', // shadow: always return allow
           score: 0, // shadow: score hidden
           reasons: [], // shadow: no reasons exposed
@@ -653,6 +660,7 @@ export async function evaluateSinglePhase(
 
       return buildDecisionResponse({
         decisionId: decision.id,
+        accountId: account.id,
         tier,
         score: scorerOutput.finalScore,
         reasons,

@@ -15,12 +15,12 @@ FG_API_KEYS='{"read":["rk_your_read_key"],"write":["wk_your_write_key"]}' \
 npx freemium-guard-server
 ```
 
-The server starts on port 3101 by default. Set `PORT` to change it.
+The server starts on port 3000 by default. Set `PORT` to change it.
 
 ## Evaluate a sign-up (curl)
 
 ```bash
-curl -X POST http://localhost:3101/evaluate \
+curl -X POST http://localhost:3000/v1/evaluate \
   -H "Authorization: Bearer wk_your_write_key" \
   -H "Content-Type: application/json" \
   -d '{
@@ -51,7 +51,7 @@ Response:
 ## Check credits before an AI call (curl)
 
 ```bash
-curl -X POST http://localhost:3101/guard \
+curl -X POST http://localhost:3000/v1/guard \
   -H "Authorization: Bearer wk_your_write_key" \
   -H "Content-Type: application/json" \
   -d '{"appId":"my-app","accountId":"acc_123","benefitType":"credits","cost":1}'
@@ -74,12 +74,12 @@ Response when credits are exhausted:
 ```python
 import httpx
 
-FG_BASE = "http://localhost:3101"
+FG_BASE = "http://localhost:3000"
 FG_KEY = "wk_your_write_key"
 
 def evaluate_signup(external_id: str, email: str) -> dict:
     r = httpx.post(
-        f"{FG_BASE}/evaluate",
+        f"{FG_BASE}/v1/evaluate",
         headers={"Authorization": f"Bearer {FG_KEY}"},
         json={"appId": "my-app", "externalId": external_id, "email": email},
     )
@@ -88,7 +88,7 @@ def evaluate_signup(external_id: str, email: str) -> dict:
 
 def guard_credits(account_id: str, cost: int = 1) -> bool:
     r = httpx.post(
-        f"{FG_BASE}/guard",
+        f"{FG_BASE}/v1/guard",
         headers={"Authorization": f"Bearer {FG_KEY}"},
         json={"appId": "my-app", "accountId": account_id, "benefitType": "credits", "cost": cost},
     )

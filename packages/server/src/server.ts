@@ -83,18 +83,29 @@ export function createServer(options: ServerOptions): Hono {
   registerAccountsRoute(app, db, readAuth)
   registerClustersRoutes(app, db, fg, readAuth, writeAuth)
 
-  // GET /v1/config: read-only resolved config (secrets redacted)
+  // GET /v1/config: read-only resolved config (secrets and connection strings redacted)
   app.get('/v1/config', readAuth, (c) => {
-    // Strip HMAC secret and key material before returning
-    const {
-      hmacSecret: _secret,
-      hmacKeys: _keys,
-      ...safeConfig
-    } = config as typeof config & {
-      hmacSecret?: unknown
-      hmacKeys?: unknown
-    }
-    return c.json(safeConfig)
+    // Allowlist: only policy values leave the server. Secrets, keys and connection
+    // strings are never included, even if new config fields are added later.
+    const { scoring, creditPolicy: credit } = config
+    return c.json({
+      appId: config.appId,
+      mode: config.mode,
+      twoPhase: config.twoPhase,
+      retentionDays: config.retentionDays,
+      scoring: {
+        evaluateTimeoutMs: scoring.evaluateTimeoutMs,
+        burstRateLimit: scoring.burstRateLimit,
+        burstWindowSeconds: scoring.burstWindowSeconds,
+        clusterCap: scoring.clusterCap,
+      },
+      creditPolicy: {
+        clawbackHours: credit.clawbackHours,
+        failureMode: credit.failureMode,
+        defaultGrantAmount: credit.defaultGrantAmount,
+        currency: credit.currency,
+      },
+    })
   })
 
   // Write routes

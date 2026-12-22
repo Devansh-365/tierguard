@@ -5,7 +5,7 @@
  * On successful OTP verify:
  *   1. Normalizes the phone to E.164 (default country code +91)
  *   2. HMAC-hashes the phone number via HashingPort
- *   3. Calls guard.recordVerifiedSignals() with the phone hard signal — this
+ *   3. Calls guard.recordVerifiedSignals() with the phone hard signal: this
  *      upserts the signal, runs cluster merge, and applies the farm-detection
  *      rule (freezing non-oldest members' credits when a farm is confirmed)
  *   4. Calls completeVerification() to release the step_up grant

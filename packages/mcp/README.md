@@ -18,13 +18,13 @@ Self-hosted MCP server for AI agents to investigate freemium-guard decisions, cl
 
 ### Write tools (require scope + confirmation)
 
-| Tool | Required scope | Destructive |
-|---|---|---|
-| `propose_policy_change` | `write:policy` | No |
-| `approve_appeal` | `write:appeals` | No |
-| `ban_cluster` | `write:credits` | Yes |
-| `split_cluster` | `write:credits` | Yes |
-| `adjust_credits` | `write:credits` | No |
+| Tool | Required scope | Destructive | Key arguments |
+|---|---|---|---|
+| `propose_policy_change` | `write:policy` | No | `proposed` (object of config key/value pairs), `rationale` (string), `appId` (optional) |
+| `approve_appeal` | `write:appeals` | No | `appealId` |
+| `ban_cluster` | `write:credits` | Yes | `clusterId` |
+| `split_cluster` | `write:credits` | Yes | `clusterId`, `accountIds` |
+| `adjust_credits` | `write:credits` | No | `accountId`, `amount`, `benefitType` |
 
 Write tools use a two-call flow. The first call returns a summary and a `confirmationToken`. The second call with the same arguments plus the token executes the action. Tokens are single-use and expire in 5 minutes.
 

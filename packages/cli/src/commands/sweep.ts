@@ -63,6 +63,8 @@ export async function runSweep(opts: SweepOptions): Promise<SweepResult> {
   } catch (err) {
     fail(ctx, `sweep failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 
   return result

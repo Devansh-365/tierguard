@@ -943,6 +943,9 @@ export class InMemoryDatabase implements DatabasePort {
     const tx = buildTx(this.store)
     return fn(tx)
   }
+
+  /** No-op: in-memory database has no connection pool to drain. */
+  async end(): Promise<void> {}
 }
 
 /** Create a fresh InMemoryDatabase with an empty store. */

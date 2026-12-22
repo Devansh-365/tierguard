@@ -64,6 +64,8 @@ export async function runGrantsList(opts: GrantsListOptions): Promise<void> {
   } catch (err) {
     fail(ctx, `grants list failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }
 
@@ -82,5 +84,7 @@ export async function runGrantUnfreeze(opts: GrantUnfreezeOptions): Promise<void
   } catch (err) {
     fail(ctx, `grants unfreeze failed: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1
+  } finally {
+    await db.end?.()
   }
 }

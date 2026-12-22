@@ -105,6 +105,9 @@ export function createPostgresDatabase(
   const sql = postgres(connectionString, {
     prepare: false, // Required for PgBouncer transaction mode
     max: options?.max,
+    // Suppress Postgres NOTICE messages (e.g. "table already exists, skipping").
+    // These are informational only and clutter stdout during migrations/startup.
+    onnotice: () => {},
     // No transform: our mappers handle snake_case -> camelCase conversion.
   })
   return new PostgresDatabasePort(sql, options)
