@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { DatabasePort } from '@freemium-guard/shared'
 import { ErrorCode, FreemiumGuardError } from '@freemium-guard/shared'
 
@@ -101,7 +101,9 @@ export async function verifyChallenge(
     // Step 4: verify HMAC using stored expiresAt (tamper detection)
     const expectedHmac = computeTokenHmac(nonce, appId, record.expiresAt, hmacSecret)
     const actualHmac = parts[2]!
-    if (actualHmac !== expectedHmac) {
+    const actualBuf = Buffer.from(actualHmac)
+    const expectedBuf = Buffer.from(expectedHmac)
+    if (actualBuf.length !== expectedBuf.length || !timingSafeEqual(actualBuf, expectedBuf)) {
       return { valid: false, reason: 'invalid_hmac' }
     }
 

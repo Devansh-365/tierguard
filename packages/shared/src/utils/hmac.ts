@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { ErrorCode, FreemiumGuardError } from '../errors/index.js'
 import type { HashingPort, HmacKey } from '../ports/hashing.js'
 
@@ -26,7 +26,9 @@ export function hmacHash(value: string, secret: string, keyVersion: number): str
 export function hmacVerify(value: string, storedHash: string, keys: HmacKey[]): boolean {
   for (const key of keys) {
     const candidate = hmacHash(value, key.secret, key.version)
-    if (candidate === storedHash) return true
+    const a = Buffer.from(candidate)
+    const b = Buffer.from(storedHash)
+    if (a.length === b.length && timingSafeEqual(a, b)) return true
   }
   return false
 }

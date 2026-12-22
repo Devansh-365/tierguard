@@ -39,6 +39,16 @@ function decodeSecret(secret: string): Buffer {
  * @param msgSignature - Value of the webhook-signature header ("v1,{base64}")
  * @param secret - Webhook signing secret (plain base64 or "whsec_" prefixed)
  */
+/** Maximum age (and clock skew) accepted for a signed webhook, in seconds. */
+export const WEBHOOK_TOLERANCE_SECONDS = 300
+
+let nowSeconds = (): number => Math.floor(Date.now() / 1000)
+
+/** Test hook: override the clock used for the replay window. Pass undefined to reset. */
+export function _setWebhookClock(fn?: () => number): void {
+  nowSeconds = fn ?? ((): number => Math.floor(Date.now() / 1000))
+}
+
 export function verifyStandardWebhookSignature(
   rawBody: string,
   msgId: string,
@@ -47,6 +57,10 @@ export function verifyStandardWebhookSignature(
   secret: string,
 ): boolean {
   if (!msgId || !msgTimestamp || !msgSignature) return false
+  // Reject messages outside the 5 minute tolerance window (Standard Webhooks spec)
+  const ts = Number(msgTimestamp)
+  if (!Number.isFinite(ts)) return false
+  if (Math.abs(nowSeconds() - ts) > WEBHOOK_TOLERANCE_SECONDS) return false
   try {
     const key = decodeSecret(secret)
     // Signing string: concatenate prefix + body as bytes

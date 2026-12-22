@@ -55,8 +55,10 @@ export function notFoundError(c: Context, resource: string): Response {
 
 /** 500 Internal Server Error from an unknown Error. */
 export function internalError(c: Context, err: unknown): Response {
-  const message = err instanceof Error ? err.message : 'An unexpected error occurred'
-  return errorJson(c, 500, 'INTERNAL_ERROR', message)
+  // Log the real error on the server. Callers get a generic message so database
+  // details (schema, table and constraint names) never leave the process.
+  console.error('[freemium-guard/server] internal error', err)
+  return errorJson(c, 500, 'INTERNAL_ERROR', 'An unexpected error occurred')
 }
 
 /** 400 Bad Request with a custom code and message. */
