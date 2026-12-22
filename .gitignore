@@ -13,3 +13,5 @@ coverage/
 *.log
 packages/*/src/**/*.d.ts
 packages/*/src/**/*.d.ts.map
+packages/cli/registry/*.d.ts
+packages/cli/registry/*.d.ts.map
