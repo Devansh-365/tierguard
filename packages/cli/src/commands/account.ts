@@ -1,7 +1,7 @@
 /**
- * fg account inspect|override
+ * tg account inspect|override
  */
-import { ReasonCode } from '@freemium-guard/shared'
+import { ReasonCode } from '@tierguard/shared'
 import { openDb } from '../db.js'
 import type { OutputContext } from '../output.js'
 import { fail, header, info, ok } from '../output.js'
@@ -22,7 +22,7 @@ export interface AccountOverrideOptions extends AccountInspectOptions {
 export async function runAccountInspect(opts: AccountInspectOptions): Promise<void> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
 
-  if (!opts.json) header(ctx, `fg account inspect ${opts.accountId}`)
+  if (!opts.json) header(ctx, `tg account inspect ${opts.accountId}`)
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
@@ -74,7 +74,7 @@ export async function runAccountOverride(opts: AccountOverrideOptions): Promise<
     return
   }
 
-  if (!opts.json) header(ctx, `fg account override ${opts.accountId}`)
+  if (!opts.json) header(ctx, `tg account override ${opts.accountId}`)
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 

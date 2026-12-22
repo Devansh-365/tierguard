@@ -1,9 +1,9 @@
 {
-  "name": "@freemium-guard/browser-sdk-botd",
+  "name": "@tierguard/browser-sdk-botd",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Browser SDK with bot detection for freemium-guard",
+  "description": "Browser SDK with bot detection for tierguard",
   "keywords": [
     "freemium",
     "guard",
@@ -11,13 +11,13 @@
     "botd",
     "fingerprint"
   ],
-  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/browser-sdk-botd#readme",
+  "homepage": "https://github.com/Devansh-365/tierguard/tree/main/packages/browser-sdk-botd#readme",
   "bugs": {
-    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+    "url": "https://github.com/Devansh-365/tierguard/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "url": "git+https://github.com/Devansh-365/tierguard.git",
     "directory": "packages/browser-sdk-botd"
   },
   "engines": {
@@ -46,7 +46,7 @@
   },
   "dependencies": {
     "@fingerprintjs/botd": "^2.0.0",
-    "@freemium-guard/browser-sdk": "workspace:*"
+    "@tierguard/browser-sdk": "workspace:*"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4"

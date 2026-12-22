@@ -1,5 +1,5 @@
-import type { DatabasePort } from '@freemium-guard/shared'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import type { DatabasePort } from '@tierguard/shared'
 import { ConfirmationStore } from './confirmation.js'
 import { createMcpServer } from './server.js'
 
@@ -18,8 +18,8 @@ export interface McpHandlerOptions {
 }
 
 /**
- * Returns a web-standard (Request => Promise<Response>) handler for the freemium-guard MCP server.
- * Mount it in your app at e.g. /api/fg/mcp.
+ * Returns a web-standard (Request => Promise<Response>) handler for the tierguard MCP server.
+ * Mount it in your app at e.g. /api/tg/mcp.
  *
  * Authentication: bearer token from the Authorization header is mapped to scopes
  * via the tokenScopes callback. Missing or rejected tokens result in 401.
@@ -35,7 +35,7 @@ export interface McpHandlerOptions {
  *
  * Usage, Hono:
  *   const handler = createMcpHandler({ db, tokenScopes })
- *   app.all('/api/fg/mcp', (c) => handler(c.req.raw))
+ *   app.all('/api/tg/mcp', (c) => handler(c.req.raw))
  */
 export function createMcpHandler(options: McpHandlerOptions): (req: Request) => Promise<Response> {
   // Create one shared store so tokens issued in one HTTP request can be consumed

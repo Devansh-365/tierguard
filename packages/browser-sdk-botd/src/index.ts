@@ -1,5 +1,5 @@
 /**
- * @freemium-guard/browser-sdk-botd
+ * @tierguard/browser-sdk-botd
  *
  * Optional plugin that adds BotD bot-detection to the browser-sdk signup payload.
  * BotD is lazy-loaded (dynamic import) so it does not add to initial page weight
@@ -11,7 +11,7 @@
  * and botd is loaded on demand.
  */
 
-import type { SignupPayload } from '@freemium-guard/browser-sdk'
+import type { SignupPayload } from '@tierguard/browser-sdk'
 
 /** BotD detection verdict. */
 export interface BotdVerdict {
@@ -62,8 +62,8 @@ export async function runBotd(config?: BotdPluginConfig): Promise<BotdVerdict | 
  *
  * Usage:
  * ```ts
- * import { getSignupPayload } from '@freemium-guard/browser-sdk'
- * import { extendWithBotd } from '@freemium-guard/browser-sdk-botd'
+ * import { getSignupPayload } from '@tierguard/browser-sdk'
+ * import { extendWithBotd } from '@tierguard/browser-sdk-botd'
  *
  * const base = await getSignupPayload()
  * if (base) {

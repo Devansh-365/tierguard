@@ -1,4 +1,4 @@
-import type { SignupPayload } from '@freemium-guard/browser-sdk'
+import type { SignupPayload } from '@tierguard/browser-sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { extendWithBotd, runBotd } from './index.js'
 

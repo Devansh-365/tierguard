@@ -2,21 +2,17 @@ import type {
   CreditPolicyEngine,
   DatabasePort,
   DecisionResponse,
-  FreemiumGuardConfig,
-  FreemiumGuardConfigInput,
   GrantPlan,
   GrantPlanInput,
-} from '@freemium-guard/shared'
-import { NodeCryptoHasher, ReasonCode, resolveConfig } from '@freemium-guard/shared'
-import type { InMemoryDatabase } from '@freemium-guard/shared/testing'
-import {
-  createInMemoryDatabase,
-  MAGIC_APP_ID,
-  TEST_HMAC_SECRET,
-} from '@freemium-guard/shared/testing'
+  TierguardConfig,
+  TierguardConfigInput,
+} from '@tierguard/shared'
+import { NodeCryptoHasher, ReasonCode, resolveConfig } from '@tierguard/shared'
+import type { InMemoryDatabase } from '@tierguard/shared/testing'
+import { createInMemoryDatabase, MAGIC_APP_ID, TEST_HMAC_SECRET } from '@tierguard/shared/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { FreemiumGuardInstance } from './guard.js'
-import { createFreemiumGuard } from './guard.js'
+import type { TierguardInstance } from './guard.js'
+import { createTierguard } from './guard.js'
 import { computeScore } from './scoring/scorer.js'
 import { scoreToTier } from './scoring/tiers.js'
 
@@ -60,7 +56,7 @@ const testCreditPolicy: CreditPolicyEngine = {
   },
 }
 
-function makeConfig(overrides: Partial<FreemiumGuardConfigInput> = {}): FreemiumGuardConfig {
+function makeConfig(overrides: Partial<TierguardConfigInput> = {}): TierguardConfig {
   return resolveConfig({
     hmacSecret: TEST_SECRET,
     appId: TEST_APP,
@@ -69,11 +65,11 @@ function makeConfig(overrides: Partial<FreemiumGuardConfigInput> = {}): Freemium
   })
 }
 
-function makeFg(
+function makeTg(
   db: DatabasePort,
-  configOverrides: Partial<FreemiumGuardConfigInput> = {},
-): FreemiumGuardInstance {
-  return createFreemiumGuard({
+  configOverrides: Partial<TierguardConfigInput> = {},
+): TierguardInstance {
+  return createTierguard({
     config: makeConfig(configOverrides),
     db,
     creditPolicy: testCreditPolicy,
@@ -602,16 +598,16 @@ describe('computeScore', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Integration tests: createFreemiumGuard with InMemoryDatabase
+// Integration tests: createTierguard with InMemoryDatabase
 // ---------------------------------------------------------------------------
 
-describe('createFreemiumGuard (single-phase)', () => {
+describe('createTierguard (single-phase)', () => {
   let db: InMemoryDatabase
-  let fg: FreemiumGuardInstance
+  let tg: TierguardInstance
 
   beforeEach(() => {
     db = createInMemoryDatabase()
-    fg = makeFg(db)
+    tg = makeTg(db)
   })
 
   afterEach(() => {
@@ -620,7 +616,7 @@ describe('createFreemiumGuard (single-phase)', () => {
 
   // --- allow tier ---
   it('returns allow for a fresh account with no signals', async () => {
-    const response = await fg.evaluate({
+    const response = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'fresh-user-1',
     })
@@ -629,7 +625,7 @@ describe('createFreemiumGuard (single-phase)', () => {
   })
 
   it('issues a grant on allow', async () => {
-    const response = await fg.evaluate({
+    const response = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'fresh-user-2',
     })
@@ -654,7 +650,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     }
 
     // Evaluate a new account sharing the same IP
-    const response = await fg.evaluate({
+    const response = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'jio-student-new',
       ipAddress: '192.0.2.100',
@@ -698,7 +694,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     }
 
     // 6th account evaluates with the same signals + botd (to push score into step_up)
-    const response = await fg.evaluate({
+    const response = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'gmail-acc-6',
       browserPayload: {
@@ -726,7 +722,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     const sharedEmail = 'shared@example.com'
 
     // First account
-    const r1 = await fg.evaluate({
+    const r1 = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'shared-email-acc-1',
       email: sharedEmail,
@@ -734,7 +730,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     expect(r1.tier).toBe('allow') // first account: no co-sharers
 
     // Second account with same email
-    const r2 = await fg.evaluate({
+    const r2 = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'shared-email-acc-2',
       email: sharedEmail,
@@ -756,14 +752,14 @@ describe('createFreemiumGuard (single-phase)', () => {
   // --- Cluster cap: new joiner gets hold ---
   it('cluster cap: new joiner of oversized cluster gets hold', async () => {
     // Create a cluster at the cap (5 for this test)
-    const capFg = makeFg(db, {
+    const capTg = makeTg(db, {
       scoring: { clusterCap: 2, burstRateLimit: 10, burstWindowSeconds: 60 },
-    } as unknown as Partial<FreemiumGuardConfig>)
+    } as unknown as Partial<TierguardConfig>)
 
-    // Actually rebuild fg with smaller cap
+    // Actually rebuild tg with smaller cap
     db.store.reset()
     const smallCapDb = createInMemoryDatabase()
-    const smallCapFg = makeFg(smallCapDb, {
+    const smallCapTg = makeTg(smallCapDb, {
       scoring: {
         clusterCap: 2,
         burstRateLimit: 10,
@@ -776,7 +772,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     const sharedCard = 'card-fingerprint-shared-001'
 
     // Account 1
-    await smallCapFg.evaluate({
+    await smallCapTg.evaluate({
       appId: TEST_APP,
       externalId: 'cap-acc-1',
       browserPayload: { deviceCookie: sharedCard },
@@ -785,12 +781,12 @@ describe('createFreemiumGuard (single-phase)', () => {
     // Account 2 (shares same device_cookie... but device_cookie is soft so no auto-cluster)
     // Use email_norm (hard) to trigger merge
     const sharedEmail = 'shared-cap@example.com'
-    await smallCapFg.evaluate({ appId: TEST_APP, externalId: 'cap-acc-1b', email: sharedEmail })
-    await smallCapFg.evaluate({ appId: TEST_APP, externalId: 'cap-acc-2', email: sharedEmail })
+    await smallCapTg.evaluate({ appId: TEST_APP, externalId: 'cap-acc-1b', email: sharedEmail })
+    await smallCapTg.evaluate({ appId: TEST_APP, externalId: 'cap-acc-2', email: sharedEmail })
     // Now accounts 1b and 2 are in a cluster of size 2 (at cap)
 
     // Account 3 joins with same email -> cluster size 3 > cap 2 -> hold
-    const r3 = await smallCapFg.evaluate({
+    const r3 = await smallCapTg.evaluate({
       appId: TEST_APP,
       externalId: 'cap-acc-3',
       email: sharedEmail,
@@ -804,8 +800,8 @@ describe('createFreemiumGuard (single-phase)', () => {
   it('cluster split: moves accounts to new cluster and unfreezes grants', async () => {
     // Set up a cluster of 2 accounts via hard signal
     const sharedEmail = 'split-test@example.com'
-    const r1 = await fg.evaluate({ appId: TEST_APP, externalId: 'split-acc-1', email: sharedEmail })
-    const r2 = await fg.evaluate({ appId: TEST_APP, externalId: 'split-acc-2', email: sharedEmail })
+    const r1 = await tg.evaluate({ appId: TEST_APP, externalId: 'split-acc-1', email: sharedEmail })
+    const r2 = await tg.evaluate({ appId: TEST_APP, externalId: 'split-acc-2', email: sharedEmail })
 
     // Find the accounts
     const accounts = Array.from(db.store.accounts.values())
@@ -827,7 +823,7 @@ describe('createFreemiumGuard (single-phase)', () => {
 
     // Split acc1 out of the cluster
     const clusterId = acc1.clusterId
-    const splitResult = await fg.splitCluster(clusterId, [acc1.id])
+    const splitResult = await tg.splitCluster(clusterId, [acc1.id])
 
     expect(splitResult.newCluster).toBeTruthy()
     expect(splitResult.newCluster.id).not.toBe(clusterId)
@@ -847,7 +843,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     const sharedEmail = 'burst-test@example.com'
 
     // First 10 accounts succeed normally
-    const fgBurst = makeFg(createInMemoryDatabase(), {
+    const tgBurst = makeTg(createInMemoryDatabase(), {
       scoring: {
         burstRateLimit: 10,
         burstWindowSeconds: 60,
@@ -859,7 +855,7 @@ describe('createFreemiumGuard (single-phase)', () => {
 
     for (let i = 0; i < 10; i++) {
       await (
-        fgBurst as unknown as {
+        tgBurst as unknown as {
           evaluate(i: {
             appId: string
             externalId: string
@@ -874,7 +870,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     }
 
     // 11th account sharing same email_norm (hard signal) should trigger burst
-    const response = await fg.evaluate({
+    const response = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'burst-acc-11',
       email: sharedEmail,
@@ -885,11 +881,11 @@ describe('createFreemiumGuard (single-phase)', () => {
     // With cluster cap 50 we won't hit cluster cap, but burst fires at count >= 10
     // Note: burst count uses first_seen > now - window, all 10 were just inserted
     // So burst check for the 11th: countBurst returns 10 >= burstRateLimit(10) -> hold
-    // However, fgBurst has its own db; fg shares db but hasn't had the 10 accounts
+    // However, tgBurst has its own db; tg shares db but hasn't had the 10 accounts
     // Let me use the same db for consistency:
 
     const burstDb = createInMemoryDatabase()
-    const burstFg = makeFg(burstDb, {
+    const burstTg = makeTg(burstDb, {
       scoring: {
         burstRateLimit: 10,
         burstWindowSeconds: 60,
@@ -900,9 +896,9 @@ describe('createFreemiumGuard (single-phase)', () => {
     })
     const burstEmail = 'burst-shared@example.com'
     for (let i = 0; i < 10; i++) {
-      await burstFg.evaluate({ appId: TEST_APP, externalId: `burstb-acc-${i}`, email: burstEmail })
+      await burstTg.evaluate({ appId: TEST_APP, externalId: `burstb-acc-${i}`, email: burstEmail })
     }
-    const burstResponse = await burstFg.evaluate({
+    const burstResponse = await burstTg.evaluate({
       appId: TEST_APP,
       externalId: 'burstb-acc-10',
       email: burstEmail,
@@ -915,7 +911,7 @@ describe('createFreemiumGuard (single-phase)', () => {
   // --- Idempotent replay ---
   it('idempotent replay: same idempotencyKey returns same decision, no second grant', async () => {
     const idemKey = 'test-idempotency-key-001'
-    const r1 = await fg.evaluate({
+    const r1 = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'idem-user-1',
       email: 'idem@example.com',
@@ -925,7 +921,7 @@ describe('createFreemiumGuard (single-phase)', () => {
 
     const grantCountBefore = db.store.grants.size
 
-    const r2 = await fg.evaluate({
+    const r2 = await tg.evaluate({
       appId: TEST_APP,
       externalId: 'idem-user-1',
       email: 'idem@example.com',
@@ -946,7 +942,7 @@ describe('createFreemiumGuard (single-phase)', () => {
   it('shadow mode: returns allow regardless of real tier, records real decision', async () => {
     // Evaluate with shadow mode
     const shadowDb = createInMemoryDatabase()
-    const shadowFg = createFreemiumGuard({
+    const shadowTg = createTierguard({
       config: makeConfig({ mode: 'shadow' }),
       db: shadowDb,
       creditPolicy: testCreditPolicy,
@@ -965,7 +961,7 @@ describe('createFreemiumGuard (single-phase)', () => {
       confidence: 0.9,
     })
 
-    const response = await shadowFg.evaluate({
+    const response = await shadowTg.evaluate({
       appId: TEST_APP,
       externalId: 'shadow-user',
       email: sharedEmail,
@@ -989,7 +985,7 @@ describe('createFreemiumGuard (single-phase)', () => {
       },
     }
 
-    const failOpenFg = createFreemiumGuard({
+    const failOpenTg = createTierguard({
       config: makeConfig({
         creditPolicy: {
           failureMode: 'open',
@@ -1003,7 +999,7 @@ describe('createFreemiumGuard (single-phase)', () => {
       hasher,
     })
 
-    const response = await failOpenFg.evaluate({ appId: TEST_APP, externalId: 'fail-open-user' })
+    const response = await failOpenTg.evaluate({ appId: TEST_APP, externalId: 'fail-open-user' })
     expect(response.tier).toBe('allow')
     expect(response.error).not.toBeNull()
     expect(response.reasons[0]?.code).toBe(ReasonCode.SYSTEM_EVALUATION_FAILED)
@@ -1017,7 +1013,7 @@ describe('createFreemiumGuard (single-phase)', () => {
       },
     }
 
-    const failClosedFg = createFreemiumGuard({
+    const failClosedTg = createTierguard({
       config: makeConfig({
         creditPolicy: {
           failureMode: 'closed',
@@ -1031,7 +1027,7 @@ describe('createFreemiumGuard (single-phase)', () => {
       hasher,
     })
 
-    const response = await failClosedFg.evaluate({
+    const response = await failClosedTg.evaluate({
       appId: TEST_APP,
       externalId: 'fail-closed-user',
     })
@@ -1044,7 +1040,7 @@ describe('createFreemiumGuard (single-phase)', () => {
     const { isAllowed, isReduced, isStepUp, isHeld, isDenied, isErrored } = await import(
       './index.js'
     )
-    const allowResp = await fg.evaluate({ appId: TEST_APP, externalId: 'helper-test-1' })
+    const allowResp = await tg.evaluate({ appId: TEST_APP, externalId: 'helper-test-1' })
     expect(isAllowed(allowResp)).toBe(true)
     expect(isReduced(allowResp)).toBe(false)
     expect(isStepUp(allowResp)).toBe(false)
@@ -1060,24 +1056,24 @@ describe('createFreemiumGuard (single-phase)', () => {
 
 describe('challenge tokens', () => {
   let db: InMemoryDatabase
-  let fg: FreemiumGuardInstance
+  let tg: TierguardInstance
 
   beforeEach(() => {
     db = createInMemoryDatabase()
-    fg = makeFg(db)
+    tg = makeTg(db)
   })
 
   it('issues and verifies a challenge token', async () => {
-    const token = await fg.issueChallenge(TEST_APP)
-    expect(token).toMatch(/^fgch_v1\./)
+    const token = await tg.issueChallenge(TEST_APP)
+    expect(token).toMatch(/^tgch_v1\./)
 
-    const result = await fg.verifyChallenge(token, TEST_APP)
+    const result = await tg.verifyChallenge(token, TEST_APP)
     expect(result.valid).toBe(true)
   })
 
   it('rejects an expired challenge token', async () => {
     // Issue a token and manually expire it
-    const token = await fg.issueChallenge(TEST_APP)
+    const token = await tg.issueChallenge(TEST_APP)
 
     // Expire the token in the store
     db.store.challengeTokens.forEach((ct, id) => {
@@ -1089,42 +1085,42 @@ describe('challenge tokens', () => {
       }
     })
 
-    const result = await fg.verifyChallenge(token, TEST_APP)
+    const result = await tg.verifyChallenge(token, TEST_APP)
     expect(result.valid).toBe(false)
     expect(result.reason).toBe('expired')
   })
 
   it('rejects a malformed challenge token', async () => {
-    const result = await fg.verifyChallenge('not-a-valid-token', TEST_APP)
+    const result = await tg.verifyChallenge('not-a-valid-token', TEST_APP)
     expect(result.valid).toBe(false)
     expect(result.reason).toBe('invalid_format')
   })
 
   it('rejects a challenge token with tampered HMAC', async () => {
-    const token = await fg.issueChallenge(TEST_APP)
+    const token = await tg.issueChallenge(TEST_APP)
     const parts = token.split('.')
     const tampered = `${parts[0]}.${parts[1]}.tampered-hmac-value`
 
     // The tampered token won't be found in DB (token is the full string key)
-    const result = await fg.verifyChallenge(tampered, TEST_APP)
+    const result = await tg.verifyChallenge(tampered, TEST_APP)
     expect(result.valid).toBe(false)
   })
 
   it('rejects challenge replay: second verify throws CHALLENGE_TOKEN_REPLAYED', async () => {
-    const { ErrorCode, FreemiumGuardError } = await import('@freemium-guard/shared')
-    const token = await fg.issueChallenge(TEST_APP)
+    const { ErrorCode, TierguardError } = await import('@tierguard/shared')
+    const token = await tg.issueChallenge(TEST_APP)
 
     // First verify succeeds
-    const r1 = await fg.verifyChallenge(token, TEST_APP)
+    const r1 = await tg.verifyChallenge(token, TEST_APP)
     expect(r1.valid).toBe(true)
 
     // Second verify throws replay error
-    await expect(fg.verifyChallenge(token, TEST_APP)).rejects.toThrow()
+    await expect(tg.verifyChallenge(token, TEST_APP)).rejects.toThrow()
     try {
-      await fg.verifyChallenge(token, TEST_APP)
+      await tg.verifyChallenge(token, TEST_APP)
     } catch (err) {
-      expect(err instanceof FreemiumGuardError).toBe(true)
-      if (err instanceof FreemiumGuardError) {
+      expect(err instanceof TierguardError).toBe(true)
+      if (err instanceof TierguardError) {
         expect(err.code).toBe(ErrorCode.CHALLENGE_TOKEN_REPLAYED)
       }
     }
@@ -1138,14 +1134,14 @@ describe('challenge tokens', () => {
 describe('twoPhase evaluate', () => {
   it('phase 1 returns a decision immediately and enqueues a job', async () => {
     const db = createInMemoryDatabase()
-    const twoPhFg = createFreemiumGuard({
+    const twoPhTg = createTierguard({
       config: makeConfig({ twoPhase: true }),
       db,
       creditPolicy: testCreditPolicy,
       hasher,
     })
 
-    const response = await twoPhFg.evaluate({
+    const response = await twoPhTg.evaluate({
       appId: TEST_APP,
       externalId: 'twophase-user-1',
       email: 'twophase@example.com',
@@ -1169,7 +1165,7 @@ describe('twoPhase evaluate', () => {
 describe('recheckMerges', () => {
   it('processes pending merge log entries', async () => {
     const db = createInMemoryDatabase()
-    const fg2 = makeFg(db)
+    const tg2 = makeTg(db)
 
     // Insert a pending merge log entry
     db.store.mergeLog.set('merge-1', {
@@ -1183,7 +1179,7 @@ describe('recheckMerges', () => {
       recheckedAt: null,
     })
 
-    const count = await fg2.recheckMerges()
+    const count = await tg2.recheckMerges()
     expect(count).toBe(1)
 
     // Should be marked as rechecked

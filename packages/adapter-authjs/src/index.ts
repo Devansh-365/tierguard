@@ -1,19 +1,19 @@
 /**
- * @freemium-guard/adapter-authjs
+ * @tierguard/adapter-authjs
  *
- * Auth.js (NextAuth v5) adapter for freemium-guard.
+ * Auth.js (NextAuth v5) adapter for tierguard.
  *
  * Integrates via callbacks.signIn (can block) and events.createUser (audit only).
  */
 
-import type { FreemiumGuardInstance } from '@freemium-guard/core'
+import type { TierguardInstance } from '@tierguard/core'
 import type {
   AdapterOptions,
   AuthAdapterContract,
   DecisionResponse,
   EvaluateInput,
   SignalSourceContext,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 
 // Minimal inline types matching Auth.js v5 hook shapes.
 // The peer dependency is next-auth; we do not import from it here to keep the
@@ -63,7 +63,7 @@ export interface AuthJsAdapter extends AuthAdapterContract {
    * @example
    * ```ts
    * export const { handlers, auth } = NextAuth({
-   *   ...fgAdapter.plugin(),
+   *   ...tgAdapter.plugin(),
    *   providers: [GitHub],
    * })
    * ```
@@ -72,7 +72,7 @@ export interface AuthJsAdapter extends AuthAdapterContract {
 }
 
 /**
- * Create an Auth.js (NextAuth v5) adapter for freemium-guard.
+ * Create an Auth.js (NextAuth v5) adapter for tierguard.
  *
  * Hooks into callbacks.signIn to gate signups synchronously.
  * Also hooks into events.createUser for audit logging (cannot block).
@@ -88,7 +88,7 @@ export interface AuthJsAdapter extends AuthAdapterContract {
  * - Two-phase mode is not supported in the callback path (single-phase only).
  */
 export function createAuthJsAdapter(
-  fg: FreemiumGuardInstance,
+  tg: TierguardInstance,
   opts?: AuthJsAdapterOptions,
 ): AuthJsAdapter {
   const appId = opts?.appId ?? 'default'
@@ -96,7 +96,7 @@ export function createAuthJsAdapter(
 
   return {
     async evaluate(input: EvaluateInput): Promise<DecisionResponse> {
-      return fg.evaluate(input)
+      return tg.evaluate(input)
     },
 
     async buildContext(request: unknown): Promise<SignalSourceContext> {
@@ -119,7 +119,7 @@ export function createAuthJsAdapter(
           async signIn({ user, account }: AuthJsSignInParams): Promise<boolean | string> {
             const externalId = user.id ?? user.email ?? 'unknown'
             try {
-              const result = await fg.evaluate({
+              const result = await tg.evaluate({
                 appId,
                 externalId,
                 email: user.email ?? null,
@@ -146,7 +146,7 @@ export function createAuthJsAdapter(
             // Use callbacks.signIn to gate access.
             if (!user.id) return
             try {
-              await fg.evaluate({ appId, externalId: user.id, email: user.email ?? null })
+              await tg.evaluate({ appId, externalId: user.id, email: user.email ?? null })
             } catch {
               // Event handlers must not throw; swallow errors silently
             }

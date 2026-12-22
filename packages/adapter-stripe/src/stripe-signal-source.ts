@@ -14,7 +14,7 @@
  *   // Pass paymentMethodId or setupIntentId in ctx.extra
  *   const signals = await source.collectSignals(ctx)
  */
-import type { RawSignalInput, SignalSourceContext, SignalSourcePort } from '@freemium-guard/shared'
+import type { RawSignalInput, SignalSourceContext, SignalSourcePort } from '@tierguard/shared'
 import type Stripe from 'stripe'
 
 export interface StripeSignalSourceOptions {

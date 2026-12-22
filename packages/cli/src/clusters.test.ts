@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { runClusterSplit } from './commands/clusters.js'
 
-describe('fg cluster split - confirmation', () => {
+describe('tg cluster split - confirmation', () => {
   it('skips confirmation when --yes is passed', async () => {
     // With --yes and pglite, split should proceed (even though it'll fail on
     // the actual DB call with no real cluster, but it won't block on confirmation)
@@ -111,7 +111,7 @@ describe('fg cluster split - confirmation', () => {
   })
 })
 
-describe('fg cluster split - JSON output shape', () => {
+describe('tg cluster split - JSON output shape', () => {
   it('JSON output has ok and data fields', async () => {
     // Test the output shape from a successful-looking call
     // We mock the openDb to return something simple

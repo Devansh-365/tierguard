@@ -24,7 +24,7 @@ const rawKb = (bytes.length / 1024).toFixed(2)
 const gzKb = (gzipped.length / 1024).toFixed(2)
 const limitKb = 15
 
-console.log(`@freemium-guard/browser-sdk bundle size:`)
+console.log(`@tierguard/browser-sdk bundle size:`)
 console.log(`  Raw:     ${rawKb} KB (${bytes.length} B)`)
 console.log(`  Gzipped: ${gzKb} KB (${gzipped.length} B)`)
 console.log(`  Budget:  ${limitKb} KB gzipped`)

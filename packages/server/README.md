@@ -1,4 +1,4 @@
-# @freemium-guard/server
+# @tierguard/server
 
 Optional standalone HTTP API for non-JS backends: Python, Go, Rails, Laravel, PHP. Built on [Hono](https://hono.dev).
 
@@ -38,9 +38,9 @@ Comparison is constant-time (`timingSafeEqual`) to prevent timing attacks.
 
 ```bash
 DATABASE_URL=postgres://user:pass@localhost:5432/mydb \
-FG_HMAC_SECRET=$(openssl rand -hex 32) \
-FG_API_KEYS='{"read":["rk_my_read_key"],"write":["wk_my_write_key"]}' \
-  npx @freemium-guard/server
+TIERGUARD_HMAC_SECRET=$(openssl rand -hex 32) \
+TIERGUARD_API_KEYS='{"read":["rk_my_read_key"],"write":["wk_my_write_key"]}' \
+  npx @tierguard/server
 ```
 
 Environment variables:
@@ -48,23 +48,23 @@ Environment variables:
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `DATABASE_URL` | yes | - | Postgres connection string |
-| `FG_HMAC_SECRET` | yes | - | HMAC secret for PII hashing. Run `openssl rand -hex 32` to generate |
-| `FG_API_KEYS` | yes | - | JSON: `{"read":["key1"],"write":["key2"]}` |
-| `FG_APP_ID` | no | `default` | App identifier |
-| `FG_MODE` | no | `shadow` | `shadow` or `enforce` |
+| `TIERGUARD_HMAC_SECRET` | yes | - | HMAC secret for PII hashing. Run `openssl rand -hex 32` to generate |
+| `TIERGUARD_API_KEYS` | yes | - | JSON: `{"read":["key1"],"write":["key2"]}` |
+| `TIERGUARD_APP_ID` | no | `default` | App identifier |
+| `TIERGUARD_MODE` | no | `shadow` | `shadow` or `enforce` |
 | `PORT` | no | `3000` | HTTP port |
 
 ## Library usage (bring your own runtime)
 
 ```typescript
-import { createServer } from '@freemium-guard/server'
+import { createServer } from '@tierguard/server'
 import { serve } from '@hono/node-server'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
-import { createCreditPolicy } from '@freemium-guard/credit-policy'
-import { resolveConfig } from '@freemium-guard/shared'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
+import { createCreditPolicy } from '@tierguard/credit-policy'
+import { resolveConfig } from '@tierguard/shared'
 
 const db = createPostgresDatabase(process.env.DATABASE_URL!)
-const config = resolveConfig({ hmacSecret: process.env.FG_HMAC_SECRET! })
+const config = resolveConfig({ hmacSecret: process.env.TIERGUARD_HMAC_SECRET! })
 const creditPolicy = createCreditPolicy(config.creditPolicy)
 
 const app = createServer({

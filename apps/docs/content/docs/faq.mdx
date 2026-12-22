@@ -1,9 +1,9 @@
 ---
 title: FAQ
-description: Common questions about freemium-guard.
+description: Common questions about tierguard.
 ---
 
-## Does freemium-guard block legitimate users?
+## Does tierguard block legitimate users?
 
 It can. Any scoring system has false positives. This is why shadow mode is the default.
 Run in shadow mode for at least a week, review the shadow report, and tune thresholds before
@@ -20,13 +20,13 @@ clawback timer and notify your review queue. The appeal flow is documented in th
 
 ## Does it work with serverless functions?
 
-Yes. All operations use standard Postgres queries. The queue worker (`@freemium-guard/queue`)
+Yes. All operations use standard Postgres queries. The queue worker (`@tierguard/queue`)
 supports Vercel Queues and Inngest for serverless environments. For the queue worker you need
 two-phase mode enabled.
 
 ## Can I use it without the browser SDK?
 
-Yes. The browser SDK is optional. Without it, freemium-guard evaluates the signals it can
+Yes. The browser SDK is optional. Without it, tierguard evaluates the signals it can
 derive server-side (email, IP, OAuth sub, etc.). Device fingerprinting signals will not
 contribute to the score.
 
@@ -46,7 +46,7 @@ clusters, and grants tables (logically separate via the `app_id` column).
 
 ## Can I use it without Better Auth?
 
-Yes. The core packages (`@freemium-guard/core`, `@freemium-guard/credit-policy`) work with
+Yes. The core packages (`@tierguard/core`, `@tierguard/credit-policy`) work with
 any auth system. Use the adapters for the auth library you use, or call `evaluate()` directly
 from your own sign-up handler.
 

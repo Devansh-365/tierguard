@@ -1,16 +1,16 @@
 # Agent plugin manifests
 
-Install files for Claude Code, Codex, Cursor, and Gemini CLI. Each one ships the four skills in `skills/`, the freemium-guard MCP server, or both.
+Install files for Claude Code, Codex, Cursor, and Gemini CLI. Each one ships the four skills in `skills/`, the tierguard MCP server, or both.
 
-The MCP server is the `freemium-guard-mcp` bin from `packages/mcp`. Every config here starts it the same way:
+The MCP server is the `tierguard-mcp` bin from `packages/mcp`. Every config here starts it the same way:
 
 ```bash
-npx -y --package=@freemium-guard/mcp freemium-guard-mcp --scopes read
+npx -y --package=@tierguard/mcp tierguard-mcp --scopes read
 ```
 
 It needs `DATABASE_URL` (or `--database-url`). `--scopes` defaults to `read`. Add `write:policy`, `write:appeals`, or `write:credits` to unlock write tools, for example `--scopes read,write:credits`. Write tools still ask a human to confirm.
 
-`@freemium-guard/mcp` is not on npm yet. Until it is, build it (`pnpm -F @freemium-guard/mcp build`) and swap the command for `node /path/to/freemium-guard/packages/mcp/dist/bin.js --scopes read`.
+`@tierguard/mcp` is not on npm yet. Until it is, build it (`pnpm -F @tierguard/mcp build`) and swap the command for `node /path/to/tierguard/packages/mcp/dist/bin.js --scopes read`.
 
 ## Where the files live
 
@@ -23,32 +23,32 @@ The Claude Code and Codex marketplace files sit at the repo root (`.claude-plugi
 In a Claude Code session:
 
 ```
-/plugin marketplace add Devansh-365/freemium-guard
-/plugin install freemium-guard@freemium-guard
+/plugin marketplace add Devansh-365/tierguard
+/plugin install tierguard@tierguard
 ```
 
 Or from your shell:
 
 ```bash
-claude plugin marketplace add Devansh-365/freemium-guard
-claude plugin install freemium-guard@freemium-guard --config database_url=postgres://...
+claude plugin marketplace add Devansh-365/tierguard
+claude plugin install tierguard@tierguard --config database_url=postgres://...
 ```
 
-The repo has no `plugin.json`, so the marketplace entry acts as the manifest. It loads the four skills from `skills/`, and starts the MCP server with `DATABASE_URL` set from the `database_url` option. Claude Code stores that option in its credential store because it is marked sensitive. If you skip `--config`, run `/plugin configure freemium-guard@freemium-guard` later.
+The repo has no `plugin.json`, so the marketplace entry acts as the manifest. It loads the four skills from `skills/`, and starts the MCP server with `DATABASE_URL` set from the `database_url` option. Claude Code stores that option in its credential store because it is marked sensitive. If you skip `--config`, run `/plugin configure tierguard@tierguard` later.
 
 Tested with Claude Code 2.1.354: `claude plugin validate --strict .` passes, and a throwaway install lists 4 skills and 1 MCP server.
 
 ### Codex
 
 ```bash
-codex plugin marketplace add Devansh-365/freemium-guard
-codex plugin add freemium-guard@freemium-guard
+codex plugin marketplace add Devansh-365/tierguard
+codex plugin add tierguard@tierguard
 ```
 
 This installs the four skills and the MCP server from the root `mcp.json`. That file follows the portable Agent Plugins MCP format (`type: "stdio"`), which has no slot for secrets, so the server needs `DATABASE_URL` from the environment Codex starts it in. If it doesn't see the variable, register the server yourself:
 
 ```bash
-codex mcp add freemium-guard --env DATABASE_URL=postgres://... -- npx -y --package=@freemium-guard/mcp freemium-guard-mcp --scopes read
+codex mcp add tierguard --env DATABASE_URL=postgres://... -- npx -y --package=@tierguard/mcp tierguard-mcp --scopes read
 ```
 
 Codex also reads the root `AGENTS.md` on its own.
@@ -63,7 +63,7 @@ Cursor has a plugin format (`.cursor-plugin/plugin.json` at the plugin root, `.c
 2. One-click MCP install link with the same config:
 
    ```
-   cursor://anysphere.cursor-deeplink/mcp/install?name=freemium-guard&config=eyJ0eXBlIjoic3RkaW8iLCJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tcGFja2FnZT1AZnJlZW1pdW0tZ3VhcmQvbWNwIiwiZnJlZW1pdW0tZ3VhcmQtbWNwIiwiLS1zY29wZXMiLCJyZWFkIl0sImVudiI6eyJEQVRBQkFTRV9VUkwiOiIke2VudjpEQVRBQkFTRV9VUkx9In19
+   cursor://anysphere.cursor-deeplink/mcp/install?name=tierguard&config=eyJ0eXBlIjoic3RkaW8iLCJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tcGFja2FnZT1AdGllcmd1YXJkL21jcCIsInRpZXJndWFyZC1tY3AiLCItLXNjb3BlcyIsInJlYWQiXSwiZW52Ijp7IkRBVEFCQVNFX1VSTCI6IiR7ZW52OkRBVEFCQVNFX1VSTH0ifX0=
    ```
 
 3. Skills: copy the folders in `skills/` into `.cursor/skills/` or `.agents/skills/` in your project.
@@ -74,20 +74,20 @@ To publish a real Cursor plugin later, add `.cursor-plugin/plugin.json` at the r
 ### Gemini CLI
 
 ```bash
-git clone https://github.com/Devansh-365/freemium-guard
-gemini extensions install ./freemium-guard/agent
+git clone https://github.com/Devansh-365/tierguard
+gemini extensions install ./tierguard/agent
 ```
 
 `gemini extensions install` takes a GitHub URL or a local path and reads `gemini-extension.json` from the top of what it gets. It has no option for a subfolder, so install from the local path. The extension loads `GEMINI.md` as context and starts the MCP server. Extensions do not inherit your whole shell environment, so `DATABASE_URL` is declared as a sensitive setting. Gemini asks for it at install and keeps it in the system keychain.
 
-Skills are not bundled, since Gemini only loads extension skills from a `skills/` folder inside the extension. Install them with `npx skills add Devansh-365/freemium-guard`.
+Skills are not bundled, since Gemini only loads extension skills from a `skills/` folder inside the extension. Install them with `npx skills add Devansh-365/tierguard`.
 
 Google replaced Gemini CLI with Antigravity CLI on June 18, 2026 for unpaid and Google One users. The Gemini docs don't say whether Antigravity loads Gemini extensions.
 
 ### Any agent that reads Agent Skills
 
 ```bash
-npx skills add Devansh-365/freemium-guard
+npx skills add Devansh-365/tierguard
 ```
 
 ## Sources checked (December 2026)
@@ -114,4 +114,4 @@ node agent/validate.mjs
 claude plugin validate --strict .
 ```
 
-`validate.mjs` checks `SKILL.md` frontmatter against the Agent Skills rules, each manifest against the fields its tool documents, and that every MCP config runs the `freemium-guard-mcp` bin from `@freemium-guard/mcp`.
+`validate.mjs` checks `SKILL.md` frontmatter against the Agent Skills rules, each manifest against the fields its tool documents, and that every MCP config runs the `tierguard-mcp` bin from `@tierguard/mcp`.

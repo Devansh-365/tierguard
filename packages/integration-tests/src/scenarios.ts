@@ -6,15 +6,15 @@
  * vitest's expect() directly - they are called from the test files.
  */
 
-import { runPhase2 } from '@freemium-guard/core'
+import { runPhase2 } from '@tierguard/core'
 import {
   fileAppeal,
   freezeClusterGrants,
   guard,
   recordSpend,
   runClawbacks,
-} from '@freemium-guard/credit-policy'
-import type { DatabasePort } from '@freemium-guard/shared'
+} from '@tierguard/credit-policy'
+import type { DatabasePort } from '@tierguard/shared'
 import { expect } from 'vitest'
 import { makeConfig, makeGuard, makeQueue, makeTwoPhaseConfig, TEST_APP_ID } from './helpers.js'
 
@@ -22,14 +22,14 @@ import { makeConfig, makeGuard, makeQueue, makeTwoPhaseConfig, TEST_APP_ID } fro
 // Scenario 1: Signup to spend
 // ---------------------------------------------------------------------------
 /**
- * createFreemiumGuard with createCreditPolicy on db-postgres:
+ * createTierguard with createCreditPolicy on db-postgres:
  * evaluate -> grant released -> guard -> recordSpend down to zero -> guard refuses.
  */
 export async function scenarioSignupToSpend(db: DatabasePort): Promise<void> {
-  const { fg, config } = makeGuard(db)
+  const { tg, config } = makeGuard(db)
 
   // evaluate: fresh account with no suspicious signals -> tier=allow
-  const decision = await fg.evaluate({
+  const decision = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'user-spend-1',
     email: 'spend1@example.com',
@@ -99,12 +99,12 @@ export async function scenarioSignupToSpend(db: DatabasePort): Promise<void> {
  * - appeal pauses clawback
  */
 export async function scenarioFarmDetectedLate(db: DatabasePort): Promise<void> {
-  const { fg, config } = makeGuard(db)
+  const { tg, config } = makeGuard(db)
   // Use a shared OAuth sub so both accounts produce the same oauth_sub hard signal
   const sharedOAuth = 'farm-oauth-' + Date.now()
 
   // Step 1: account1 evaluates - no suspicious signals, gets grant
-  const d1 = await fg.evaluate({
+  const d1 = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'farm-user-1',
     email: 'farm1@example.com',
@@ -127,7 +127,7 @@ export async function scenarioFarmDetectedLate(db: DatabasePort): Promise<void> 
 
   // Step 2: account1 re-evaluates now linking to the shared OAuth sub
   // (registers the oauth_sub signal; no co-sharers yet so no cluster formed)
-  await fg.evaluate({
+  await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'farm-user-1',
     email: 'farm1@example.com',
@@ -136,7 +136,7 @@ export async function scenarioFarmDetectedLate(db: DatabasePort): Promise<void> 
   })
 
   // account2 evaluates with the same OAuth sub -> account1 IS a co-sharer -> cluster merge
-  await fg.evaluate({
+  await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'farm-user-2',
     email: 'farm2@example.com',
@@ -236,21 +236,21 @@ export async function scenarioFarmDetectedLate(db: DatabasePort): Promise<void> 
  * should produce exactly one cluster and no double grant.
  */
 export async function scenarioRaceCondition(db: DatabasePort): Promise<void> {
-  const { fg } = makeGuard(db)
+  const { tg } = makeGuard(db)
   // Use a unique shared OAuth sub so both accounts produce the same oauth_sub hard signal
   const sharedOAuth = 'race-oauth-' + Date.now()
 
   // On PGlite (single-threaded), Promise.all serializes the two transactions so the
   // second evaluate sees the first account's committed signal and triggers a cluster merge.
   const [d1, d2] = await Promise.all([
-    fg.evaluate({
+    tg.evaluate({
       appId: TEST_APP_ID,
       externalId: 'race-user-1',
       email: 'race1@example.com',
       provider: 'google',
       providerSub: sharedOAuth,
     }),
-    fg.evaluate({
+    tg.evaluate({
       appId: TEST_APP_ID,
       externalId: 'race-user-2',
       email: 'race2@example.com',
@@ -289,10 +289,10 @@ export async function scenarioRaceCondition(db: DatabasePort): Promise<void> {
  * total spent never exceeds the balance, remaining never goes negative.
  */
 export async function scenarioConcurrency(db: DatabasePort): Promise<void> {
-  const { fg, config } = makeGuard(db)
+  const { tg, config } = makeGuard(db)
 
   // Create account with a released grant
-  const d = await fg.evaluate({
+  const d = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'concurrency-user-1',
     email: 'conc@example.com',
@@ -396,10 +396,10 @@ export async function scenarioDailyCap(db: DatabasePort): Promise<void> {
  * and creates only one grant.
  */
 export async function scenarioIdempotency(db: DatabasePort): Promise<void> {
-  const { fg } = makeGuard(db)
+  const { tg } = makeGuard(db)
   const idemKey = 'idem-key-' + Date.now()
 
-  const d1 = await fg.evaluate({
+  const d1 = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'idem-user-1',
     email: 'idem@example.com',
@@ -407,7 +407,7 @@ export async function scenarioIdempotency(db: DatabasePort): Promise<void> {
   })
 
   // Second call with same key should replay
-  const d2 = await fg.evaluate({
+  const d2 = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'idem-user-1',
     email: 'idem@example.com',
@@ -439,11 +439,11 @@ export async function scenarioBurstLimit(db: DatabasePort): Promise<void> {
   const config = makeConfig()
   const burstLimit = config.scoring.burstRateLimit // 10
 
-  const { fg } = makeGuard(db)
+  const { tg } = makeGuard(db)
 
   // burstLimit signups all sharing the same oauth_sub hard signal
   for (let i = 0; i < burstLimit; i++) {
-    await fg.evaluate({
+    await tg.evaluate({
       appId: TEST_APP_ID,
       externalId: `burst-u-${i}`,
       email: `burst${i}@example.com`,
@@ -453,7 +453,7 @@ export async function scenarioBurstLimit(db: DatabasePort): Promise<void> {
   }
 
   // The (burstLimit+1)th signup over the same OAuth sub should be held (burst rate limit fired)
-  const d11 = await fg.evaluate({
+  const d11 = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: `burst-u-${burstLimit}`,
     email: `burst${burstLimit}@example.com`,
@@ -472,9 +472,9 @@ export async function scenarioBurstLimit(db: DatabasePort): Promise<void> {
  */
 export async function scenarioTwoPhase(db: DatabasePort): Promise<void> {
   const config = makeTwoPhaseConfig()
-  const { fg } = makeGuard(db, config)
+  const { tg } = makeGuard(db, config)
 
-  const d = await fg.evaluate({
+  const d = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'twophase-user-1',
     email: 'twophase@example.com',
@@ -502,7 +502,7 @@ export async function scenarioTwoPhase(db: DatabasePort): Promise<void> {
   }
 
   // Run phase 2 via the queue
-  const { createCreditPolicy } = await import('@freemium-guard/credit-policy')
+  const { createCreditPolicy } = await import('@tierguard/credit-policy')
   const creditPolicy = createCreditPolicy(config.creditPolicy)
 
   const queue = makeQueue(db, {
@@ -531,10 +531,10 @@ export async function scenarioTwoPhase(db: DatabasePort): Promise<void> {
  * 48 hours later runClawbacks claws back account 2's frozen grant only.
  */
 export async function scenarioLateSignalFarm(db: DatabasePort): Promise<void> {
-  const { fg, config } = makeGuard(db)
+  const { tg, config } = makeGuard(db)
 
   // Step 1: Both accounts evaluate at signup, get free-credit grants
-  const d1 = await fg.evaluate({
+  const d1 = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'late-farm-acct-1',
     email: 'latefarm1@example.com',
@@ -546,7 +546,7 @@ export async function scenarioLateSignalFarm(db: DatabasePort): Promise<void> {
   // Small delay so account 2 has a strictly later createdAt
   await new Promise<void>((r) => setTimeout(r, 5))
 
-  const d2 = await fg.evaluate({
+  const d2 = await tg.evaluate({
     appId: TEST_APP_ID,
     externalId: 'late-farm-acct-2',
     email: 'latefarm2@example.com',
@@ -582,7 +582,7 @@ export async function scenarioLateSignalFarm(db: DatabasePort): Promise<void> {
   // Step 3: Both accounts verify the same card fingerprint via recordVerifiedSignals.
   // Account 1 verifies first; no co-sharers yet so no cluster merge.
   const sharedCardHash = 'card-fingerprint-' + Date.now()
-  await fg.recordVerifiedSignals({
+  await tg.recordVerifiedSignals({
     appId: TEST_APP_ID,
     accountId: account1.id,
     signals: [
@@ -597,7 +597,7 @@ export async function scenarioLateSignalFarm(db: DatabasePort): Promise<void> {
   })
 
   // Account 2 verifies the same card; this triggers the merge + farm rule.
-  const result2 = await fg.recordVerifiedSignals({
+  const result2 = await tg.recordVerifiedSignals({
     appId: TEST_APP_ID,
     accountId: account2.id,
     signals: [
@@ -669,7 +669,7 @@ export async function scenarioLateSignalFarm(db: DatabasePort): Promise<void> {
  * take it immediately after).
  */
 export async function scenarioStatementTimeout(_db: DatabasePort): Promise<void> {
-  const { createPostgresDatabase } = await import('@freemium-guard/db-postgres')
+  const { createPostgresDatabase } = await import('@tierguard/db-postgres')
   const url = process.env.DATABASE_URL
   if (!url) return
 

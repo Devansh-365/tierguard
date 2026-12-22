@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ErrorCode, FreemiumGuardError } from '../errors/index.js'
+import { ErrorCode, TierguardError } from '../errors/index.js'
 import { createHasher, hmacHash, hmacVerify, NodeCryptoHasher } from './hmac.js'
 
 const SECRET = 'test-secret-32-characters-padded!!!'
@@ -71,12 +71,12 @@ describe('NodeCryptoHasher', () => {
     expect(hasher.verify('world', h)).toBe(true)
   })
 
-  it('throws FreemiumGuardError for unknown key version', () => {
+  it('throws TierguardError for unknown key version', () => {
     const hasher = createHasher(SECRET, 1)
-    expect(() => hasher.hash('x', 99)).toThrow(FreemiumGuardError)
+    expect(() => hasher.hash('x', 99)).toThrow(TierguardError)
   })
 
   it('throws when constructed with no keys', () => {
-    expect(() => new NodeCryptoHasher([])).toThrow(FreemiumGuardError)
+    expect(() => new NodeCryptoHasher([])).toThrow(TierguardError)
   })
 })

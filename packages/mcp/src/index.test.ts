@@ -1,6 +1,6 @@
-import { InMemoryDatabase } from '@freemium-guard/shared/testing'
 import { Client } from '@modelcontextprotocol/sdk/client'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { InMemoryDatabase } from '@tierguard/shared/testing'
 import { describe, expect, it } from 'vitest'
 import { ConfirmationStore } from './confirmation.js'
 import { createMcpServer } from './server.js'

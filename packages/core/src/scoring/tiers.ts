@@ -1,9 +1,9 @@
-import type { DecisionTier } from '@freemium-guard/shared'
-import { TIER_THRESHOLDS } from '@freemium-guard/shared'
+import type { DecisionTier } from '@tierguard/shared'
+import { TIER_THRESHOLDS } from '@tierguard/shared'
 
 /**
  * Map a numeric risk score (0-100) to a decision tier.
- * Thresholds are sourced from @freemium-guard/shared constants.
+ * Thresholds are sourced from @tierguard/shared constants.
  */
 export function scoreToTier(score: number): DecisionTier {
   if (score >= TIER_THRESHOLDS.DENY_MIN) return 'deny'

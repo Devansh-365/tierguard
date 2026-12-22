@@ -1,11 +1,11 @@
 ---
 title: Self-hosting and Postgres Notes
-description: Running freemium-guard in production with Postgres and PgBouncer.
+description: Running tierguard in production with Postgres and PgBouncer.
 ---
 
 ## Database requirements
 
-freemium-guard requires Postgres 14 or later. It uses:
+tierguard requires Postgres 14 or later. It uses:
 
 - Advisory locks (`pg_try_advisory_xact_lock`) for concurrent safety
 - `SELECT ... FOR UPDATE SKIP LOCKED` for the queue worker
@@ -16,20 +16,20 @@ freemium-guard requires Postgres 14 or later. It uses:
 ## Running migrations
 
 ```bash
-npx freemium-guard migrate --url postgres://...
+npx tierguard migrate --url postgres://...
 ```
 
 Or use the programmatic API:
 
 ```ts
-import { migrate } from '@freemium-guard/db-postgres'
+import { migrate } from '@tierguard/db-postgres'
 
 await migrate(process.env.DATABASE_URL!)
 ```
 
 ## PgBouncer
 
-freemium-guard uses session-level advisory locks and prepared statements. PgBouncer must run
+tierguard uses session-level advisory locks and prepared statements. PgBouncer must run
 in **session mode**, not transaction mode. Transaction mode will cause lock failures.
 
 If you use a PgBouncer connection string as `DATABASE_URL`, set pool mode to session:
@@ -45,7 +45,7 @@ accepts a `Pool` from `pg`:
 
 ```ts
 import { Pool } from 'pg'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -57,15 +57,15 @@ const db = createPostgresDatabase(pool)
 
 ## Schema prefix
 
-By default, freemium-guard uses a `freemium_guard` schema (`freemium_guard.accounts`, etc.).
+By default, tierguard uses a `tierguard` schema (`tierguard.accounts`, etc.).
 If `CREATE SCHEMA` fails (managed databases that restrict schema creation), it falls back to
-table-name prefixes (`fg_accounts`, `fg_signals`, etc.).
+table-name prefixes (`tg_accounts`, `tg_signals`, etc.).
 
 The init wizard detects which approach to use automatically.
 
 ## Postgres-compatible databases
 
-freemium-guard has been tested with:
+tierguard has been tested with:
 
 - Postgres 14, 15, 16, 17
 - Supabase (Postgres 15)
@@ -79,15 +79,15 @@ request, adding 10-50 ms. For deployments processing more than 1,000 sign-ups pe
 enable two-phase mode to defer scoring to a queue worker:
 
 ```ts
-createFreemiumGuard({
+createTierguard({
   config: {
     twoPhase: true,
     // ...
   },
   db,
-  queue, // from @freemium-guard/queue
+  queue, // from @tierguard/queue
 })
 ```
 
-Two-phase mode requires the `@freemium-guard/queue` package and a queue backend
+Two-phase mode requires the `@tierguard/queue` package and a queue backend
 (Postgres FOR UPDATE SKIP LOCKED, Vercel Queues, BullMQ, or Inngest).

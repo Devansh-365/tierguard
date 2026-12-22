@@ -1,9 +1,9 @@
 ---
 title: MCP Server Setup
-description: Set up the freemium-guard MCP server for Claude Code, Codex, Cursor, and Claude Desktop.
+description: Set up the tierguard MCP server for Claude Code, Codex, Cursor, and Claude Desktop.
 ---
 
-The freemium-guard MCP server gives your coding agent tools to inspect decisions, accounts,
+The tierguard MCP server gives your coding agent tools to inspect decisions, accounts,
 clusters, and grants. Write tools (approve, ban, split cluster) are gated behind a separate
 scope and require human confirmation.
 
@@ -18,22 +18,22 @@ Add to `.claude/settings.json`:
 ```json
 {
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "command": "npx",
-      "args": ["@freemium-guard/mcp"],
+      "args": ["@tierguard/mcp"],
       "env": {
         "DATABASE_URL": "postgres://user:pass@localhost:5432/mydb",
-        "FG_MCP_SCOPES": "read"
+        "TIERGUARD_MCP_SCOPES": "read"
       }
     }
   }
 }
 ```
 
-For write tools (approve, ban, split), add `"write"` to `FG_MCP_SCOPES`:
+For write tools (approve, ban, split), add `"write"` to `TIERGUARD_MCP_SCOPES`:
 
 ```json
-"FG_MCP_SCOPES": "read,write"
+"TIERGUARD_MCP_SCOPES": "read,write"
 ```
 
 Write tools show a confirmation prompt before executing.
@@ -44,12 +44,12 @@ In Cursor Settings, go to **MCP** and add:
 
 ```json
 {
-  "freemium-guard": {
+  "tierguard": {
     "command": "npx",
-    "args": ["@freemium-guard/mcp"],
+    "args": ["@tierguard/mcp"],
     "env": {
       "DATABASE_URL": "postgres://user:pass@localhost:5432/mydb",
-      "FG_MCP_SCOPES": "read"
+      "TIERGUARD_MCP_SCOPES": "read"
     }
   }
 }
@@ -62,12 +62,12 @@ Add to your Codex config:
 ```json
 {
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "command": "npx",
-      "args": ["@freemium-guard/mcp"],
+      "args": ["@tierguard/mcp"],
       "env": {
         "DATABASE_URL": "...",
-        "FG_MCP_SCOPES": "read"
+        "TIERGUARD_MCP_SCOPES": "read"
       }
     }
   }
@@ -81,12 +81,12 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 ```json
 {
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "command": "npx",
-      "args": ["@freemium-guard/mcp"],
+      "args": ["@tierguard/mcp"],
       "env": {
         "DATABASE_URL": "postgres://user:pass@localhost:5432/mydb",
-        "FG_MCP_SCOPES": "read"
+        "TIERGUARD_MCP_SCOPES": "read"
       }
     }
   }
@@ -125,9 +125,9 @@ access. Add it to Claude Code for context-aware docs lookup:
 ```json
 {
   "mcpServers": {
-    "freemium-guard-docs": {
+    "tierguard-docs": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://freemium-guard.dev/mcp"]
+      "args": ["-y", "mcp-remote", "https://tierguard.dev/mcp"]
     }
   }
 }

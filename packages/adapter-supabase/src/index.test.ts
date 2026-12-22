@@ -1,13 +1,13 @@
 import { createHmac } from 'node:crypto'
-import { createFreemiumGuard } from '@freemium-guard/core'
-import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@freemium-guard/shared'
-import { createHasher, resolveConfig } from '@freemium-guard/shared'
+import { createTierguard } from '@tierguard/core'
+import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@tierguard/shared'
+import { createHasher, resolveConfig } from '@tierguard/shared'
 import {
   adapterTestSuite,
   createInMemoryDatabase,
   MAGIC_APP_ID,
   TEST_HMAC_SECRET,
-} from '@freemium-guard/shared/testing'
+} from '@tierguard/shared/testing'
 import { describe, expect, it } from 'vitest'
 import { createSupabaseAdapter, verifyStandardWebhookSignature } from './index.js'
 
@@ -38,7 +38,7 @@ function makeTestGuard() {
     mode: 'shadow',
   })
   const hasher = createHasher(TEST_HMAC_SECRET)
-  return createFreemiumGuard({ config, db, creditPolicy: testCreditPolicy, hasher })
+  return createTierguard({ config, db, creditPolicy: testCreditPolicy, hasher })
 }
 
 /** Generate a valid Standard Webhooks signature for testing. */

@@ -1,7 +1,7 @@
 /**
- * @freemium-guard/adapter-better-auth
+ * @tierguard/adapter-better-auth
  *
- * Better Auth server and client plugins for freemium-guard.
+ * Better Auth server and client plugins for tierguard.
  *
  * Quick start (3 steps):
  *
@@ -9,11 +9,11 @@
  * ```ts
  * // auth.ts
  * import { betterAuth } from 'better-auth'
- * import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+ * import { tierguard } from '@tierguard/adapter-better-auth'
  * import { db } from './db'  // your DatabasePort implementation
  *
  * export const auth = betterAuth({
- *   plugins: [freemiumGuard({ db })],
+ *   plugins: [tierguard({ db })],
  * })
  * ```
  *
@@ -21,10 +21,10 @@
  * ```ts
  * // auth-client.ts
  * import { createAuthClient } from 'better-auth/client'
- * import { freemiumGuardClient } from '@freemium-guard/adapter-better-auth'
+ * import { tierguardClient } from '@tierguard/adapter-better-auth'
  *
  * export const authClient = createAuthClient({
- *   plugins: [freemiumGuardClient()],
+ *   plugins: [tierguardClient()],
  * })
  * ```
  *
@@ -33,7 +33,7 @@
  * To switch to enforce mode, set mode: 'enforce' and deploy.
  */
 
-export type { FgSignupPayload, FreemiumGuardClientOptions } from './client-plugin.js'
-export { freemiumGuardClient } from './client-plugin.js'
-export type { FreemiumGuardPluginOptions } from './server-plugin.js'
-export { createBetterAuthAdapter, DEVICE_COOKIE_NAME, freemiumGuard } from './server-plugin.js'
+export type { TgSignupPayload, TierguardClientOptions } from './client-plugin.js'
+export { tierguardClient } from './client-plugin.js'
+export type { TierguardPluginOptions } from './server-plugin.js'
+export { createBetterAuthAdapter, DEVICE_COOKIE_NAME, tierguard } from './server-plugin.js'

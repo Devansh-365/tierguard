@@ -1,6 +1,6 @@
-import type { FreemiumGuardInstance } from '@freemium-guard/core'
-import { releaseDueGrants, runClawbacks } from '@freemium-guard/credit-policy'
-import type { CreditPolicyEngine, DatabasePort } from '@freemium-guard/shared'
+import type { TierguardInstance } from '@tierguard/core'
+import { releaseDueGrants, runClawbacks } from '@tierguard/credit-policy'
+import type { CreditPolicyEngine, DatabasePort } from '@tierguard/shared'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { internalError, validationError } from '../error.js'
 import { SweepBodySchema } from '../schemas.js'
@@ -9,7 +9,7 @@ export function registerSweepRoute(
   app: Hono,
   db: DatabasePort,
   _creditPolicy: CreditPolicyEngine,
-  fg: FreemiumGuardInstance,
+  tg: TierguardInstance,
   writeAuth: MiddlewareHandler,
 ): void {
   /**
@@ -32,7 +32,7 @@ export function registerSweepRoute(
       const [releaseResult, clawbackResult, recheckedCount] = await Promise.all([
         releaseDueGrants({ db, appId }),
         runClawbacks({ db, appId }),
-        fg.recheckMerges(),
+        tg.recheckMerges(),
       ])
 
       return c.json({

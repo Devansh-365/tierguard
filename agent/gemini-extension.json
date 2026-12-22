@@ -1,18 +1,18 @@
 {
-  "name": "freemium-guard",
+  "name": "tierguard",
   "version": "0.1.0",
-  "description": "Stop free trial abuse and credit farming with a self-hosted, Postgres-backed library. Adds project context and the freemium-guard MCP server.",
+  "description": "Stop free trial abuse and credit farming with a self-hosted, Postgres-backed library. Adds project context and the tierguard MCP server.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "command": "npx",
-      "args": ["-y", "--package=@freemium-guard/mcp", "freemium-guard-mcp", "--scopes", "read"]
+      "args": ["-y", "--package=@tierguard/mcp", "tierguard-mcp", "--scopes", "read"]
     }
   },
   "settings": [
     {
       "name": "Database URL",
-      "description": "Postgres connection string for the database where freemium-guard stores its tables.",
+      "description": "Postgres connection string for the database where tierguard stores its tables.",
       "envVar": "DATABASE_URL",
       "sensitive": true
     }

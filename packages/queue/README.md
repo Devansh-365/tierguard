@@ -1,18 +1,18 @@
-# @freemium-guard/queue
+# @tierguard/queue
 
-Async job queue for freemium-guard. Only needed when `twoPhase: true`.
+Async job queue for tierguard. Only needed when `twoPhase: true`.
 
 The default implementation uses Postgres `FOR UPDATE SKIP LOCKED` via `DatabasePort` (no extra infrastructure). Adapters for Vercel Queues, BullMQ, and Inngest accept user-provided clients with no additional dependencies.
 
 ## When to use this package
 
-By default, freemium-guard evaluates signups synchronously in a single phase. This package is only needed when you opt into two-phase evaluation:
+By default, tierguard evaluates signups synchronously in a single phase. This package is only needed when you opt into two-phase evaluation:
 
 ```ts
-import { defineConfig } from '@freemium-guard/shared'
+import { defineConfig } from '@tierguard/shared'
 
 export default defineConfig({
-  hmacSecret: process.env.FG_HMAC_SECRET!,
+  hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
   twoPhase: true, // enables async enrichment
 })
 ```
@@ -22,8 +22,8 @@ With `twoPhase: true`, Phase 1 runs synchronously (hard signals only, fast path)
 ## Default Postgres queue
 
 ```ts
-import { PostgresQueue } from '@freemium-guard/queue'
-import { createDb } from '@freemium-guard/db-postgres'
+import { PostgresQueue } from '@tierguard/queue'
+import { createDb } from '@tierguard/db-postgres'
 
 const db = createDb(process.env.DATABASE_URL!)
 
@@ -33,7 +33,7 @@ const queue = new PostgresQueue({
   config: { pollIntervalMs: 5000, batchSize: 10, maxAttempts: 3 },
   handlers: {
     enrich_signals: async (job) => {
-      await runPhase2(job.payload) // injected from @freemium-guard/core
+      await runPhase2(job.payload) // injected from @tierguard/core
     },
   },
 })
@@ -77,10 +77,10 @@ Failed jobs are retried with exponential backoff and 10% jitter:
 - Attempt 2 fails: retry after ~2s
 - Attempt 3 fails (maxAttempts=3): job moves to `dead` status
 
-Dead jobs have `status: 'dead'` in `fg_async_jobs`. Inspect them with the CLI:
+Dead jobs have `status: 'dead'` in `tg_async_jobs`. Inspect them with the CLI:
 
 ```sh
-fg jobs --status dead
+tg jobs --status dead
 ```
 
 ### Graceful shutdown
@@ -111,12 +111,12 @@ export const GET = async () => {
 ### Vercel Queues
 
 ```ts
-import { VercelQueueAdapter } from '@freemium-guard/queue'
+import { VercelQueueAdapter } from '@tierguard/queue'
 import { QueueClient } from '@vercel/functions'
 
 const adapter = new VercelQueueAdapter({
   client: new QueueClient(),
-  queueUrl: process.env.FREEMIUM_GUARD_QUEUE_URL!,
+  queueUrl: process.env.TIERGUARD_QUEUE_URL!,
 })
 
 // Enqueue from your auth handler:
@@ -133,16 +133,16 @@ export const POST = adapter.createHandler({
 ### BullMQ
 
 ```ts
-import { BullMQAdapter } from '@freemium-guard/queue'
+import { BullMQAdapter } from '@tierguard/queue'
 import { Queue, Worker } from 'bullmq'
 
-const q = new Queue('freemium-guard', { connection: redis })
+const q = new Queue('tierguard', { connection: redis })
 const adapter = new BullMQAdapter({ queue: q })
 
 await adapter.enqueue({ appId: 'default', jobType: 'enrich_signals', payload: { accountId } })
 
 new Worker(
-  'freemium-guard',
+  'tierguard',
   async (job) => {
     if (job.name === 'enrich_signals') {
       await runPhase2(job.data.payload)
@@ -155,7 +155,7 @@ new Worker(
 ### Inngest
 
 ```ts
-import { InngestAdapter } from '@freemium-guard/queue'
+import { InngestAdapter } from '@tierguard/queue'
 import { Inngest } from 'inngest'
 
 const inngest = new Inngest({ id: 'my-app' })
@@ -164,7 +164,7 @@ const adapter = new InngestAdapter({ client: inngest })
 await adapter.enqueue({ appId: 'default', jobType: 'enrich_signals', payload: { accountId } })
 
 export const enrichSignals = inngest.createFunction(
-  { id: 'fg-enrich-signals' },
+  { id: 'tg-enrich-signals' },
   { event: adapter.eventName('enrich_signals') },
   async ({ event }) => {
     await runPhase2(event.data.payload)
@@ -174,7 +174,7 @@ export const enrichSignals = inngest.createFunction(
 
 ## Handler injection
 
-The queue package does not import `@freemium-guard/core`. The `runPhase2` function is always injected by the caller. This keeps the queue package a thin infrastructure layer with no business logic dependency.
+The queue package does not import `@tierguard/core`. The `runPhase2` function is always injected by the caller. This keeps the queue package a thin infrastructure layer with no business logic dependency.
 
 ## Concurrent safety
 

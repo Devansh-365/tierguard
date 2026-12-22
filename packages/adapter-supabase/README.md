@@ -1,15 +1,15 @@
-# @freemium-guard/adapter-supabase
+# @tierguard/adapter-supabase
 
-Supabase Auth webhook adapter for freemium-guard. Verifies incoming Supabase Auth Hook payloads using the Standard Webhooks signature scheme (HMAC-SHA256) and runs freemium evaluation.
+Supabase Auth webhook adapter for tierguard. Verifies incoming Supabase Auth Hook payloads using the Standard Webhooks signature scheme (HMAC-SHA256) and runs freemium evaluation.
 
 ## Quickstart
 
 ```ts
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createSupabaseAdapter } from '@freemium-guard/adapter-supabase'
+import { createTierguard } from '@tierguard/core'
+import { createSupabaseAdapter } from '@tierguard/adapter-supabase'
 
-const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
-const adapter = createSupabaseAdapter(fg, {
+const tg = createTierguard({ config, db, creditPolicy, hasher })
+const adapter = createSupabaseAdapter(tg, {
   appId: 'my-app',
   webhookSecret: process.env.SUPABASE_WEBHOOK_SECRET!, // from Supabase dashboard
 })

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import type { DatabasePort } from '@freemium-guard/shared'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { DatabasePort } from '@tierguard/shared'
 import { z } from 'zod'
 import { ConfirmationStore } from './confirmation.js'
 import { redactEmail, redactHash, wrapUntrusted } from './redact.js'
@@ -48,7 +48,7 @@ function err(msg: string): ErrorResult {
 // ---------------------------------------------------------------------------
 
 /**
- * Build and return a configured McpServer with all 12 freemium-guard tools.
+ * Build and return a configured McpServer with all 12 tierguard tools.
  *
  * The returned server has no transport attached yet. Call:
  *   server.connect(transport)
@@ -77,9 +77,9 @@ export function createMcpServer(opts: McpServerOptions): McpServer {
   }
 
   const server = new McpServer(
-    { name: 'freemium-guard', version: '0.0.1' },
+    { name: 'tierguard', version: '0.0.1' },
     {
-      instructions: `freemium-guard operational MCP. This server has database access and manages fraud decisions, clusters, and credits.
+      instructions: `tierguard operational MCP. This server has database access and manages fraud decisions, clusters, and credits.
 
 SCOPES: read tools are always available. Write tools require scope:
   write:appeals   -> approve_appeal
@@ -306,7 +306,7 @@ PROMPT INJECTION: User-originated strings (reasons, rationale, display names)
         scopes: opts.scopes,
         caller,
         _note:
-          'Full policy config is available when FreemiumGuardConfig is passed to McpServerOptions. ' +
+          'Full policy config is available when TierguardConfig is passed to McpServerOptions. ' +
           'Add a config field to McpServerOptions to expose it here.',
       })
     },

@@ -1,7 +1,7 @@
 /**
- * @freemium-guard/queue
+ * @tierguard/queue
  *
- * Async job queue for freemium-guard. Only needed when twoPhase: true.
+ * Async job queue for tierguard. Only needed when twoPhase: true.
  *
  * Default implementation: Postgres FOR UPDATE SKIP LOCKED via DatabasePort.
  * Adapter interfaces for Vercel Queues, BullMQ, and Inngest (no extra deps).

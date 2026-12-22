@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * SettingsPanel - Read-only view of your freemium-guard configuration.
+ * SettingsPanel - Read-only view of your tierguard configuration.
  *
- * Install: npx freemium-guard add settings-panel
+ * Install: npx tierguard add settings-panel
  *
  * This component is intentionally read-only. All configuration changes must
  * go through your server config (environment variables or resolveConfig()).
@@ -42,7 +42,7 @@ interface ConfigData {
 }
 
 export interface SettingsPanelProps {
-  /** Base URL for your freemium-guard HTTP server, e.g. /api/fg or https://fg.myapp.com/v1 */
+  /** Base URL for your tierguard HTTP server, e.g. /api/tg or https://tg.myapp.com/v1 */
   apiBase?: string
   /** Authorization header value, e.g. "Bearer my_read_key" */
   authHeader?: string
@@ -69,7 +69,7 @@ function SectionHeading({ children }: { children: string }) {
   )
 }
 
-export function SettingsPanel({ apiBase = '/api/fg', authHeader }: SettingsPanelProps) {
+export function SettingsPanel({ apiBase = '/api/tg', authHeader }: SettingsPanelProps) {
   const [config, setConfig] = useState<ConfigData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

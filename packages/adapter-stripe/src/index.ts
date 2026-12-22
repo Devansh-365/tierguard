@@ -1,7 +1,7 @@
 /**
- * @freemium-guard/adapter-stripe
+ * @tierguard/adapter-stripe
  *
- * Stripe card signals for freemium-guard.
+ * Stripe card signals for tierguard.
  *
  * Exports:
  *   StripeSignalSource             - card.fingerprint + BIN/last4/expiry + billing postal

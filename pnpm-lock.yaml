@@ -75,24 +75,24 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.4
         version: 0.6.4
-      '@freemium-guard/browser-sdk':
-        specifier: workspace:*
-        version: link:../../packages/browser-sdk
-      '@freemium-guard/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@freemium-guard/credit-policy':
-        specifier: workspace:*
-        version: link:../../packages/credit-policy
-      '@freemium-guard/db-postgres':
-        specifier: workspace:*
-        version: link:../../packages/db-postgres
-      '@freemium-guard/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tierguard/browser-sdk':
+        specifier: workspace:*
+        version: link:../../packages/browser-sdk
+      '@tierguard/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tierguard/credit-policy':
+        specifier: workspace:*
+        version: link:../../packages/credit-policy
+      '@tierguard/db-postgres':
+        specifier: workspace:*
+        version: link:../../packages/db-postgres
+      '@tierguard/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       geist:
         specifier: ^1.10.0
         version: 1.10.0(next@16.5.3(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -127,10 +127,10 @@ importers:
 
   packages/adapter-authjs:
     dependencies:
-      '@freemium-guard/core':
+      '@tierguard/core':
         specifier: workspace:*
         version: link:../core
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -140,13 +140,13 @@ importers:
 
   packages/adapter-better-auth:
     dependencies:
-      '@freemium-guard/core':
+      '@tierguard/core':
         specifier: workspace:*
         version: link:../core
-      '@freemium-guard/credit-policy':
+      '@tierguard/credit-policy':
         specifier: workspace:*
         version: link:../credit-policy
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -156,10 +156,10 @@ importers:
 
   packages/adapter-clerk:
     dependencies:
-      '@freemium-guard/core':
+      '@tierguard/core':
         specifier: workspace:*
         version: link:../core
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
       svix:
@@ -168,13 +168,13 @@ importers:
 
   packages/adapter-express:
     dependencies:
-      '@freemium-guard/core':
+      '@tierguard/core':
         specifier: workspace:*
         version: link:../core
-      '@freemium-guard/credit-policy':
+      '@tierguard/credit-policy':
         specifier: workspace:*
         version: link:../credit-policy
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -190,25 +190,25 @@ importers:
 
   packages/adapter-otp:
     dependencies:
-      '@freemium-guard/credit-policy':
+      '@tierguard/credit-policy':
         specifier: workspace:*
         version: link:../credit-policy
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/adapter-razorpay:
     dependencies:
-      '@freemium-guard/credit-policy':
+      '@tierguard/credit-policy':
         specifier: workspace:*
         version: link:../credit-policy
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/adapter-stripe:
     dependencies:
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -218,16 +218,16 @@ importers:
 
   packages/adapter-supabase:
     dependencies:
-      '@freemium-guard/core':
+      '@tierguard/core':
         specifier: workspace:*
         version: link:../core
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/browser-sdk:
     dependencies:
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -240,7 +240,7 @@ importers:
       '@fingerprintjs/botd':
         specifier: ^2.0.0
         version: 2.0.0
-      '@freemium-guard/browser-sdk':
+      '@tierguard/browser-sdk':
         specifier: workspace:*
         version: link:../browser-sdk
     devDependencies:
@@ -253,16 +253,16 @@ importers:
       '@clack/prompts':
         specifier: ^1.9.0
         version: 1.9.0
-      '@freemium-guard/core':
+      '@tierguard/core':
         specifier: workspace:*
         version: link:../core
-      '@freemium-guard/credit-policy':
+      '@tierguard/credit-policy':
         specifier: workspace:*
         version: link:../credit-policy
-      '@freemium-guard/db-postgres':
+      '@tierguard/db-postgres':
         specifier: workspace:*
         version: link:../db-postgres
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
       commander:
@@ -290,13 +290,13 @@ importers:
 
   packages/core:
     dependencies:
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/credit-policy:
     dependencies:
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
       zod:
@@ -308,7 +308,7 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.4
         version: 0.6.4
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
       postgres:
@@ -317,39 +317,39 @@ importers:
 
   packages/integration-tests:
     dependencies:
-      '@freemium-guard/core':
+      '@tierguard/core':
         specifier: workspace:*
         version: link:../core
-      '@freemium-guard/credit-policy':
+      '@tierguard/credit-policy':
         specifier: workspace:*
         version: link:../credit-policy
-      '@freemium-guard/db-postgres':
+      '@tierguard/db-postgres':
         specifier: workspace:*
         version: link:../db-postgres
-      '@freemium-guard/queue':
+      '@tierguard/queue':
         specifier: workspace:*
         version: link:../queue
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/mcp:
     dependencies:
-      '@freemium-guard/core':
-        specifier: workspace:*
-        version: link:../core
-      '@freemium-guard/credit-policy':
-        specifier: workspace:*
-        version: link:../credit-policy
-      '@freemium-guard/db-postgres':
-        specifier: workspace:*
-        version: link:../db-postgres
-      '@freemium-guard/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(zod@4.6.7)
+      '@tierguard/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tierguard/credit-policy':
+        specifier: workspace:*
+        version: link:../credit-policy
+      '@tierguard/db-postgres':
+        specifier: workspace:*
+        version: link:../db-postgres
+      '@tierguard/shared':
+        specifier: workspace:*
+        version: link:../shared
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -359,27 +359,27 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.4
         version: 0.6.4
-      '@freemium-guard/shared':
+      '@tierguard/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/server:
     dependencies:
-      '@freemium-guard/core':
-        specifier: workspace:*
-        version: link:../core
-      '@freemium-guard/credit-policy':
-        specifier: workspace:*
-        version: link:../credit-policy
-      '@freemium-guard/db-postgres':
-        specifier: workspace:*
-        version: link:../db-postgres
-      '@freemium-guard/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@hono/node-server':
         specifier: ^2.1.13
         version: 2.1.13(hono@5.0.4)
+      '@tierguard/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tierguard/credit-policy':
+        specifier: workspace:*
+        version: link:../credit-policy
+      '@tierguard/db-postgres':
+        specifier: workspace:*
+        version: link:../db-postgres
+      '@tierguard/shared':
+        specifier: workspace:*
+        version: link:../shared
       hono:
         specifier: ^5.0.4
         version: 5.0.4

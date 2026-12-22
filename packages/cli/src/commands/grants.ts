@@ -1,5 +1,5 @@
 /**
- * fg grants list|unfreeze
+ * tg grants list|unfreeze
  */
 
 import { openDb } from '../db.js'
@@ -27,7 +27,7 @@ export async function runGrantsList(opts: GrantsListOptions): Promise<void> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
   const appId = opts.appId ?? 'default'
 
-  if (!opts.json) header(ctx, 'fg grants list')
+  if (!opts.json) header(ctx, 'tg grants list')
 
   if (!opts.accountId) {
     fail(ctx, 'Pass --account <account_id> to list grants for a specific account')
@@ -72,7 +72,7 @@ export async function runGrantsList(opts: GrantsListOptions): Promise<void> {
 export async function runGrantUnfreeze(opts: GrantUnfreezeOptions): Promise<void> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
 
-  if (!opts.json) header(ctx, `fg grants unfreeze ${opts.grantId}`)
+  if (!opts.json) header(ctx, `tg grants unfreeze ${opts.grantId}`)
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 

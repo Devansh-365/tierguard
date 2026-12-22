@@ -20,7 +20,7 @@
  * API verification status: Confirmed against MSG91 OTP API v5 docs.
  * @see https://msg91.com/help/otp
  */
-import type { OtpProvider, OtpSendResult, OtpVerifyResult } from '@freemium-guard/shared'
+import type { OtpProvider, OtpSendResult, OtpVerifyResult } from '@tierguard/shared'
 
 const BASE_URL = 'https://control.msg91.com/api/v5'
 

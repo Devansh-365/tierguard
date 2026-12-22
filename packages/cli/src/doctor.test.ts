@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { runDoctor } from './commands/doctor.js'
 
-describe('fg doctor --pglite', () => {
-  it('passes HMAC key check when FG_HMAC_SECRET is set', async () => {
-    const saved = process.env['FG_HMAC_SECRET']
-    process.env['FG_HMAC_SECRET'] = 'a'.repeat(64)
+describe('tg doctor --pglite', () => {
+  it('passes HMAC key check when TIERGUARD_HMAC_SECRET is set', async () => {
+    const saved = process.env['TIERGUARD_HMAC_SECRET']
+    process.env['TIERGUARD_HMAC_SECRET'] = 'a'.repeat(64)
 
     try {
       const result = await runDoctor({ pglite: true, json: true })
@@ -13,23 +13,23 @@ describe('fg doctor --pglite', () => {
       expect(hmacCheck?.status).toBe('ok')
     } finally {
       if (saved !== undefined) {
-        process.env['FG_HMAC_SECRET'] = saved
+        process.env['TIERGUARD_HMAC_SECRET'] = saved
       } else {
-        delete process.env['FG_HMAC_SECRET']
+        delete process.env['TIERGUARD_HMAC_SECRET']
       }
     }
   })
 
   it('fails HMAC key check when secret is absent', async () => {
-    const saved = process.env['FG_HMAC_SECRET']
-    delete process.env['FG_HMAC_SECRET']
+    const saved = process.env['TIERGUARD_HMAC_SECRET']
+    delete process.env['TIERGUARD_HMAC_SECRET']
 
     try {
       const result = await runDoctor({ pglite: true, json: true })
       const hmacCheck = result.checks.find((c) => c.name === 'hmac-key')
       expect(hmacCheck?.status).toBe('fail')
     } finally {
-      if (saved !== undefined) process.env['FG_HMAC_SECRET'] = saved
+      if (saved !== undefined) process.env['TIERGUARD_HMAC_SECRET'] = saved
     }
   })
 
@@ -40,8 +40,8 @@ describe('fg doctor --pglite', () => {
   })
 
   it('runs magic email evaluate against PGlite', async () => {
-    const saved = process.env['FG_HMAC_SECRET']
-    process.env['FG_HMAC_SECRET'] = 'b'.repeat(64)
+    const saved = process.env['TIERGUARD_HMAC_SECRET']
+    process.env['TIERGUARD_HMAC_SECRET'] = 'b'.repeat(64)
 
     try {
       const result = await runDoctor({ pglite: true, json: true })
@@ -51,9 +51,9 @@ describe('fg doctor --pglite', () => {
       expect(['ok', 'fail', 'skip']).toContain(magicCheck?.status)
     } finally {
       if (saved !== undefined) {
-        process.env['FG_HMAC_SECRET'] = saved
+        process.env['TIERGUARD_HMAC_SECRET'] = saved
       } else {
-        delete process.env['FG_HMAC_SECRET']
+        delete process.env['TIERGUARD_HMAC_SECRET']
       }
     }
   })

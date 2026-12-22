@@ -1,14 +1,14 @@
 /**
- * @freemium-guard/adapter-express
+ * @tierguard/adapter-express
  *
- * Express middleware and Fastify plugin for freemium-guard.
+ * Express middleware and Fastify plugin for tierguard.
  *
  * Provides guardMiddleware for Express AI routes and a Fastify plugin that
- * call guard() from @freemium-guard/credit-policy before each request.
+ * call guard() from @tierguard/credit-policy before each request.
  */
 
-import type { FreemiumGuardInstance } from '@freemium-guard/core'
-import { guard } from '@freemium-guard/credit-policy'
+import type { TierguardInstance } from '@tierguard/core'
+import { guard } from '@tierguard/credit-policy'
 import type {
   AdapterOptions,
   AuthAdapterContract,
@@ -17,7 +17,7 @@ import type {
   EvaluateInput,
   GuardResult,
   SignalSourceContext,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import type { NextFunction, Request, Response } from 'express'
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from 'fastify'
 
@@ -29,7 +29,7 @@ import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyReques
 export interface GuardMiddlewareOptions {
   /** DatabasePort implementation used to call guard(). Required. */
   db: DatabasePort
-  /** Freemium-guard app ID. Default: 'default'. */
+  /** Tierguard app ID. Default: 'default'. */
   appId?: string
   /** Operating mode. Default: 'enforce'. Shadow mode logs but always passes. */
   mode?: 'shadow' | 'enforce'
@@ -65,7 +65,7 @@ export type GuardedRequest = Request & { guardResult?: GuardResult }
  *
  * @example
  * ```ts
- * import { guardMiddleware } from '@freemium-guard/adapter-express'
+ * import { guardMiddleware } from '@tierguard/adapter-express'
  *
  * router.post('/generate',
  *   guardMiddleware({ db, getAccountId: (req) => req.user?.id }),
@@ -133,11 +133,11 @@ export function guardMiddleware(opts: GuardMiddlewareOptions) {
 // Fastify plugin
 // ---------------------------------------------------------------------------
 
-/** Options for fastifyFreemiumGuard. */
+/** Options for fastifyTierguard. */
 export interface FastifyGuardOptions extends FastifyPluginOptions {
   /** DatabasePort implementation used to call guard(). Required. */
   db: DatabasePort
-  /** Freemium-guard app ID. Default: 'default'. */
+  /** Tierguard app ID. Default: 'default'. */
   appId?: string
   /** Operating mode. Default: 'enforce'. */
   mode?: 'shadow' | 'enforce'
@@ -164,10 +164,10 @@ export type GuardedFastifyRequest = FastifyRequest & { guardResult?: GuardResult
  * @example
  * ```ts
  * import fastify from 'fastify'
- * import { fastifyFreemiumGuard } from '@freemium-guard/adapter-express'
+ * import { fastifyTierguard } from '@tierguard/adapter-express'
  *
  * const app = fastify()
- * await app.register(fastifyFreemiumGuard, {
+ * await app.register(fastifyTierguard, {
  *   db,
  *   getAccountId: (req) => (req.user as { id: string })?.id,
  * })
@@ -178,7 +178,7 @@ export type GuardedFastifyRequest = FastifyRequest & { guardResult?: GuardResult
  *   Fastify's plugin encapsulation if you only want to guard specific routes.
  * - Does NOT call recordSpend(). Do that after the AI call completes.
  */
-export async function fastifyFreemiumGuard(
+export async function fastifyTierguard(
   fastify: FastifyInstance,
   opts: FastifyGuardOptions,
 ): Promise<void> {
@@ -226,19 +226,19 @@ export interface ExpressAdapter extends AuthAdapterContract {}
  *
  * @example
  * ```ts
- * const fgAdapter = createExpressAdapter(fg, { appId: 'myapp' })
- * const decision = await fgAdapter.evaluate({ appId: 'myapp', externalId: userId, email })
+ * const tgAdapter = createExpressAdapter(tg, { appId: 'myapp' })
+ * const decision = await tgAdapter.evaluate({ appId: 'myapp', externalId: userId, email })
  * ```
  */
 export function createExpressAdapter(
-  fg: FreemiumGuardInstance,
+  tg: TierguardInstance,
   opts?: ExpressAdapterOptions,
 ): ExpressAdapter {
   const appId = opts?.appId ?? 'default'
 
   return {
     async evaluate(input: EvaluateInput): Promise<DecisionResponse> {
-      return fg.evaluate(input)
+      return tg.evaluate(input)
     },
 
     async buildContext(request: unknown): Promise<SignalSourceContext> {

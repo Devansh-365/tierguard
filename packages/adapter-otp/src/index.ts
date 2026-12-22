@@ -1,7 +1,7 @@
 /**
- * @freemium-guard/adapter-otp
+ * @tierguard/adapter-otp
  *
- * Phone OTP verification for freemium-guard step_up grants.
+ * Phone OTP verification for tierguard step_up grants.
  *
  * Exports:
  *   TwilioVerifyProvider      - Twilio Verify v2 REST (fetch, no SDK)

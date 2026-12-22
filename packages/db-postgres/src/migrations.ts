@@ -1,5 +1,5 @@
 /**
- * Raw SQL migration statements for the freemium_guard schema.
+ * Raw SQL migration statements for the tierguard schema.
  *
  * Each element is a single complete DDL or DML statement (no trailing semicolon).
  * Order matters: tables are created before their dependents.
@@ -10,16 +10,16 @@
 
 export const SCHEMA_STATEMENTS: readonly string[] = [
   // 1. Schema
-  `CREATE SCHEMA IF NOT EXISTS freemium_guard`,
+  `CREATE SCHEMA IF NOT EXISTS tierguard`,
 
   // 2. Own migrations tracking table (must be first)
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_migrations (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_migrations (
   version TEXT PRIMARY KEY,
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`,
 
   // 3. HMAC key rotation table
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_hmac_keys (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_hmac_keys (
   version SMALLINT PRIMARY KEY,
   secret_encrypted BYTEA NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -27,7 +27,7 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
 )`,
 
   // 4. Accounts
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_accounts (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_accounts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   external_id TEXT NOT NULL,
@@ -44,13 +44,13 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (app_id, external_id)
 )`,
-  `CREATE INDEX IF NOT EXISTS fg_accounts_email_idx
-  ON freemium_guard.fg_accounts (app_id, email_norm_hash)`,
-  `CREATE INDEX IF NOT EXISTS fg_accounts_cluster_idx
-  ON freemium_guard.fg_accounts (app_id, cluster_id)`,
+  `CREATE INDEX IF NOT EXISTS tg_accounts_email_idx
+  ON tierguard.tg_accounts (app_id, email_norm_hash)`,
+  `CREATE INDEX IF NOT EXISTS tg_accounts_cluster_idx
+  ON tierguard.tg_accounts (app_id, cluster_id)`,
 
   // 5. Clusters
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_clusters (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_clusters (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   member_count INT NOT NULL DEFAULT 1,
@@ -62,14 +62,14 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`,
-  `CREATE INDEX IF NOT EXISTS fg_clusters_status_idx
-  ON freemium_guard.fg_clusters (app_id, status)`,
+  `CREATE INDEX IF NOT EXISTS tg_clusters_status_idx
+  ON tierguard.tg_clusters (app_id, status)`,
 
   // 6. Signals (bipartite graph)
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_signals (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_signals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
-  account_id UUID NOT NULL REFERENCES freemium_guard.fg_accounts(id),
+  account_id UUID NOT NULL REFERENCES tierguard.tg_accounts(id),
   signal_type TEXT NOT NULL,
   value_hash TEXT NOT NULL,
   value_meta JSONB,
@@ -83,15 +83,15 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   seen_count INT NOT NULL DEFAULT 1,
   UNIQUE (app_id, signal_type, value_hash, account_id)
 )`,
-  `CREATE INDEX IF NOT EXISTS fg_signals_account_idx
-  ON freemium_guard.fg_signals (account_id)`,
-  `CREATE INDEX IF NOT EXISTS fg_signals_lookup_idx
-  ON freemium_guard.fg_signals (app_id, signal_type, value_hash)`,
-  `CREATE INDEX IF NOT EXISTS fg_signals_burst_idx
-  ON freemium_guard.fg_signals (app_id, signal_type, value_hash, first_seen)`,
+  `CREATE INDEX IF NOT EXISTS tg_signals_account_idx
+  ON tierguard.tg_signals (account_id)`,
+  `CREATE INDEX IF NOT EXISTS tg_signals_lookup_idx
+  ON tierguard.tg_signals (app_id, signal_type, value_hash)`,
+  `CREATE INDEX IF NOT EXISTS tg_signals_burst_idx
+  ON tierguard.tg_signals (app_id, signal_type, value_hash, first_seen)`,
 
   // 7. Merge log (CR2: 15-minute re-check tracking)
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_merge_log (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_merge_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   cluster_a UUID NOT NULL,
@@ -101,12 +101,12 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   merged_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   rechecked_at TIMESTAMPTZ
 )`,
-  `CREATE INDEX IF NOT EXISTS fg_merge_log_recheck_idx
-  ON freemium_guard.fg_merge_log (app_id, merged_at)
+  `CREATE INDEX IF NOT EXISTS tg_merge_log_recheck_idx
+  ON tierguard.tg_merge_log (app_id, merged_at)
   WHERE rechecked_at IS NULL`,
 
   // 8. Decisions (monthly partitioned)
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_decisions (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_decisions (
   id UUID DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   account_id UUID NOT NULL,
@@ -128,7 +128,7 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   // 9. Grants (credit ledger)
   //    CR4: unique index with COALESCE for Postgres 14+ compatibility
   //    (NULLS NOT DISTINCT requires Postgres 15+)
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_grants (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_grants (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   account_id UUID NOT NULL,
@@ -150,19 +150,19 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   decision_id UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS fg_grants_unique_key
-  ON freemium_guard.fg_grants (
+  `CREATE UNIQUE INDEX IF NOT EXISTS tg_grants_unique_key
+  ON tierguard.tg_grants (
     app_id, account_id, benefit_type,
     COALESCE(grant_period, ''),
     COALESCE(decision_id::text, '')
   )`,
-  `CREATE INDEX IF NOT EXISTS fg_grants_account_idx
-  ON freemium_guard.fg_grants (app_id, account_id)`,
-  `CREATE INDEX IF NOT EXISTS fg_grants_status_idx
-  ON freemium_guard.fg_grants (app_id, account_id, status)`,
+  `CREATE INDEX IF NOT EXISTS tg_grants_account_idx
+  ON tierguard.tg_grants (app_id, account_id)`,
+  `CREATE INDEX IF NOT EXISTS tg_grants_status_idx
+  ON tierguard.tg_grants (app_id, account_id, status)`,
 
   // 10. Appeals
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_appeals (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_appeals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   account_id UUID NOT NULL,
@@ -174,14 +174,14 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   reviewed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`,
-  `CREATE INDEX IF NOT EXISTS fg_appeals_grant_idx
-  ON freemium_guard.fg_appeals (grant_id)
+  `CREATE INDEX IF NOT EXISTS tg_appeals_grant_idx
+  ON tierguard.tg_appeals (grant_id)
   WHERE grant_id IS NOT NULL`,
-  `CREATE INDEX IF NOT EXISTS fg_appeals_account_idx
-  ON freemium_guard.fg_appeals (app_id, account_id)`,
+  `CREATE INDEX IF NOT EXISTS tg_appeals_account_idx
+  ON tierguard.tg_appeals (app_id, account_id)`,
 
   // 11. Challenge tokens
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_challenge_tokens (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_challenge_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   token TEXT NOT NULL UNIQUE,
@@ -189,12 +189,12 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   consumed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`,
-  `CREATE INDEX IF NOT EXISTS fg_challenge_tokens_expires_idx
-  ON freemium_guard.fg_challenge_tokens (expires_at)
+  `CREATE INDEX IF NOT EXISTS tg_challenge_tokens_expires_idx
+  ON tierguard.tg_challenge_tokens (expires_at)
   WHERE consumed_at IS NULL`,
 
   // 12. Async jobs queue (used only when twoPhase: true)
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_async_jobs (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_async_jobs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   app_id TEXT NOT NULL DEFAULT 'default',
   job_type TEXT NOT NULL,
@@ -208,12 +208,12 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   completed_at TIMESTAMPTZ
 )`,
-  `CREATE INDEX IF NOT EXISTS fg_async_jobs_queue_idx
-  ON freemium_guard.fg_async_jobs (status, locked_until)
+  `CREATE INDEX IF NOT EXISTS tg_async_jobs_queue_idx
+  ON tierguard.tg_async_jobs (status, locked_until)
   WHERE status IN ('pending', 'processing')`,
 
   // 13. MCP audit log
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_mcp_audit (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_mcp_audit (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tool_name TEXT NOT NULL,
   scope TEXT NOT NULL,
@@ -224,7 +224,7 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
 )`,
 
   // 14. Sweep lease (singleton row for pooler-safe sweep coordination)
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_sweep_lease (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_sweep_lease (
   id TEXT PRIMARY KEY DEFAULT 'singleton',
   owner TEXT,
   started_at TIMESTAMPTZ,
@@ -233,49 +233,49 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
 )`,
 
   // 15. Retention config
-  `CREATE TABLE IF NOT EXISTS freemium_guard.fg_retention_config (
+  `CREATE TABLE IF NOT EXISTS tierguard.tg_retention_config (
   app_id TEXT PRIMARY KEY,
   retention_days INT NOT NULL DEFAULT 365
 )`,
 
   // Record migration version
-  `INSERT INTO freemium_guard.fg_migrations (version)
+  `INSERT INTO tierguard.tg_migrations (version)
   VALUES ('001_initial')
   ON CONFLICT (version) DO NOTHING`,
 ]
 
 /**
- * Migration 002: add run_after column to fg_async_jobs.
+ * Migration 002: add run_after column to tg_async_jobs.
  *
  * run_after: earliest time a job may be dequeued.
  * NULL means immediately eligible (backward-compatible default).
  * The index allows efficient dequeue filtering across workers.
  */
 export const MIGRATION_002_STATEMENTS: readonly string[] = [
-  `ALTER TABLE freemium_guard.fg_async_jobs
+  `ALTER TABLE tierguard.tg_async_jobs
    ADD COLUMN IF NOT EXISTS run_after TIMESTAMPTZ`,
 
-  `CREATE INDEX IF NOT EXISTS fg_async_jobs_run_after_idx
-   ON freemium_guard.fg_async_jobs (run_after)
+  `CREATE INDEX IF NOT EXISTS tg_async_jobs_run_after_idx
+   ON tierguard.tg_async_jobs (run_after)
    WHERE status = 'pending' AND run_after IS NOT NULL`,
 
-  `INSERT INTO freemium_guard.fg_migrations (version)
+  `INSERT INTO tierguard.tg_migrations (version)
    VALUES ('002_job_run_after')
    ON CONFLICT (version) DO NOTHING`,
 ]
 
 /**
- * Migration 003: covering index on fg_grants for guard() / recordSpend().
+ * Migration 003: covering index on tg_grants for guard() / recordSpend().
  *
  * An index on (app_id, account_id, benefit_type, status) lets the
  * atomicDecrement UPDATE and the guard SELECT resolve the account+benefit
  * filter on the index alone without a filtered heap scan.
  */
 export const MIGRATION_003_STATEMENTS: readonly string[] = [
-  `CREATE INDEX IF NOT EXISTS fg_grants_guard_idx
-   ON freemium_guard.fg_grants (app_id, account_id, benefit_type, status)`,
+  `CREATE INDEX IF NOT EXISTS tg_grants_guard_idx
+   ON tierguard.tg_grants (app_id, account_id, benefit_type, status)`,
 
-  `INSERT INTO freemium_guard.fg_migrations (version)
+  `INSERT INTO tierguard.tg_migrations (version)
    VALUES ('003_grants_guard_idx')
    ON CONFLICT (version) DO NOTHING`,
 ]
@@ -286,14 +286,14 @@ export const MIGRATION_003_STATEMENTS: readonly string[] = [
  */
 export function partitionSql(year: number, month: number): string {
   const pad = (n: number): string => n.toString().padStart(2, '0')
-  const name = `fg_decisions_${year}_${pad(month)}`
+  const name = `tg_decisions_${year}_${pad(month)}`
   const start = `${year}-${pad(month)}-01`
   const nextMonth = month === 12 ? 1 : month + 1
   const nextYear = month === 12 ? year + 1 : year
   const end = `${nextYear}-${pad(nextMonth)}-01`
   return (
-    `CREATE TABLE IF NOT EXISTS freemium_guard.${name} ` +
-    `PARTITION OF freemium_guard.fg_decisions ` +
+    `CREATE TABLE IF NOT EXISTS tierguard.${name} ` +
+    `PARTITION OF tierguard.tg_decisions ` +
     `FOR VALUES FROM ('${start}') TO ('${end}')`
   )
 }

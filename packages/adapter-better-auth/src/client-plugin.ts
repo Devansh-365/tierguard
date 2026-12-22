@@ -5,7 +5,7 @@ import type { BetterAuthClientPlugin } from 'better-auth'
  * We duplicate the required fields here to avoid importing @better-fetch/fetch directly
  * (it is a transitive dep of better-auth, not a direct dep of this adapter).
  */
-interface FgBetterFetchPlugin {
+interface TgBetterFetchPlugin {
   id: string
   name: string
   init?: (
@@ -14,31 +14,31 @@ interface FgBetterFetchPlugin {
   ) => Promise<{ url: string; options?: Record<string, unknown> }>
 }
 
-/** Payload shape from @freemium-guard/browser-sdk's getSignupPayload(). */
-export interface FgSignupPayload {
+/** Payload shape from @tierguard/browser-sdk's getSignupPayload(). */
+export interface TgSignupPayload {
   fingerprintHash?: string | null
   challengeToken?: string | null
   components?: Record<string, unknown>
 }
 
-export interface FreemiumGuardClientOptions {
+export interface TierguardClientOptions {
   /**
    * Optional function that returns the browser SDK payload.
-   * Wire this up to `getSignupPayload` from @freemium-guard/browser-sdk.
+   * Wire this up to `getSignupPayload` from @tierguard/browser-sdk.
    *
    * Example:
    * ```ts
-   * import { getSignupPayload } from '@freemium-guard/browser-sdk'
-   * freemiumGuardClient({ getPayload: getSignupPayload })
+   * import { getSignupPayload } from '@tierguard/browser-sdk'
+   * tierguardClient({ getPayload: getSignupPayload })
    * ```
    *
    * When omitted, the client plugin is a no-op (no headers are added).
    */
-  getPayload?: () => Promise<FgSignupPayload | null>
+  getPayload?: () => Promise<TgSignupPayload | null>
 }
 
 /**
- * Better Auth client plugin for freemium-guard (WP7).
+ * Better Auth client plugin for tierguard (WP7).
  *
  * Intercepts sign-up fetch calls and injects browser SDK fingerprint
  * and challenge token headers so the server plugin can read them.
@@ -46,22 +46,20 @@ export interface FreemiumGuardClientOptions {
  * Usage:
  * ```ts
  * import { createAuthClient } from 'better-auth/client'
- * import { freemiumGuardClient } from '@freemium-guard/adapter-better-auth'
- * import { getSignupPayload } from '@freemium-guard/browser-sdk'
+ * import { tierguardClient } from '@tierguard/adapter-better-auth'
+ * import { getSignupPayload } from '@tierguard/browser-sdk'
  *
  * export const authClient = createAuthClient({
- *   plugins: [freemiumGuardClient({ getPayload: getSignupPayload })],
+ *   plugins: [tierguardClient({ getPayload: getSignupPayload })],
  * })
  * ```
  */
-export function freemiumGuardClient(
-  clientOptions?: FreemiumGuardClientOptions,
-): BetterAuthClientPlugin {
+export function tierguardClient(clientOptions?: TierguardClientOptions): BetterAuthClientPlugin {
   const getPayload = clientOptions?.getPayload
 
-  const fgFetchPlugin: FgBetterFetchPlugin = {
-    id: 'freemium-guard-headers',
-    name: 'Freemium Guard Headers',
+  const tgFetchPlugin: TgBetterFetchPlugin = {
+    id: 'tierguard-headers',
+    name: 'Tierguard Headers',
 
     async init(url: string, opts?: Record<string, unknown>) {
       // Only add headers on sign-up and social-callback paths
@@ -72,7 +70,7 @@ export function freemiumGuardClient(
 
       if (getPayload == null) return { url, options: opts }
 
-      let payload: FgSignupPayload | null = null
+      let payload: TgSignupPayload | null = null
       try {
         payload = await getPayload()
       } catch {
@@ -84,10 +82,10 @@ export function freemiumGuardClient(
 
       const extraHeaders: Record<string, string> = {}
       if (payload.fingerprintHash) {
-        extraHeaders['x-fg-fingerprint'] = payload.fingerprintHash
+        extraHeaders['x-tg-fingerprint'] = payload.fingerprintHash
       }
       if (payload.challengeToken) {
-        extraHeaders['x-fg-challenge'] = payload.challengeToken
+        extraHeaders['x-tg-challenge'] = payload.challengeToken
       }
 
       const existing = (opts as { headers?: unknown } | undefined)?.headers
@@ -108,9 +106,9 @@ export function freemiumGuardClient(
   }
 
   return {
-    id: 'freemiumGuardClient',
+    id: 'tierguardClient',
     // Cast through unknown: our plugin satisfies the runtime contract but
     // @better-fetch/fetch is a transitive dep not declared in this package.
-    fetchPlugins: [fgFetchPlugin] as unknown as BetterAuthClientPlugin['fetchPlugins'],
+    fetchPlugins: [tgFetchPlugin] as unknown as BetterAuthClientPlugin['fetchPlugins'],
   }
 }

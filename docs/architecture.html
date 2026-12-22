@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Freemium Guard architecture (plan v4)</title>
+<title>tierguard architecture (plan v4)</title>
 <style>
 :root{
   --bg:#f7f5f0; --paper:#fffdf9; --ink:#1d1c1a; --muted:#6b675f; --line:#e3dfd5;
@@ -131,7 +131,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
 </style>
 
 <header>
-  <div class="kicker">Freemium Guard · plan v4 (approved)</div>
+  <div class="kicker">tierguard · plan v4 (approved)</div>
   <h1>How it stops one person from farming your free credits</h1>
   <p class="lead">An open-source library that lives inside your SaaS. It checks every new signup for clues that link it to accounts you already have, decides how many free credits that account should get, and then guards those credits every time they are spent.</p>
   <nav class="toc">
@@ -182,7 +182,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
     <text x="497" y="88" text-anchor="middle" font-size="11" fill="#6b675f">built on the standard web Request, so Hono, Bun and edge also work</text>
 
     <rect x="250" y="108" width="494" height="262" rx="12" fill="#e4efe9" stroke="#2f5d50"/>
-    <text x="268" y="132" font-size="15" font-weight="700" fill="#2f5d50">Freemium Guard library (inside your app)</text>
+    <text x="268" y="132" font-size="15" font-weight="700" fill="#2f5d50">tierguard library (inside your app)</text>
     <g font-size="12" text-anchor="middle">
       <rect x="266" y="146" width="88" height="66" rx="9" fill="#fff" stroke="#b9d3c6"/><text x="310" y="170" font-weight="700">1 Collect</text><text x="310" y="187" fill="#6b675f">clues</text><text x="310" y="201" fill="#6b675f">+ burst limit</text>
       <rect x="362" y="146" width="88" height="66" rx="9" fill="#fff" stroke="#b9d3c6"/><text x="406" y="170" font-weight="700">2 Connect</text><text x="406" y="187" fill="#6b675f">via shared</text><text x="406" y="201" fill="#6b675f">clues</text>
@@ -243,7 +243,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
       <rect x="14" y="530" width="230" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
       <text x="28" y="553" font-weight="700" font-size="13">HTTP API + OpenAPI</text><text x="28" y="572" fill="#6b675f">for Python, Go, Rails, Laravel</text><text x="28" y="588" fill="#6b675f">backends. Optional Hono server</text><text x="28" y="604" fill="#6b675f">you host yourself.</text>
       <rect x="258" y="530" width="230" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
-      <text x="272" y="553" font-weight="700" font-size="13">CLI (fg)</text><text x="272" y="572" fill="#6b675f">init, migrate, doctor, inspect,</text><text x="272" y="588" fill="#6b675f">split a wrong farm, unfreeze,</text><text x="272" y="604" fill="#6b675f">watch-only report.</text>
+      <text x="272" y="553" font-weight="700" font-size="13">CLI (tg)</text><text x="272" y="572" fill="#6b675f">init, migrate, doctor, inspect,</text><text x="272" y="588" fill="#6b675f">split a wrong farm, unfreeze,</text><text x="272" y="604" fill="#6b675f">watch-only report.</text>
       <rect x="502" y="530" width="230" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
       <text x="516" y="553" font-weight="700" font-size="13">MCP server for AI agents</text><text x="516" y="572" fill="#6b675f">Claude, Codex, Cursor, Grok ask</text><text x="516" y="588" fill="#6b675f">"why was this user denied?".</text><text x="516" y="604" fill="#6b675f">Write actions need a human OK.</text>
       <rect x="746" y="530" width="240" height="96" rx="12" fill="#fff" stroke="#d8d4ca"/>
@@ -264,7 +264,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
   <div class="legend">
     <span><i style="background:#e6eef9;border:1px solid #2f5fa8"></i>Visitor's browser</span>
     <span><i style="background:#fbf0de;border:1px solid #a8661b"></i>Your app</span>
-    <span><i style="background:#e4efe9;border:1px solid #2f5d50"></i>Freemium Guard</span>
+    <span><i style="background:#e4efe9;border:1px solid #2f5d50"></i>tierguard</span>
     <span><i style="background:#efede7;border:1px solid #8b867b"></i>Your database</span>
     <span><i style="background:#ece8f8;border:1px solid #5b4a9e"></i>Optional plug-ins</span>
   </div>
@@ -292,10 +292,10 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
   <div class="journey">
     <div class="step"><div class="num">1</div><span class="who b">Browser</span><p>The page loads. The small script reads device clues and asks your server for a one-time signup ticket. The ticket is signed on the server; the browser never sees the secret.</p></div>
     <div class="step"><div class="num">2</div><span class="who b">Browser</span><p>The visitor clicks "Continue with Google". The ticket travels with the signup.</p></div>
-    <div class="step"><div class="num">3</div><span class="who g">Freemium Guard</span><p><b>Burst check.</b> If more than 10 signups in the last minute share the same strong clue (same card, same phone), stop here and answer "hold" without doing heavy work. This keeps abuse waves from jamming the database.</p></div>
-    <div class="step"><div class="num">4</div><span class="who g">Freemium Guard</span><p><b>Short lock.</b> It locks on each strong clue for the length of this one check, so two signups by the same person at the same moment cannot both slip through.</p></div>
-    <div class="step"><div class="num">5</div><span class="who g">Freemium Guard</span><p><b>Connect.</b> It stores each clue once (hashed) and looks up which other accounts share it, up to a cap per clue type. A strong clue match joins the accounts into one farm on the spot.</p></div>
-    <div class="step"><div class="num">6</div><span class="who g">Freemium Guard</span><p><b>Score and decide.</b> 0 to 100 with every reason listed, then one of 5 tiers and the matching credit grant. The grant is written so it can only ever be created once, even if the request is retried.</p></div>
+    <div class="step"><div class="num">3</div><span class="who g">tierguard</span><p><b>Burst check.</b> If more than 10 signups in the last minute share the same strong clue (same card, same phone), stop here and answer "hold" without doing heavy work. This keeps abuse waves from jamming the database.</p></div>
+    <div class="step"><div class="num">4</div><span class="who g">tierguard</span><p><b>Short lock.</b> It locks on each strong clue for the length of this one check, so two signups by the same person at the same moment cannot both slip through.</p></div>
+    <div class="step"><div class="num">5</div><span class="who g">tierguard</span><p><b>Connect.</b> It stores each clue once (hashed) and looks up which other accounts share it, up to a cap per clue type. A strong clue match joins the accounts into one farm on the spot.</p></div>
+    <div class="step"><div class="num">6</div><span class="who g">tierguard</span><p><b>Score and decide.</b> 0 to 100 with every reason listed, then one of 5 tiers and the matching credit grant. The grant is written so it can only ever be created once, even if the request is retried.</p></div>
     <div class="step"><div class="num">7</div><span class="who s">Your app</span><p>Shows the result: full credits, fewer credits, "verify with phone or ₹1 card", "under review", or "denied, here is how to appeal".</p></div>
     <div class="step"><div class="num">8</div><span class="who d">Later</span><p>The reconciler re-checks this merge after 15 minutes. If a farm is confirmed later, unused credits are frozen and taken back after 48 hours unless the person appeals.</p></div>
   </div>
@@ -373,7 +373,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
     <span class="s">Farms merged, logged</span><span class="a">→</span>
     <span class="s">Re-checked after 15 min</span><span class="a">→</span>
     <span class="s">Over 50 accounts? Flag, freeze, new joiners get "hold"</span><span class="a">→</span>
-    <span class="s">Wrong? <code>fg cluster split</code> undoes it instantly</span>
+    <span class="s">Wrong? <code>tg cluster split</code> undoes it instantly</span>
   </div>
 
   <h3 style="margin-top:22px">F. Credit life cycle</h3>
@@ -437,7 +437,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
   </div>
   <div class="card" style="margin-top:14px">
     <h3>What the installer does</h3>
-    <div class="flow"><span class="s"><code>npx freemium-guard init</code></span><span class="a">→</span><span class="s">detects framework, login, database tool</span><span class="a">→</span><span class="s">writes config and routes</span><span class="a">→</span><span class="s">sets watch-only mode</span><span class="a">→</span><span class="s">adds a proof page</span><span class="a">→</span><span class="s">runs <code>doctor</code></span></div>
+    <div class="flow"><span class="s"><code>npx tierguard init</code></span><span class="a">→</span><span class="s">detects framework, login, database tool</span><span class="a">→</span><span class="s">writes config and routes</span><span class="a">→</span><span class="s">sets watch-only mode</span><span class="a">→</span><span class="s">adds a proof page</span><span class="a">→</span><span class="s">runs <code>doctor</code></span></div>
     <p class="muted" style="font-size:14px;margin-top:10px">It has a no-questions mode (<code>--yes --json</code>) so an AI agent can run it. Test emails return fixed scores, so you can see every tier work before real traffic arrives.</p>
   </div>
 </section>
@@ -509,7 +509,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
     <div class="card"><h3>Done today when</h3><ul class="checks" style="margin:0;padding-left:18px;font-size:14px">
       <li>All 18 work packages (WP0 to WP17) are in the repo; build and tests are green</li>
       <li>Race, retry, concurrent-spend, burst and clawback tests pass</li>
-      <li><code>fg init --yes</code> works on a fresh Next.js app</li>
+      <li><code>tg init --yes</code> works on a fresh Next.js app</li>
       <li>MCP answers all read tools; skills and manifests are valid</li>
       <li>Docs build with llms.txt; demo builds; MIT license present</li>
     </ul></div>

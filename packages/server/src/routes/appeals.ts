@@ -1,5 +1,5 @@
-import { fileAppeal, resolveAppeal } from '@freemium-guard/credit-policy'
-import type { DatabasePort } from '@freemium-guard/shared'
+import { fileAppeal, resolveAppeal } from '@tierguard/credit-policy'
+import type { DatabasePort } from '@tierguard/shared'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { internalError, notFoundError, validationError } from '../error.js'
 import { FileAppealBodySchema, ResolveAppealBodySchema } from '../schemas.js'

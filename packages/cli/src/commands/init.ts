@@ -1,5 +1,5 @@
 /**
- * fg init - scaffold freemium-guard into an existing project.
+ * tg init - scaffold tierguard into an existing project.
  *
  * Steps with DATABASE_URL set:   3 (write config, add plugin, start app)
  * Steps from scratch:            5-6 (set DATABASE_URL, write config, migrate, add plugin, add client, start)
@@ -33,10 +33,10 @@ export interface InitResult {
 }
 
 function configTemplate(mode: 'shadow' | 'enforce' = 'shadow'): string {
-  return `import { defineConfig } from '@freemium-guard/shared'
+  return `import { defineConfig } from '@tierguard/shared'
 
 export default defineConfig({
-  hmacSecret: process.env.FG_HMAC_SECRET!,
+  hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
   databaseUrl: process.env.DATABASE_URL,
   mode: '${mode}',
 })
@@ -44,47 +44,47 @@ export default defineConfig({
 }
 
 function betterAuthPluginTemplate(): string {
-  return `import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
-import fgConfig from '../freemium-guard.config.js'
+  return `import { tierguard } from '@tierguard/adapter-better-auth'
+import tgConfig from '../tierguard.config.js'
 
 // Add this plugin to your Better Auth server config:
 //
 //   export const auth = betterAuth({
-//     plugins: [freemiumGuardPlugin],
+//     plugins: [tierguardPlugin],
 //   })
 //
-export const freemiumGuardPlugin = freemiumGuard(fgConfig)
+export const tierguardPlugin = tierguard(tgConfig)
 `
 }
 
 function challengeRouteTemplate(): string {
-  return `import { issueChallengeHandler } from '@freemium-guard/adapter-better-auth/server'
-import fgConfig from '../../../../freemium-guard.config.js'
+  return `import { issueChallengeHandler } from '@tierguard/adapter-better-auth/server'
+import tgConfig from '../../../../tierguard.config.js'
 
-export const { GET, POST } = issueChallengeHandler(fgConfig)
+export const { GET, POST } = issueChallengeHandler(tgConfig)
 `
 }
 
 function proofPageTemplate(framework: DetectedFramework): string {
   if (framework === 'next-app-router') {
-    return `import { FgStatusPanel } from '@freemium-guard/adapter-better-auth/react'
+    return `import { TgStatusPanel } from '@tierguard/adapter-better-auth/react'
 
 /**
- * Freemium Guard proof page - shows the current guard status for the signed-in user.
+ * Tierguard proof page - shows the current guard status for the signed-in user.
  * Remove or protect this route before going to production.
  */
-export default function FgCheckPage() {
+export default function TgCheckPage() {
   return (
     <main style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
-      <h1>Freemium Guard - Status Check</h1>
-      <FgStatusPanel />
+      <h1>Tierguard - Status Check</h1>
+      <TgStatusPanel />
     </main>
   )
 }
 `
   }
-  return `<!-- Freemium Guard status page placeholder - replace with your framework's component -->
-<h1>Freemium Guard Status</h1>
+  return `<!-- Tierguard status page placeholder - replace with your framework's component -->
+<h1>Tierguard Status</h1>
 `
 }
 
@@ -120,7 +120,7 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
   const ctx: OutputContext = { json: opts.json, yes: opts.yes }
   const cwd = opts.cwd ?? process.cwd()
 
-  header(ctx, 'freemium-guard init')
+  header(ctx, 'tierguard init')
 
   // Detection
   const framework =
@@ -146,23 +146,23 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
 
   const secret = randomBytes(32).toString('hex')
   const envPath = path.join(cwd, '.env.local')
-  await appendEnvLocal(envPath, 'FG_HMAC_SECRET', secret)
+  await appendEnvLocal(envPath, 'TIERGUARD_HMAC_SECRET', secret)
   const secretGenerated = true
 
   // Do NOT print the secret to stdout ever
-  ok(ctx, 'FG_HMAC_SECRET written to .env.local')
+  ok(ctx, 'TIERGUARD_HMAC_SECRET written to .env.local')
 
   // Step: write config file
   currentStep++
-  step(ctx, currentStep, totalSteps, 'Writing freemium-guard.config.ts')
+  step(ctx, currentStep, totalSteps, 'Writing tierguard.config.ts')
 
-  const configPath = path.join(cwd, 'freemium-guard.config.ts')
+  const configPath = path.join(cwd, 'tierguard.config.ts')
   const wrote = await safeWriteFile(configPath, configTemplate('shadow'), false)
   if (wrote) {
-    filesWritten.push('freemium-guard.config.ts')
-    ok(ctx, 'freemium-guard.config.ts created (mode: shadow)')
+    filesWritten.push('tierguard.config.ts')
+    ok(ctx, 'tierguard.config.ts created (mode: shadow)')
   } else {
-    info(ctx, 'freemium-guard.config.ts already exists, skipping')
+    info(ctx, 'tierguard.config.ts already exists, skipping')
   }
 
   // Step: framework/auth wiring
@@ -170,33 +170,33 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
     currentStep++
     step(ctx, currentStep, totalSteps, 'Adding Better Auth plugin wiring')
 
-    const pluginPath = path.join(cwd, 'lib', 'freemium-guard-plugin.ts')
+    const pluginPath = path.join(cwd, 'lib', 'tierguard-plugin.ts')
     const pluginWrote = await safeWriteFile(pluginPath, betterAuthPluginTemplate(), false)
     if (pluginWrote) {
-      filesWritten.push('lib/freemium-guard-plugin.ts')
-      ok(ctx, 'lib/freemium-guard-plugin.ts created')
+      filesWritten.push('lib/tierguard-plugin.ts')
+      ok(ctx, 'lib/tierguard-plugin.ts created')
     }
 
-    const challengePath = path.join(cwd, 'app', 'api', 'fg', 'challenge', 'route.ts')
+    const challengePath = path.join(cwd, 'app', 'api', 'tg', 'challenge', 'route.ts')
     const challengeWrote = await safeWriteFile(challengePath, challengeRouteTemplate(), false)
     if (challengeWrote) {
-      filesWritten.push('app/api/fg/challenge/route.ts')
-      ok(ctx, 'app/api/fg/challenge/route.ts created')
+      filesWritten.push('app/api/tg/challenge/route.ts')
+      ok(ctx, 'app/api/tg/challenge/route.ts created')
     }
 
-    const proofPath = path.join(cwd, 'app', 'fg-check', 'page.tsx')
+    const proofPath = path.join(cwd, 'app', 'tg-check', 'page.tsx')
     const proofWrote = await safeWriteFile(proofPath, proofPageTemplate(framework), false)
     if (proofWrote) {
-      filesWritten.push('app/fg-check/page.tsx')
-      ok(ctx, 'app/fg-check/page.tsx created')
+      filesWritten.push('app/tg-check/page.tsx')
+      ok(ctx, 'app/tg-check/page.tsx created')
     }
   } else if (framework === 'next-app-router') {
     // Generic Next.js proof page without auth wiring
-    const proofPath = path.join(cwd, 'app', 'fg-check', 'page.tsx')
+    const proofPath = path.join(cwd, 'app', 'tg-check', 'page.tsx')
     const proofWrote = await safeWriteFile(proofPath, proofPageTemplate(framework), false)
     if (proofWrote) {
-      filesWritten.push('app/fg-check/page.tsx')
-      ok(ctx, 'app/fg-check/page.tsx created')
+      filesWritten.push('app/tg-check/page.tsx')
+      ok(ctx, 'app/tg-check/page.tsx created')
     }
   }
 
@@ -214,7 +214,7 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
           nextSteps: fromScratch
             ? [
                 'Set DATABASE_URL in .env.local',
-                'Run: npx freemium-guard migrate',
+                'Run: npx tierguard migrate',
                 'Add the plugin to your auth config',
                 'Add the browser client to your app',
                 'Start your app',
@@ -227,17 +227,17 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
     console.log('\nNext steps:')
     if (fromScratch) {
       console.log('  1. Add DATABASE_URL to .env.local')
-      console.log('  2. Run: npx freemium-guard migrate')
-      console.log('  3. Add freemiumGuardPlugin to your auth config')
+      console.log('  2. Run: npx tierguard migrate')
+      console.log('  3. Add tierguardPlugin to your auth config')
       console.log('  4. Add the browser client to your app layout')
       console.log('  5. Start your app')
     } else {
-      console.log('  1. Add freemiumGuardPlugin to your auth config')
+      console.log('  1. Add tierguardPlugin to your auth config')
       console.log('  2. Start your app')
     }
 
     if (framework === 'next-app-router') {
-      console.log('\nProof page available at: /fg-check (remove in production)')
+      console.log('\nProof page available at: /tg-check (remove in production)')
     }
   }
 

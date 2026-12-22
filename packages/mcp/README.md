@@ -1,6 +1,6 @@
-# @freemium-guard/mcp
+# @tierguard/mcp
 
-Self-hosted MCP server for AI agents to investigate freemium-guard decisions, clusters, and credit grants. This is the **operational MCP**: it has full DatabasePort access. The docs MCP is a separate codebase with no database access.
+Self-hosted MCP server for AI agents to investigate tierguard decisions, clusters, and credit grants. This is the **operational MCP**: it has full DatabasePort access. The docs MCP is a separate codebase with no database access.
 
 ## Tools
 
@@ -33,19 +33,19 @@ Write tools use a two-call flow. The first call returns a summary and a `confirm
 - User-controlled strings (reasons, rationale, appeal text) are wrapped in `[UNTRUSTED_DATA: ...]` delimiters before appearing in any response or log.
 - Email addresses in user-controlled fields are redacted to `<email:redacted>`.
 - Hash values are truncated to 8 hex chars for correlation without reversal.
-- Every tool call is written to the `fg_mcp_audit` table with the tool name, scope, caller identity, and an input hash.
+- Every tool call is written to the `tg_mcp_audit` table with the tool name, scope, caller identity, and an input hash.
 
 ## Transports
 
 ### stdio (local dev)
 
 ```bash
-npx @freemium-guard/mcp \
+npx @tierguard/mcp \
   --database-url postgres://user:pass@localhost:5432/mydb \
   --scopes read
 
 # With write access:
-npx @freemium-guard/mcp \
+npx @tierguard/mcp \
   --database-url postgres://user:pass@localhost:5432/mydb \
   --scopes read,write:credits,write:appeals,write:policy
 ```
@@ -53,7 +53,7 @@ npx @freemium-guard/mcp \
 ### Streamable HTTP (mount in your app)
 
 ```ts
-import { createMcpHandler } from '@freemium-guard/mcp'
+import { createMcpHandler } from '@tierguard/mcp'
 import { db } from './db.js' // your DatabasePort
 
 const mcpHandler = createMcpHandler({
@@ -74,10 +74,10 @@ const mcpHandler = createMcpHandler({
 ```json
 {
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "command": "npx",
       "args": [
-        "@freemium-guard/mcp",
+        "@tierguard/mcp",
         "--database-url",
         "postgres://user:pass@localhost:5432/mydb",
         "--scopes",
@@ -93,11 +93,11 @@ const mcpHandler = createMcpHandler({
 ```json
 {
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "command": "npx",
       "args": [
         "-y",
-        "@freemium-guard/mcp",
+        "@tierguard/mcp",
         "--database-url",
         "postgres://user:pass@localhost:5432/mydb",
         "--scopes",
@@ -114,8 +114,8 @@ const mcpHandler = createMcpHandler({
 {
   "mcp_servers": [
     {
-      "name": "freemium-guard",
-      "command": "npx @freemium-guard/mcp --database-url $DATABASE_URL --scopes read",
+      "name": "tierguard",
+      "command": "npx @tierguard/mcp --database-url $DATABASE_URL --scopes read",
       "transport": "stdio"
     }
   ]
@@ -127,10 +127,10 @@ const mcpHandler = createMcpHandler({
 ```json
 {
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "command": "npx",
       "args": [
-        "@freemium-guard/mcp",
+        "@tierguard/mcp",
         "--database-url",
         "${env:DATABASE_URL}",
         "--scopes",
@@ -146,8 +146,8 @@ const mcpHandler = createMcpHandler({
 Mount the handler at a route and call it with a bearer token:
 
 ```ts
-// Next.js App Router: app/api/fg/mcp/route.ts
-import { createMcpHandler } from '@freemium-guard/mcp'
+// Next.js App Router: app/api/tg/mcp/route.ts
+import { createMcpHandler } from '@tierguard/mcp'
 import { db } from '@/lib/db'
 
 const handler = createMcpHandler({

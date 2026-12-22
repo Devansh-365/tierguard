@@ -1,6 +1,6 @@
-# @freemium-guard/adapter-razorpay
+# @tierguard/adapter-razorpay
 
-Razorpay card signals and Rs 1 card check for freemium-guard step_up grants.
+Razorpay card signals and Rs 1 card check for tierguard step_up grants.
 
 ## Signals produced
 
@@ -12,7 +12,7 @@ Razorpay card signals and Rs 1 card check for freemium-guard step_up grants.
 a cryptographic card fingerprint in its public REST API. The `card_id` returned
 by Razorpay serves as a stable per-card identifier (analogous to a Payment
 Account Reference / PAR). It is used as the `card_fingerprint` raw value and
-HMAC-hashed by the freemium-guard core before database storage. Raw card IDs
+HMAC-hashed by the tierguard core before database storage. Raw card IDs
 are never logged or persisted.
 
 **APIs verified against official docs:**
@@ -25,7 +25,7 @@ are never logged or persisted.
 ## Installation
 
 ```bash
-pnpm add @freemium-guard/adapter-razorpay
+pnpm add @tierguard/adapter-razorpay
 ```
 
 No Razorpay SDK required. Uses global `fetch`.
@@ -35,7 +35,7 @@ No Razorpay SDK required. Uses global `fetch`.
 ### Card SignalSource
 
 ```typescript
-import { RazorpayClient, RazorpayCardSignalSource } from '@freemium-guard/adapter-razorpay'
+import { RazorpayClient, RazorpayCardSignalSource } from '@tierguard/adapter-razorpay'
 
 const client = new RazorpayClient({
   keyId: process.env.RAZORPAY_KEY_ID!,
@@ -55,7 +55,7 @@ const signals = await source.collectSignals({
 ### Rs 1 card check for step_up verification
 
 ```typescript
-import { RazorpayCardCheckFlow } from '@freemium-guard/adapter-razorpay'
+import { RazorpayCardCheckFlow } from '@tierguard/adapter-razorpay'
 
 const cardCheck = new RazorpayCardCheckFlow({
   client,

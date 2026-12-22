@@ -11,7 +11,7 @@ import { MAGIC_APP_ID, MAGIC_EMAILS, makeMagicHash } from './fixtures.js'
  *
  * Usage:
  * ```ts
- * import { adapterTestSuite } from '@freemium-guard/shared/testing'
+ * import { adapterTestSuite } from '@tierguard/shared/testing'
  * adapterTestSuite(() => myAdapter)
  * ```
  */

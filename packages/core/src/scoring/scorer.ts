@@ -1,5 +1,5 @@
-import type { DecisionReason, SignalCategory, SignalType } from '@freemium-guard/shared'
-import { CATEGORY_CAPS, LINKAGE_GATE_CAP, ReasonCode } from '@freemium-guard/shared'
+import type { DecisionReason, SignalCategory, SignalType } from '@tierguard/shared'
+import { CATEGORY_CAPS, LINKAGE_GATE_CAP, ReasonCode } from '@tierguard/shared'
 
 /**
  * Per-signal input to the scoring engine.

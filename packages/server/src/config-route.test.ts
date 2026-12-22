@@ -1,6 +1,6 @@
-import { createCreditPolicy } from '@freemium-guard/credit-policy'
-import { createPGliteDatabase } from '@freemium-guard/db-postgres'
-import { resolveConfig } from '@freemium-guard/shared'
+import { createCreditPolicy } from '@tierguard/credit-policy'
+import { createPGliteDatabase } from '@tierguard/db-postgres'
+import { resolveConfig } from '@tierguard/shared'
 import { describe, expect, it } from 'vitest'
 import { createServer } from './server.js'
 
@@ -10,7 +10,7 @@ describe('GET /v1/config', () => {
     const config = resolveConfig({
       hmacSecret: secret,
       appId: 'cfg-test',
-      databaseUrl: 'postgres://fg_user:hunter2@db.internal:5432/app',
+      databaseUrl: 'postgres://tg_user:hunter2@db.internal:5432/app',
     })
     const app = createServer({
       db: createPGliteDatabase(),

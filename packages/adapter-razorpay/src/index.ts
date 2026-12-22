@@ -1,7 +1,7 @@
 /**
- * @freemium-guard/adapter-razorpay
+ * @tierguard/adapter-razorpay
  *
- * Razorpay card signals and Rs 1 card check for freemium-guard.
+ * Razorpay card signals and Rs 1 card check for tierguard.
  *
  * Exports:
  *   RazorpayClient           - thin fetch wrapper for Razorpay REST API

@@ -11,8 +11,8 @@ import { MAGIC_APP_ID, MAGIC_EMAILS, makeMagicHash } from './fixtures.js'
  *
  * Usage:
  * ```ts
- * import { databasePortConformanceSuite } from '@freemium-guard/shared/testing'
- * import { InMemoryDatabase } from '@freemium-guard/shared/testing'
+ * import { databasePortConformanceSuite } from '@tierguard/shared/testing'
+ * import { InMemoryDatabase } from '@tierguard/shared/testing'
  *
  * databasePortConformanceSuite(() => new InMemoryDatabase())
  * ```

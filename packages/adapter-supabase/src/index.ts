@@ -1,21 +1,21 @@
 /**
- * @freemium-guard/adapter-supabase
+ * @tierguard/adapter-supabase
  *
- * Supabase Auth webhook adapter for freemium-guard.
+ * Supabase Auth webhook adapter for tierguard.
  *
  * Verifies Standard Webhooks signatures using node:crypto (no external library).
  * Handles Supabase Auth webhook events for user creation.
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { FreemiumGuardInstance } from '@freemium-guard/core'
+import type { TierguardInstance } from '@tierguard/core'
 import type {
   AdapterOptions,
   AuthAdapterContract,
   DecisionResponse,
   EvaluateInput,
   SignalSourceContext,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 
 // ---------------------------------------------------------------------------
 // Standard Webhooks signature verification (node:crypto, no external library)
@@ -122,26 +122,26 @@ export interface SupabaseAdapter extends AuthAdapterContract {
    * Mount this at your webhook endpoint, e.g.:
    * ```ts
    * // Next.js App Router
-   * export const POST = fgAdapter.handler.bind(fgAdapter)
+   * export const POST = tgAdapter.handler.bind(tgAdapter)
    *
    * // Express
    * app.post('/api/webhooks/auth', (req, res) => {
    *   const webRequest = new Request(url, { method: 'POST', headers: req.headers, body: rawBody })
-   *   fgAdapter.handler(webRequest).then(r => res.status(r.status).json(...))
+   *   tgAdapter.handler(webRequest).then(r => res.status(r.status).json(...))
    * })
    * ```
    *
    * Returns:
    * - 200: allow (or shadow mode where decision is logged only)
    * - 401: invalid or missing signature
-   * - 403: freemium guard denied (enforce mode, deny or hold tier)
+   * - 403: tierguard denied (enforce mode, deny or hold tier)
    * - 400: malformed JSON
    */
   handler(request: Request): Promise<Response>
 }
 
 /**
- * Create a Supabase Auth webhook adapter for freemium-guard.
+ * Create a Supabase Auth webhook adapter for tierguard.
  *
  * Verifies Standard Webhooks signatures and evaluates users on creation events.
  *
@@ -154,7 +154,7 @@ export interface SupabaseAdapter extends AuthAdapterContract {
  *   5 minutes (matches Standard Webhooks spec).
  */
 export function createSupabaseAdapter(
-  fg: FreemiumGuardInstance,
+  tg: TierguardInstance,
   opts: SupabaseAdapterOptions,
 ): SupabaseAdapter {
   const appId = opts.appId ?? 'default'
@@ -162,7 +162,7 @@ export function createSupabaseAdapter(
 
   return {
     async evaluate(input: EvaluateInput): Promise<DecisionResponse> {
-      return fg.evaluate(input)
+      return tg.evaluate(input)
     },
 
     async buildContext(request: unknown): Promise<SignalSourceContext> {
@@ -213,7 +213,7 @@ export function createSupabaseAdapter(
       }
 
       try {
-        const result = await fg.evaluate({
+        const result = await tg.evaluate({
           appId,
           externalId: user.id,
           email: user.email ?? null,

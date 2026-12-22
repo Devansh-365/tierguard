@@ -1,15 +1,15 @@
-# @freemium-guard/adapter-clerk
+# @tierguard/adapter-clerk
 
-Clerk webhook adapter for freemium-guard. Verifies incoming Clerk webhook payloads using the [svix](https://github.com/svix/svix-webhooks) library and runs freemium evaluation on `user.created` events.
+Clerk webhook adapter for tierguard. Verifies incoming Clerk webhook payloads using the [svix](https://github.com/svix/svix-webhooks) library and runs freemium evaluation on `user.created` events.
 
 ## Quickstart
 
 ```ts
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createClerkAdapter } from '@freemium-guard/adapter-clerk'
+import { createTierguard } from '@tierguard/core'
+import { createClerkAdapter } from '@tierguard/adapter-clerk'
 
-const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
-const adapter = createClerkAdapter(fg, {
+const tg = createTierguard({ config, db, creditPolicy, hasher })
+const adapter = createClerkAdapter(tg, {
   appId: 'my-app',
   signingSecret: process.env.CLERK_WEBHOOK_SECRET!, // from Clerk dashboard
 })

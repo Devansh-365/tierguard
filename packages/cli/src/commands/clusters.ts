@@ -1,9 +1,9 @@
 /**
- * fg clusters list|inspect|ban|approve|split
+ * tg clusters list|inspect|ban|approve|split
  */
 import * as readline from 'node:readline'
 
-import type { ClusterStatus } from '@freemium-guard/shared'
+import type { ClusterStatus } from '@tierguard/shared'
 import { openDb } from '../db.js'
 import type { OutputContext } from '../output.js'
 import { fail, header, info, ok, table } from '../output.js'
@@ -45,7 +45,7 @@ export async function runClustersList(opts: ClustersListOptions): Promise<void> 
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
   const appId = opts.appId ?? 'default'
 
-  if (!opts.json) header(ctx, 'fg clusters list')
+  if (!opts.json) header(ctx, 'tg clusters list')
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
@@ -82,7 +82,7 @@ export async function runClustersList(opts: ClustersListOptions): Promise<void> 
 export async function runClusterInspect(opts: ClusterActionOptions): Promise<void> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
 
-  if (!opts.json) header(ctx, `fg cluster inspect ${opts.clusterId}`)
+  if (!opts.json) header(ctx, `tg cluster inspect ${opts.clusterId}`)
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
@@ -124,7 +124,7 @@ export async function runClusterInspect(opts: ClusterActionOptions): Promise<voi
 export async function runClusterBan(opts: ClusterActionOptions): Promise<void> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: opts.yes ?? false }
 
-  if (!opts.json) header(ctx, `fg cluster ban ${opts.clusterId}`)
+  if (!opts.json) header(ctx, `tg cluster ban ${opts.clusterId}`)
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
@@ -144,7 +144,7 @@ export async function runClusterBan(opts: ClusterActionOptions): Promise<void> {
 export async function runClusterApprove(opts: ClusterActionOptions): Promise<void> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: opts.yes ?? false }
 
-  if (!opts.json) header(ctx, `fg cluster approve ${opts.clusterId}`)
+  if (!opts.json) header(ctx, `tg cluster approve ${opts.clusterId}`)
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
@@ -186,7 +186,7 @@ export async function runClusterSplit(opts: ClusterSplitOptions): Promise<void> 
     }
   }
 
-  if (!opts.json) header(ctx, `fg cluster split ${opts.clusterId}`)
+  if (!opts.json) header(ctx, `tg cluster split ${opts.clusterId}`)
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 

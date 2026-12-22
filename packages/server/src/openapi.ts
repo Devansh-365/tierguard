@@ -174,7 +174,7 @@ export function generateOpenApiSpec(): Record<string, unknown> {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'freemium-guard HTTP API',
+      title: 'tierguard HTTP API',
       version: '0.0.1',
       description:
         'Optional self-hosted HTTP API for non-JS backends (Python, Go, Rails, Laravel, PHP).',
@@ -570,7 +570,7 @@ export function generateOpenApiSpec(): Record<string, unknown> {
         get: {
           summary: 'Get resolved config',
           description:
-            'Returns the current resolved freemium-guard configuration (HMAC secret and keys are redacted).',
+            'Returns the current resolved tierguard configuration (HMAC secret and keys are redacted).',
           operationId: 'getConfig',
           tags: ['System'],
           security: READ_SECURITY,

@@ -1,12 +1,12 @@
-import { createFreemiumGuard } from '@freemium-guard/core'
-import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@freemium-guard/shared'
-import { createHasher, resolveConfig } from '@freemium-guard/shared'
+import { createTierguard } from '@tierguard/core'
+import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@tierguard/shared'
+import { createHasher, resolveConfig } from '@tierguard/shared'
 import {
   adapterTestSuite,
   createInMemoryDatabase,
   MAGIC_APP_ID,
   TEST_HMAC_SECRET,
-} from '@freemium-guard/shared/testing'
+} from '@tierguard/shared/testing'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createExpressAdapter, guardMiddleware } from './index.js'
 
@@ -34,7 +34,7 @@ function makeTestGuard() {
     mode: 'shadow',
   })
   const hasher = createHasher(TEST_HMAC_SECRET)
-  return createFreemiumGuard({ config, db, creditPolicy: testCreditPolicy, hasher })
+  return createTierguard({ config, db, creditPolicy: testCreditPolicy, hasher })
 }
 
 // AuthAdapterContract conformance suite
@@ -146,10 +146,10 @@ describe('guardMiddleware', () => {
         mode: 'shadow',
       })
       const hasher = createHasher(TEST_HMAC_SECRET)
-      const fg = createFreemiumGuard({ config, db, creditPolicy: testCreditPolicy, hasher })
+      const tg = createTierguard({ config, db, creditPolicy: testCreditPolicy, hasher })
 
       // Evaluate to create account and grant
-      await fg.evaluate({
+      await tg.evaluate({
         appId: MAGIC_APP_ID,
         externalId: 'account-with-credits',
         email: 'w@test.com',

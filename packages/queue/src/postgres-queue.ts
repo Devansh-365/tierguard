@@ -1,4 +1,4 @@
-import type { AsyncJob, DatabasePort, EnqueueJobData, QueueConfig } from '@freemium-guard/shared'
+import type { AsyncJob, DatabasePort, EnqueueJobData, QueueConfig } from '@tierguard/shared'
 import { backoffMs } from './backoff.js'
 import type { HandlerMap, QueuePort } from './port.js'
 

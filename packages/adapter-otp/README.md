@@ -1,6 +1,6 @@
-# @freemium-guard/adapter-otp
+# @tierguard/adapter-otp
 
-Phone OTP verification for freemium-guard step_up grants. Includes Twilio
+Phone OTP verification for tierguard step_up grants. Includes Twilio
 Verify and MSG91 (India) reference implementations plus a pluggable interface.
 
 ## Signals produced
@@ -22,7 +22,7 @@ then HMAC-hashed via HashingPort before the signal reaches the database.
 ## Installation
 
 ```bash
-pnpm add @freemium-guard/adapter-otp
+pnpm add @tierguard/adapter-otp
 ```
 
 No Twilio or MSG91 SDKs required. Both providers use global `fetch`.
@@ -32,7 +32,7 @@ No Twilio or MSG91 SDKs required. Both providers use global `fetch`.
 ### Twilio Verify
 
 ```typescript
-import { TwilioVerifyProvider, OtpVerificationService } from '@freemium-guard/adapter-otp'
+import { TwilioVerifyProvider, OtpVerificationService } from '@tierguard/adapter-otp'
 
 const provider = new TwilioVerifyProvider({
   accountSid: process.env.TWILIO_ACCOUNT_SID!,
@@ -70,7 +70,7 @@ if (result.released) {
 ### MSG91 (India)
 
 ```typescript
-import { MSG91Provider, OtpVerificationService } from '@freemium-guard/adapter-otp'
+import { MSG91Provider, OtpVerificationService } from '@tierguard/adapter-otp'
 
 const provider = new MSG91Provider({
   authKey: process.env.MSG91_AUTH_KEY!,
@@ -84,10 +84,10 @@ const provider = new MSG91Provider({
 
 ### Custom provider
 
-Implement the `OtpProvider` interface from `@freemium-guard/shared`:
+Implement the `OtpProvider` interface from `@tierguard/shared`:
 
 ```typescript
-import type { OtpProvider } from '@freemium-guard/shared'
+import type { OtpProvider } from '@tierguard/shared'
 
 class MyCustomProvider implements OtpProvider {
   readonly name = 'my_sms_provider'
@@ -115,7 +115,7 @@ For distributed deployments (k8s, serverless), implement the `OtpRateLimiter`
 interface against Redis or Upstash:
 
 ```typescript
-import type { OtpRateLimiter } from '@freemium-guard/adapter-otp'
+import type { OtpRateLimiter } from '@tierguard/adapter-otp'
 
 class RedisRateLimiter implements OtpRateLimiter {
   checkAndRecord(phoneHash: string): boolean {
@@ -142,7 +142,7 @@ This is required because Twilio's VerificationCheck endpoint accepts the
 ## Phone normalization
 
 Phones are normalized to E.164 via `normalizePhone` from
-`@freemium-guard/shared`. The `defaultCountryCode` defaults to `'91'` (India).
+`@tierguard/shared`. The `defaultCountryCode` defaults to `'91'` (India).
 Pass `defaultCountryCode: '1'` for US-primary deployments.
 
 ```

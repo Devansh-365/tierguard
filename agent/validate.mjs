@@ -10,7 +10,7 @@
  *      root mcp.json follows the Agent Plugins MCP schema that Codex plugins read.
  *   4. agent/gemini-extension.json follows the Gemini CLI extension schema.
  *   5. agent/cursor/mcp.json follows the Cursor mcp.json format.
- *   6. Every MCP config launches the freemium-guard-mcp bin from packages/mcp.
+ *   6. Every MCP config launches the tierguard-mcp bin from packages/mcp.
  *
  * Run from anywhere:
  *   node agent/validate.mjs

@@ -1,30 +1,30 @@
-# @freemium-guard/core
+# @tierguard/core
 
-Scoring engine, cluster union-find, single-phase and two-phase evaluate, burst rate limit, anti-tamper challenge tokens, and the `createFreemiumGuard` facade.
+Scoring engine, cluster union-find, single-phase and two-phase evaluate, burst rate limit, anti-tamper challenge tokens, and the `createTierguard` facade.
 
 ## Install
 
 ```bash
-pnpm add @freemium-guard/core
+pnpm add @tierguard/core
 ```
 
 ## Quick start
 
 ```typescript
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { NodeCryptoHasher, defineConfig } from '@freemium-guard/shared'
+import { createTierguard } from '@tierguard/core'
+import { NodeCryptoHasher, defineConfig } from '@tierguard/shared'
 import { myDb } from './db.js' // DatabasePort implementation
 import { myCreditPolicy } from './policy.js' // CreditPolicyEngine implementation
 
-const fg = createFreemiumGuard({
-  config: defineConfig({ hmacSecret: process.env.FG_HMAC_SECRET! }),
+const tg = createTierguard({
+  config: defineConfig({ hmacSecret: process.env.TIERGUARD_HMAC_SECRET! }),
   db: myDb,
   creditPolicy: myCreditPolicy,
-  hasher: new NodeCryptoHasher([{ version: 1, secret: process.env.FG_HMAC_SECRET! }]),
+  hasher: new NodeCryptoHasher([{ version: 1, secret: process.env.TIERGUARD_HMAC_SECRET! }]),
 })
 
 // On signup
-const decision = await fg.evaluate({
+const decision = await tg.evaluate({
   appId: 'default',
   externalId: userId,
   email: userEmail,
@@ -65,7 +65,7 @@ The scoring engine uses a category-capped noisy-OR hybrid (section 3.4 of the ar
 
 ## Farm detection rule
 
-A "farm" is a group of accounts that share a verified hard identity signal (phone number, card fingerprint, or OAuth identity) in order to claim free benefits multiple times. freemium-guard detects farms at the moment a hard signal is verified, even if the accounts signed up weeks apart.
+A "farm" is a group of accounts that share a verified hard identity signal (phone number, card fingerprint, or OAuth identity) in order to claim free benefits multiple times. tierguard detects farms at the moment a hard signal is verified, even if the accounts signed up weeks apart.
 
 ### How it works
 
@@ -73,9 +73,9 @@ When a user completes a verification step (OTP, card check, or OAuth login), the
 
 1. **Lock and upsert.** It acquires an advisory lock on each hard signal being recorded, then stores the HMAC-hashed signal value. Raw phone numbers, card IDs, and OAuth subjects never touch the database.
 
-2. **Cluster merge.** If another account has already verified the same signal, freemium-guard links the two accounts into a shared cluster using a union-find algorithm. If a cluster already exists for either account, the two clusters are merged into one.
+2. **Cluster merge.** If another account has already verified the same signal, tierguard links the two accounts into a shared cluster using a union-find algorithm. If a cluster already exists for either account, the two clusters are merged into one.
 
-3. **Farm confirmed.** A merge at this stage means a verified identity credential was used by more than one account. freemium-guard treats this as a confirmed abuse signal:
+3. **Farm confirmed.** A merge at this stage means a verified identity credential was used by more than one account. tierguard treats this as a confirmed abuse signal:
    - The cluster is marked **flagged**.
    - The engine identifies the oldest account in the cluster by signup date. That account is treated as the original user and its credits are left untouched.
    - Every other cluster member has its unused (released, unspent) credit grants **frozen** immediately. Credits that were already spent are never charged back.
@@ -120,11 +120,11 @@ The adapters (`adapter-otp`, `adapter-razorpay`, `adapter-stripe`) handle hashin
 
 ```typescript
 // Server: issue a challenge token before the signup form is submitted
-const token = await fg.issueChallenge(appId)
+const token = await tg.issueChallenge(appId)
 
 // Client: embed token in the signup payload (via browser SDK)
 // Server: verify on signup
-const result = await fg.verifyChallenge(token, appId)
+const result = await tg.verifyChallenge(token, appId)
 if (!result.valid) {
   // Challenge failed; use token-less evaluation
 }
@@ -134,7 +134,7 @@ if (!result.valid) {
 
 ```typescript
 // When a cluster merge is a false positive:
-const { newCluster, unfrозенGrantIds } = await fg.splitCluster(clusterId, [accountId1, accountId2])
+const { newCluster, unfrozenGrantIds } = await tg.splitCluster(clusterId, [accountId1, accountId2])
 ```
 
 ## Two-phase evaluate (opt-in)
@@ -142,7 +142,7 @@ const { newCluster, unfrозенGrantIds } = await fg.splitCluster(clusterId, [a
 Set `twoPhase: true` in config to enable async soft-signal enrichment. Phase 1 returns immediately using only hard signals and precomputed scores. Phase 2 is called by the queue worker.
 
 ```typescript
-import { runPhase2 } from '@freemium-guard/core'
+import { runPhase2 } from '@tierguard/core'
 
 // In your queue worker (packages/queue):
 await runPhase2(job, { config, db, creditPolicy })
@@ -150,4 +150,4 @@ await runPhase2(job, { config, db, creditPolicy })
 
 ## Privacy
 
-freemium-guard never stores raw PII. All email addresses, phone numbers, and IP addresses are HMAC-SHA256 hashed with a versioned server secret before storage. The host application owns the PII; this library stores only hashed signal values and an opaque external ID.
+tierguard never stores raw PII. All email addresses, phone numbers, and IP addresses are HMAC-SHA256 hashed with a versioned server secret before storage. The host application owns the PII; this library stores only hashed signal values and an opaque external ID.

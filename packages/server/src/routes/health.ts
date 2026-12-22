@@ -1,4 +1,4 @@
-import type { DatabasePort } from '@freemium-guard/shared'
+import type { DatabasePort } from '@tierguard/shared'
 import type { Hono } from 'hono'
 
 export function registerHealthRoute(app: Hono, db: DatabasePort): void {

@@ -3,7 +3,7 @@
  * Tests are skipped when DATABASE_URL is not set.
  */
 
-import type { DatabasePort } from '@freemium-guard/shared'
+import type { DatabasePort } from '@tierguard/shared'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import { makePostgresDb } from './helpers.js'
 import {

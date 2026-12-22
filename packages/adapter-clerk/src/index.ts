@@ -1,20 +1,20 @@
 /**
- * @freemium-guard/adapter-clerk
+ * @tierguard/adapter-clerk
  *
- * Clerk webhook adapter for freemium-guard.
+ * Clerk webhook adapter for tierguard.
  *
  * Uses svix for webhook signature verification.
  * Handles user.created events to evaluate and gate freemium credits.
  */
 
-import type { FreemiumGuardInstance } from '@freemium-guard/core'
+import type { TierguardInstance } from '@tierguard/core'
 import type {
   AdapterOptions,
   AuthAdapterContract,
   DecisionResponse,
   EvaluateInput,
   SignalSourceContext,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import { Webhook, WebhookVerificationError } from 'svix'
 
 // ---------------------------------------------------------------------------
@@ -66,11 +66,11 @@ export interface ClerkAdapter extends AuthAdapterContract {
    * Mount this at the endpoint configured in the Clerk dashboard:
    * ```ts
    * // Next.js App Router
-   * export const POST = fgAdapter.handler.bind(fgAdapter)
+   * export const POST = tgAdapter.handler.bind(tgAdapter)
    *
    * // Express
    * app.post('/api/webhooks/clerk', async (req, res) => {
-   *   const r = await fgAdapter.handler(req as unknown as Request)
+   *   const r = await tgAdapter.handler(req as unknown as Request)
    *   res.status(r.status).json(await r.json())
    * })
    * ```
@@ -83,28 +83,25 @@ export interface ClerkAdapter extends AuthAdapterContract {
 }
 
 /**
- * Create a Clerk webhook adapter for freemium-guard.
+ * Create a Clerk webhook adapter for tierguard.
  *
  * Verifies incoming Clerk webhooks using svix and evaluates users on
  * user.created events.
  *
  * Known limits:
  * - Clerk cannot block signups synchronously. The webhook fires AFTER the
- *   user is created. This adapter records the freemium-guard decision; the
+ *   user is created. This adapter records the tierguard decision; the
  *   host application must call guard() separately to gate AI routes.
  * - Other event types (user.updated, etc.) are acknowledged but not evaluated.
  * - step_up and hold tiers: the user is created; notify them via email or
  *   show a step-up prompt before releasing credits.
  */
-export function createClerkAdapter(
-  fg: FreemiumGuardInstance,
-  opts: ClerkAdapterOptions,
-): ClerkAdapter {
+export function createClerkAdapter(tg: TierguardInstance, opts: ClerkAdapterOptions): ClerkAdapter {
   const appId = opts.appId ?? 'default'
 
   return {
     async evaluate(input: EvaluateInput): Promise<DecisionResponse> {
-      return fg.evaluate(input)
+      return tg.evaluate(input)
     },
 
     async buildContext(request: unknown): Promise<SignalSourceContext> {
@@ -162,7 +159,7 @@ export function createClerkAdapter(
       const externalAccount = userData.external_accounts?.[0]
 
       try {
-        const result = await fg.evaluate({
+        const result = await tg.evaluate({
           appId,
           externalId: userData.id,
           email: primaryEmail?.email_address ?? null,

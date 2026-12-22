@@ -1,4 +1,4 @@
-# freemium-guard load test bench
+# tierguard load test bench
 
 Load tests for evaluate(), guard(), and recordSpend() against a real local Postgres 16.
 
@@ -6,8 +6,8 @@ Load tests for evaluate(), guard(), and recordSpend() against a real local Postg
 
 ```bash
 # 1. Create the bench database (drop and recreate each run)
-dropdb -h localhost -p 54329 -U fg fgbench --if-exists
-createdb -h localhost -p 54329 -U fg fgbench
+dropdb -h localhost -p 54329 -U tg tgbench --if-exists
+createdb -h localhost -p 54329 -U tg tgbench
 
 # 2. Seed 10,000 accounts (runs migrations first)
 node bench/seed.mjs
@@ -118,10 +118,10 @@ All individual query execution times are sub-millisecond:
 
 | Query                                     | Execution time | Plan                      |
 |-------------------------------------------|---------------|---------------------------|
-| signal peer lookup (ip, 20 peers)         | 0.21 ms       | Index Scan fg_signals_burst_idx |
-| guard() grant SELECT                      | 0.04 ms       | Index Scan fg_grants_account_idx |
+| signal peer lookup (ip, 20 peers)         | 0.21 ms       | Index Scan tg_signals_burst_idx |
+| guard() grant SELECT                      | 0.04 ms       | Index Scan tg_grants_account_idx |
 | recordSpend() atomic UPDATE               | 0.06 ms       | Index Scan + pkey UPDATE  |
-| fg_decisions INSERT (partitioned)         | 0.43 ms       | Insert on fg_decisions_2026_12 |
+| tg_decisions INSERT (partitioned)         | 0.43 ms       | Insert on tg_decisions_2026_12 |
 
 The bottleneck is **not** slow queries but **lock contention under concurrency**.
 

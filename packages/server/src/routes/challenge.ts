@@ -1,11 +1,11 @@
-import type { FreemiumGuardInstance } from '@freemium-guard/core'
+import type { TierguardInstance } from '@tierguard/core'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { internalError, validationError } from '../error.js'
 import { ChallengeBodySchema } from '../schemas.js'
 
 export function registerChallengeRoute(
   app: Hono,
-  fg: FreemiumGuardInstance,
+  tg: TierguardInstance,
   readAuth: MiddlewareHandler,
 ): void {
   app.post('/v1/challenge', readAuth, async (c) => {
@@ -14,7 +14,7 @@ export function registerChallengeRoute(
     if (!parsed.success) return validationError(c, parsed.error)
 
     try {
-      const token = await fg.issueChallenge(parsed.data.appId)
+      const token = await tg.issueChallenge(parsed.data.appId)
       return c.json({ token })
     } catch (err) {
       return internalError(c, err)

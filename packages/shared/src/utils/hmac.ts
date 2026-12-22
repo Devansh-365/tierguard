@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { ErrorCode, FreemiumGuardError } from '../errors/index.js'
+import { ErrorCode, TierguardError } from '../errors/index.js'
 import type { HashingPort, HmacKey } from '../ports/hashing.js'
 
 /**
@@ -45,7 +45,7 @@ export class NodeCryptoHasher implements HashingPort {
 
   constructor(keys: HmacKey[]) {
     if (keys.length === 0) {
-      throw new FreemiumGuardError(
+      throw new TierguardError(
         ErrorCode.HMAC_KEY_NOT_FOUND,
         'At least one HMAC key must be provided',
       )
@@ -57,7 +57,7 @@ export class NodeCryptoHasher implements HashingPort {
   hash(value: string, keyVersion: number): string {
     const key = this.keys.get(keyVersion)
     if (!key) {
-      throw new FreemiumGuardError(
+      throw new TierguardError(
         ErrorCode.HMAC_KEY_NOT_FOUND,
         `HMAC key version ${keyVersion} not found`,
       )

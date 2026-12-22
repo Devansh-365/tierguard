@@ -1,13 +1,13 @@
-import { createFreemiumGuard } from '@freemium-guard/core'
-import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@freemium-guard/shared'
-import { createHasher, resolveConfig } from '@freemium-guard/shared'
+import { createTierguard } from '@tierguard/core'
+import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@tierguard/shared'
+import { createHasher, resolveConfig } from '@tierguard/shared'
 import {
   adapterTestSuite,
   createInMemoryDatabase,
   MAGIC_APP_ID,
   MAGIC_EMAILS,
   TEST_HMAC_SECRET,
-} from '@freemium-guard/shared/testing'
+} from '@tierguard/shared/testing'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createAuthJsAdapter } from './index.js'
 
@@ -36,7 +36,7 @@ function makeTestGuard() {
     mode: 'shadow',
   })
   const hasher = createHasher(TEST_HMAC_SECRET)
-  return createFreemiumGuard({ config, db, creditPolicy: testCreditPolicy, hasher })
+  return createTierguard({ config, db, creditPolicy: testCreditPolicy, hasher })
 }
 
 // AuthAdapterContract conformance suite
@@ -76,14 +76,14 @@ describe('createAuthJsAdapter', () => {
     })
 
     it('includes provider info from account', async () => {
-      let capturedInput: Parameters<typeof fg.evaluate>[0] | undefined
-      const fg = makeTestGuard()
-      const originalEval = fg.evaluate.bind(fg)
-      fg.evaluate = async (input) => {
+      let capturedInput: Parameters<typeof tg.evaluate>[0] | undefined
+      const tg = makeTestGuard()
+      const originalEval = tg.evaluate.bind(tg)
+      tg.evaluate = async (input) => {
         capturedInput = input
         return originalEval(input)
       }
-      const adapter = createAuthJsAdapter(fg, { appId: MAGIC_APP_ID })
+      const adapter = createAuthJsAdapter(tg, { appId: MAGIC_APP_ID })
       const { callbacks } = adapter.plugin()
       await callbacks.signIn({
         user: { id: 'u-prov', email: 'prov@test.com' },
@@ -130,13 +130,13 @@ describe('createAuthJsAdapter', () => {
 
     it('skips evaluation when user.id is missing', async () => {
       let callCount = 0
-      const fg = makeTestGuard()
-      const originalEval = fg.evaluate.bind(fg)
-      fg.evaluate = async (input) => {
+      const tg = makeTestGuard()
+      const originalEval = tg.evaluate.bind(tg)
+      tg.evaluate = async (input) => {
         callCount++
         return originalEval(input)
       }
-      const adapter = createAuthJsAdapter(fg, { appId: MAGIC_APP_ID })
+      const adapter = createAuthJsAdapter(tg, { appId: MAGIC_APP_ID })
       const { events } = adapter.plugin()
       await events.createUser({ user: { email: 'noid@test.com' } })
       expect(callCount).toBe(0)

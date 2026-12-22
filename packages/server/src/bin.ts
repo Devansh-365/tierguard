@@ -1,25 +1,25 @@
 /**
- * freemium-guard-server: standalone HTTP server entry point.
+ * tierguard-server: standalone HTTP server entry point.
  *
  * Environment variables:
- *   DATABASE_URL   (required) Postgres connection string.
- *   FG_HMAC_SECRET (required) HMAC secret for PII hashing. Generate with:
- *                             openssl rand -hex 32
- *   FG_API_KEYS    (required) JSON: {"read":["key1"],"write":["key2"]}
- *   FG_APP_ID      (optional) App identifier. Default: 'default'
- *   FG_MODE        (optional) 'shadow' | 'enforce'. Default: 'shadow'
- *   PORT           (optional) HTTP port. Default: 3000
+ *   DATABASE_URL          (required) Postgres connection string.
+ *   TIERGUARD_HMAC_SECRET (required) HMAC secret for PII hashing. Generate with:
+ *                                    openssl rand -hex 32
+ *   TIERGUARD_API_KEYS    (required) JSON: {"read":["key1"],"write":["key2"]}
+ *   TIERGUARD_APP_ID      (optional) App identifier. Default: 'default'
+ *   TIERGUARD_MODE        (optional) 'shadow' | 'enforce'. Default: 'shadow'
+ *   PORT                  (optional) HTTP port. Default: 3000
  *
  * Usage:
- *   npx freemium-guard-server
- *   # or after npm install -g @freemium-guard/server:
- *   freemium-guard-server
+ *   npx tierguard-server
+ *   # or after npm install -g @tierguard/server:
+ *   tierguard-server
  */
 
-import { createCreditPolicy } from '@freemium-guard/credit-policy'
-import { createPostgresDatabase, migrate } from '@freemium-guard/db-postgres'
-import { resolveConfig } from '@freemium-guard/shared'
 import { serve } from '@hono/node-server'
+import { createCreditPolicy } from '@tierguard/credit-policy'
+import { createPostgresDatabase, migrate } from '@tierguard/db-postgres'
+import { resolveConfig } from '@tierguard/shared'
 import { createServer } from './server.js'
 
 function requireEnv(key: string): string {
@@ -47,16 +47,16 @@ function parseApiKeys(raw: string): { read: string[]; write: string[] } {
   } catch {
     // fall through to error
   }
-  console.error('Error: FG_API_KEYS must be JSON: {"read":["key1"],"write":["key2"]}')
+  console.error('Error: TIERGUARD_API_KEYS must be JSON: {"read":["key1"],"write":["key2"]}')
   process.exit(1)
 }
 
 async function main(): Promise<void> {
   const databaseUrl = requireEnv('DATABASE_URL')
-  const hmacSecret = requireEnv('FG_HMAC_SECRET')
-  const apiKeysRaw = requireEnv('FG_API_KEYS')
-  const appId = process.env['FG_APP_ID'] ?? 'default'
-  const mode = (process.env['FG_MODE'] ?? 'shadow') as 'shadow' | 'enforce'
+  const hmacSecret = requireEnv('TIERGUARD_HMAC_SECRET')
+  const apiKeysRaw = requireEnv('TIERGUARD_API_KEYS')
+  const appId = process.env['TIERGUARD_APP_ID'] ?? 'default'
+  const mode = (process.env['TIERGUARD_MODE'] ?? 'shadow') as 'shadow' | 'enforce'
   const port = parseInt(process.env['PORT'] ?? '3000', 10)
 
   const apiKeys = parseApiKeys(apiKeysRaw)
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
   const app = createServer({ db, config, creditPolicy, apiKeys })
 
   serve({ fetch: app.fetch, port }, (info) => {
-    console.log(`freemium-guard-server listening on http://localhost:${info.port}`)
+    console.log(`tierguard-server listening on http://localhost:${info.port}`)
     console.log(`OpenAPI spec: http://localhost:${info.port}/openapi.json`)
     console.log(`Mode: ${mode}  App: ${appId}`)
   })

@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createCreditPolicy } from '@freemium-guard/credit-policy'
-import { createPGliteDatabase } from '@freemium-guard/db-postgres'
-import { createHasher, resolveConfig } from '@freemium-guard/shared'
+import { createTierguard } from '@tierguard/core'
+import { createCreditPolicy } from '@tierguard/credit-policy'
+import { createPGliteDatabase } from '@tierguard/db-postgres'
+import { createHasher, resolveConfig } from '@tierguard/shared'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const hasher = createHasher(secret)
   const config = resolveConfig({ hmacSecret: secret, appId: APP, mode: 'shadow' })
   const db = createPGliteDatabase()
-  const fg = createFreemiumGuard({
+  const tg = createTierguard({
     config,
     db,
     hasher,
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   try {
     const signups = Math.min(steps, 2)
     for (let i = 0; i < signups; i++) {
-      await fg.evaluate({
+      await tg.evaluate({
         appId: APP,
         externalId: `user-${i + 1}`,
         email: EMAILS[i] ?? null,
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     if (steps === 3) {
       const card = hasher.hash('card-4242-shared', 1)
       for (const accountId of ids) {
-        await fg.recordVerifiedSignals({
+        await tg.recordVerifiedSignals({
           appId: APP,
           accountId,
           signals: [{ signalType: 'card_fingerprint', valueHash: card, hmacKeyVersion: 1 }],

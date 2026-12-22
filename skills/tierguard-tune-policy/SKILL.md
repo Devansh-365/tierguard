@@ -1,16 +1,16 @@
 ---
-name: freemium-guard-tune-policy
+name: tierguard-tune-policy
 description: "Review shadow-mode data and propose credit policy changes. Reads the decision distribution, analyzes false positives, and suggests adjustments to grant amounts, score thresholds, or account routing. Never applies changes without your confirmation. Use this skill after running in shadow mode for a few days, when you want to reduce false positives, or before switching to enforce mode."
 ---
 
-# freemium-guard-tune-policy
+# tierguard-tune-policy
 
 Reads shadow data and proposes credit policy changes. This skill never applies changes on its own. Every proposed change must be reviewed and confirmed by a human before it takes effect.
 
 ## When to use this skill
 
 - "review my shadow report and suggest policy changes"
-- "tune my freemium-guard thresholds"
+- "tune my tierguard thresholds"
 - "too many false positives in shadow mode"
 - "lower the grant amount for new accounts"
 - "adjust the hold threshold"
@@ -19,7 +19,7 @@ Reads shadow data and proposes credit policy changes. This skill never applies c
 ## Step 1: Get the shadow report
 
 ```bash
-npx freemium-guard shadow-report --since 7d --json
+npx tierguard shadow-report --since 7d --json
 ```
 
 Or via the MCP server (if you have it configured):
@@ -47,10 +47,10 @@ Review the report output with these questions:
 ## Step 3: Read the current policy
 
 ```bash
-npx freemium-guard get-policy
+npx tierguard get-policy
 ```
 
-The policy config lives in `freemium-guard.config.ts`. Key fields:
+The policy config lives in `tierguard.config.ts`. Key fields:
 
 ```typescript
 // packages/shared/src/config/types.ts shapes
@@ -71,7 +71,7 @@ Tier rules (allow, allow_reduced, step_up, hold, deny) are defined by score band
 
 ## Step 4: Propose changes
 
-Based on the shadow data, write out a proposed diff of `freemium-guard.config.ts`. Show the before and after values clearly. For example:
+Based on the shadow data, write out a proposed diff of `tierguard.config.ts`. Show the before and after values clearly. For example:
 
 ```
 Proposed change:
@@ -86,14 +86,14 @@ Always explain the reasoning in one or two sentences per change.
 
 Present the full list of proposed changes and wait for explicit approval before writing any file or running any command. The confirmation must be clear and unambiguous. Do not apply changes based on a vague "looks good."
 
-After confirmation, update `freemium-guard.config.ts` with only the agreed-upon values.
+After confirmation, update `tierguard.config.ts` with only the agreed-upon values.
 
 ## Step 6: Switch to enforce mode (optional, human decision)
 
 Switching from shadow to enforce is a separate human decision. When the shadow data shows a false-positive rate you are comfortable with:
 
 ```bash
-# Update freemium-guard.config.ts
+# Update tierguard.config.ts
 # mode: 'shadow' -> mode: 'enforce'
 ```
 

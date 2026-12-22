@@ -1,6 +1,6 @@
 ---
 title: Quickstart with Express / Fastify
-description: Add freemium-guard to an Express or Fastify app to guard AI routes.
+description: Add tierguard to an Express or Fastify app to guard AI routes.
 ---
 
 The Express adapter adds middleware that checks credits before your route handler runs.
@@ -9,16 +9,16 @@ It also ships a Fastify plugin.
 ## Install
 
 ```bash
-pnpm add @freemium-guard/adapter-express @freemium-guard/db-postgres
-npx freemium-guard init
+pnpm add @tierguard/adapter-express @tierguard/db-postgres
+npx tierguard init
 ```
 
 ## Express
 
 ```ts
 import express from 'express'
-import { guardMiddleware } from '@freemium-guard/adapter-express'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+import { guardMiddleware } from '@tierguard/adapter-express'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
 
 const db = createPostgresDatabase(process.env.DATABASE_URL!)
 
@@ -49,16 +49,16 @@ mode it always calls `next()` regardless of credits.
 
 ```ts
 import Fastify from 'fastify'
-import { fastifyFreemiumGuard } from '@freemium-guard/adapter-express'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+import { fastifyTierguard } from '@tierguard/adapter-express'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
 
 const db = createPostgresDatabase(process.env.DATABASE_URL!)
 const fastify = Fastify()
 
-await fastify.register(fastifyFreemiumGuard, { db, appId: 'my-app' })
+await fastify.register(fastifyTierguard, { db, appId: 'my-app' })
 
 fastify.post('/api/ai/generate', {
-  preHandler: fastify.fg.guard({ cost: 1, benefitType: 'credits' }),
+  preHandler: fastify.tg.guard({ cost: 1, benefitType: 'credits' }),
   handler: async (request, reply) => {
     return { result: 'Hello from the AI!' }
   },

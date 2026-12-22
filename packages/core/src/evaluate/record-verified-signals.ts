@@ -28,7 +28,7 @@ import type {
   DecisionTier,
   Tx,
   VerifiedSignalInput,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import {
   HARD_SIGNAL_TYPES,
   ReasonCode,
@@ -36,7 +36,7 @@ import {
   SIGNAL_CATALOGUE_MAP,
   stableId,
   TIER_THRESHOLDS,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import type { SignalScore } from '../scoring/scorer.js'
 import { computeScore } from '../scoring/scorer.js'
 import { scoreToTier } from '../scoring/tiers.js'

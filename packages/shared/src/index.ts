@@ -1,27 +1,27 @@
 /**
- * @freemium-guard/shared
+ * @tierguard/shared
  *
- * Shared types, constants, error codes, ports, and utilities for freemium-guard.
+ * Shared types, constants, error codes, ports, and utilities for tierguard.
  * This package is the foundation all other packages build against.
  * It has no runtime dependencies other than zod and node:crypto.
  *
  * Import from sub-paths for tree-shaking, or use this barrel for convenience.
  */
 
-export type { FreemiumGuardConfigInput } from './config/define.js'
+export type { TierguardConfigInput } from './config/define.js'
 export { defineConfig, resolveConfig } from './config/define.js'
 export {
   CreditPolicyConfigSchema,
-  FreemiumGuardConfigSchema,
   QueueConfigSchema,
   ScoringConfigSchema,
+  TierguardConfigSchema,
 } from './config/schema.js'
 // Config types and helpers
 export type {
   CreditPolicyConfig,
-  FreemiumGuardConfig,
   QueueConfig,
   ScoringConfig,
+  TierguardConfig,
 } from './config/types.js'
 export type { SignalCatalogueEntry } from './constants/signals.js'
 // Constants
@@ -46,7 +46,7 @@ export {
   TIER_THRESHOLDS,
 } from './constants/thresholds.js'
 // Errors
-export { ErrorCode, FreemiumGuardError } from './errors/index.js'
+export { ErrorCode, TierguardError } from './errors/index.js'
 export type {
   AdapterOptions,
   AuthAdapterContract,

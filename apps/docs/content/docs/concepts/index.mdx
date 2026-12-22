@@ -1,6 +1,6 @@
 ---
 title: Concepts
-description: How freemium-guard scores signals, clusters accounts, and enforces credit limits.
+description: How tierguard scores signals, clusters accounts, and enforces credit limits.
 ---
 
 ## Signals: strong vs weak
@@ -68,7 +68,7 @@ Total: 100. Tier: `deny`.
 | 80-89 | hold | Queue for human review |
 | 90-100 | deny | Block account creation |
 
-Tier boundaries are defined in the shared constants and are not configurable at runtime. The cluster cap (`FreemiumGuardConfig.scoring.clusterCap`) and other scoring parameters are configurable.
+Tier boundaries are defined in the shared constants and are not configurable at runtime. The cluster cap (`TierguardConfig.scoring.clusterCap`) and other scoring parameters are configurable.
 
 ## Cluster model
 
@@ -107,12 +107,12 @@ clawback.
 
 ## Shadow mode
 
-In shadow mode, freemium-guard evaluates every sign-up and logs the decision to `fg_decisions`,
+In shadow mode, tierguard evaluates every sign-up and logs the decision to `tg_decisions`,
 but it never blocks any user. Shadow mode is the default.
 
 After running in shadow mode, review the shadow report to understand the decision distribution
 before switching to enforce mode:
 
 ```bash
-npx fg shadow-report
+npx tierguard shadow-report
 ```

@@ -3,7 +3,7 @@
  *
  * Measures evaluate() latency for 2,000 new signups.
  * Runs at concurrency 1 and concurrency 20, prints p50/p95/p99/max and
- * throughput. Expects the fgbench DB to already exist and be migrated
+ * throughput. Expects the tgbench DB to already exist and be migrated
  * (run seed.mjs first, or the DB will be empty: that is fine, evaluate
  * will create accounts).
  *
@@ -11,12 +11,12 @@
  *   node bench/evaluate.mjs
  */
 
-import { createFreemiumGuard } from '../packages/core/dist/index.js'
+import { createTierguard } from '../packages/core/dist/index.js'
 import { createCreditPolicy } from '../packages/credit-policy/dist/index.js'
 import { createPostgresDatabase } from '../packages/db-postgres/dist/index.js'
 import { createHasher, resolveConfig } from '../packages/shared/dist/index.js'
 
-const DB_URL = 'postgresql://fg@localhost:54329/fgbench'
+const DB_URL = 'postgresql://tg@localhost:54329/tgbench'
 const APP_ID = 'bench-eval'
 const SIGNUPS = 2_000
 
@@ -41,14 +41,14 @@ function makeSignup(i, batchLabel) {
   return {
     appId: APP_ID,
     externalId: `eval-${batchLabel}-${i}`,
-    email: `eval${batchLabel}${i}@fg.test`,
+    email: `eval${batchLabel}${i}@tg.test`,
     ipAddress: `172.16.${i % 254}.1`,
     userAgent: `BenchEval/1.0 (${i % 5})`,
     browserPayload: { deviceCookie: `eval-device-${i % 400}` },
   }
 }
 
-async function runBatch(fg, count, concurrency, batchLabel) {
+async function runBatch(tg, count, concurrency, batchLabel) {
   const latencies = []
   let idx = 0
 
@@ -56,7 +56,7 @@ async function runBatch(fg, count, concurrency, batchLabel) {
     while (idx < count) {
       const i = idx++
       const t0 = performance.now()
-      await fg.evaluate(makeSignup(i, batchLabel))
+      await tg.evaluate(makeSignup(i, batchLabel))
       latencies.push(Math.round(performance.now() - t0))
     }
   }
@@ -71,7 +71,7 @@ async function runBatch(fg, count, concurrency, batchLabel) {
 }
 
 async function main() {
-  console.log('=== freemium-guard bench: evaluate ===')
+  console.log('=== tierguard bench: evaluate ===')
   console.log(`DB: ${DB_URL}`)
   console.log(`New signups per run: ${SIGNUPS}`)
 
@@ -88,18 +88,18 @@ async function main() {
 
   const creditPolicy = createCreditPolicy(config.creditPolicy)
   const hasher = createHasher('a'.repeat(64))
-  const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+  const tg = createTierguard({ config, db, creditPolicy, hasher })
 
   // --- Concurrency 1 ---
   console.log(`\n[1/2] concurrency=1  (${SIGNUPS} signups)...`)
-  const r1 = await runBatch(fg, SIGNUPS, 1, 'c1')
+  const r1 = await runBatch(tg, SIGNUPS, 1, 'c1')
   const s1 = stats(r1.latencies)
   console.log(`  p50=${s1.p50}ms  p95=${s1.p95}ms  p99=${s1.p99}ms  max=${s1.max}ms`)
   console.log(`  throughput: ${r1.throughput} signups/sec  total: ${r1.elapsed}ms`)
 
   // --- Concurrency 20 ---
   console.log(`\n[2/2] concurrency=20  (${SIGNUPS} signups)...`)
-  const r20 = await runBatch(fg, SIGNUPS, 20, 'c20')
+  const r20 = await runBatch(tg, SIGNUPS, 20, 'c20')
   const s20 = stats(r20.latencies)
   console.log(`  p50=${s20.p50}ms  p95=${s20.p95}ms  p99=${s20.p99}ms  max=${s20.max}ms`)
   console.log(`  throughput: ${r20.throughput} signups/sec  total: ${r20.elapsed}ms`)

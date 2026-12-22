@@ -54,7 +54,7 @@ describe('payload shape', () => {
         json: async () => ({ token: 'tok-abc' }),
       }),
     )
-    await init({ consent: true, challengeEndpoint: '/api/fg/challenge' })
+    await init({ consent: true, challengeEndpoint: '/api/tg/challenge' })
   })
 
   it('returns a payload with required fields', async () => {
@@ -102,11 +102,11 @@ describe('challenge token', () => {
     })
     vi.stubGlobal('fetch', mockFetch)
 
-    await init({ consent: true, challengeEndpoint: '/api/fg/challenge' })
+    await init({ consent: true, challengeEndpoint: '/api/tg/challenge' })
     const payload = await getSignupPayload()
 
     expect(mockFetch).toHaveBeenCalledWith(
-      '/api/fg/challenge',
+      '/api/tg/challenge',
       expect.objectContaining({ method: 'POST' }),
     )
     expect(payload?.challengeToken).toBe('challenge-xyz')
@@ -115,7 +115,7 @@ describe('challenge token', () => {
   it('returns null challenge token when fetch fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network error')))
 
-    await init({ consent: true, challengeEndpoint: '/api/fg/challenge' })
+    await init({ consent: true, challengeEndpoint: '/api/tg/challenge' })
     const payload = await getSignupPayload()
 
     expect(payload?.challengeToken).toBeNull()
@@ -163,8 +163,8 @@ describe('challenge token', () => {
     await init({ consent: true })
     const headers = await getSignupHeaders()
 
-    expect(headers['x-fg-fingerprint']).toMatch(/^[0-9a-f]{64}$/)
-    expect(headers['x-fg-challenge']).toBe('hdr-tok')
+    expect(headers['x-tg-fingerprint']).toMatch(/^[0-9a-f]{64}$/)
+    expect(headers['x-tg-challenge']).toBe('hdr-tok')
   })
 })
 
@@ -254,8 +254,8 @@ describe('graceful degradation', () => {
     const inputs = form.querySelectorAll('input[type="hidden"]')
     const names = Array.from(inputs).map((i) => (i as HTMLInputElement).name)
 
-    expect(names).toContain('fg_fingerprint')
-    expect(names).toContain('fg_challenge')
+    expect(names).toContain('tg_fingerprint')
+    expect(names).toContain('tg_challenge')
   })
 
   it('appends no form fields when consent is false', async () => {

@@ -1,6 +1,6 @@
-# @freemium-guard/browser-sdk
+# @tierguard/browser-sdk
 
-Lightweight browser fingerprinting SDK for freemium-guard. Collects device signals, hashes them client-side with SubtleCrypto SHA-256, requests a server-issued challenge token, and assembles a signup payload ready to send to your backend.
+Lightweight browser fingerprinting SDK for tierguard. Collects device signals, hashes them client-side with SubtleCrypto SHA-256, requests a server-issued challenge token, and assembles a signup payload ready to send to your backend.
 
 Bundle size target: under 15 KB gzipped. No runtime dependencies.
 
@@ -11,7 +11,7 @@ No raw PII leaves the browser. Canvas and audio fingerprint values are SHA-256 h
 ## Installation
 
 ```bash
-pnpm add @freemium-guard/browser-sdk
+pnpm add @tierguard/browser-sdk
 ```
 
 ## Usage
@@ -21,12 +21,12 @@ pnpm add @freemium-guard/browser-sdk
 Call `init` once per page load, as early as possible, so collection runs in the background before the user reaches the signup form.
 
 ```ts
-import { init } from '@freemium-guard/browser-sdk'
+import { init } from '@tierguard/browser-sdk'
 
 // Call after the user accepts your privacy policy or cookie consent banner.
 await init({
   consent: true,
-  challengeEndpoint: '/api/fg/challenge', // default
+  challengeEndpoint: '/api/tg/challenge', // default
 })
 ```
 
@@ -35,23 +35,23 @@ When `consent` is `false` (or `init` has not been called), every getter returns 
 ### 2. Attach to a signup fetch
 
 ```ts
-import { getSignupPayload } from '@freemium-guard/browser-sdk'
+import { getSignupPayload } from '@tierguard/browser-sdk'
 
 async function handleSignup(formData: FormData) {
-  const fg = await getSignupPayload()
+  const tg = await getSignupPayload()
 
   await fetch('/api/auth/signup', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(fg
+      ...(tg
         ? {
-            'x-fg-fingerprint': fg.fingerprintHash,
-            ...(fg.challengeToken ? { 'x-fg-challenge': fg.challengeToken } : {}),
+            'x-tg-fingerprint': tg.fingerprintHash,
+            ...(tg.challengeToken ? { 'x-tg-challenge': tg.challengeToken } : {}),
           }
         : {}),
     },
-    body: JSON.stringify({ ...Object.fromEntries(formData), fg }),
+    body: JSON.stringify({ ...Object.fromEntries(formData), tg }),
   })
 }
 ```
@@ -59,21 +59,21 @@ async function handleSignup(formData: FormData) {
 ### 3. Or use the header helper
 
 ```ts
-import { getSignupHeaders } from '@freemium-guard/browser-sdk'
+import { getSignupHeaders } from '@tierguard/browser-sdk'
 
 const headers = await getSignupHeaders()
-// { 'x-fg-fingerprint': '...', 'x-fg-challenge': '...' }
+// { 'x-tg-fingerprint': '...', 'x-tg-challenge': '...' }
 ```
 
 ### 4. Or append hidden form fields
 
 ```ts
-import { appendHiddenFormFields } from '@freemium-guard/browser-sdk'
+import { appendHiddenFormFields } from '@tierguard/browser-sdk'
 
 const form = document.getElementById('signup-form') as HTMLFormElement
 await appendHiddenFormFields(form)
-// adds <input type="hidden" name="fg_fingerprint" value="...">
-// adds <input type="hidden" name="fg_challenge" value="...">
+// adds <input type="hidden" name="tg_fingerprint" value="...">
+// adds <input type="hidden" name="tg_challenge" value="...">
 ```
 
 ## API
@@ -85,7 +85,7 @@ Initialize the SDK. Resets all cached state on each call.
 | Field               | Type      | Default               | Description                             |
 | ------------------- | --------- | --------------------- | --------------------------------------- |
 | `consent`           | `boolean` | required              | Consent gate. No collection when false. |
-| `challengeEndpoint` | `string \| null` | `'/api/fg/challenge'` | POST endpoint for challenge tokens. `null` skips the challenge. |
+| `challengeEndpoint` | `string \| null` | `'/api/tg/challenge'` | POST endpoint for challenge tokens. `null` skips the challenge. |
 
 ### `getFingerprint(): Promise<FingerprintResult | null>`
 
@@ -101,7 +101,7 @@ Returns HTTP headers ready to spread into a fetch call.
 
 ### `appendHiddenFormFields(form: HTMLFormElement): Promise<void>`
 
-Appends `fg_fingerprint` and `fg_challenge` hidden fields to a form element.
+Appends `tg_fingerprint` and `tg_challenge` hidden fields to a form element.
 
 ## Device signals collected
 

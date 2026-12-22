@@ -21,7 +21,7 @@
  * @see https://www.twilio.com/docs/verify/api/verification
  * @see https://www.twilio.com/docs/verify/api/verification-check
  */
-import type { OtpProvider, OtpSendResult, OtpVerifyResult } from '@freemium-guard/shared'
+import type { OtpProvider, OtpSendResult, OtpVerifyResult } from '@tierguard/shared'
 
 const BASE_URL = 'https://verify.twilio.com/v2'
 

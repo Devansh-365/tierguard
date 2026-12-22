@@ -1,22 +1,22 @@
 {
-  "name": "@freemium-guard/shared",
+  "name": "@tierguard/shared",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Shared types and utilities for freemium-guard packages",
+  "description": "Shared types and utilities for tierguard packages",
   "keywords": [
     "freemium",
     "guard",
     "shared",
     "types"
   ],
-  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/shared#readme",
+  "homepage": "https://github.com/Devansh-365/tierguard/tree/main/packages/shared#readme",
   "bugs": {
-    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+    "url": "https://github.com/Devansh-365/tierguard/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "url": "git+https://github.com/Devansh-365/tierguard.git",
     "directory": "packages/shared"
   },
   "engines": {

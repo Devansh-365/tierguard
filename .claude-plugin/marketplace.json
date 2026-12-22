@@ -1,31 +1,31 @@
 {
-  "name": "freemium-guard",
-  "description": "Plugins for freemium-guard, the self-hosted Postgres library that stops free trial abuse and credit farming.",
+  "name": "tierguard",
+  "description": "Plugins for tierguard, the self-hosted Postgres library that stops free trial abuse and credit farming.",
   "owner": {
-    "name": "freemium-guard"
+    "name": "tierguard"
   },
   "plugins": [
     {
-      "name": "freemium-guard",
+      "name": "tierguard",
       "source": ".",
-      "description": "Four skills for setup, policy tuning, cluster investigation, and decision explanations, plus the freemium-guard MCP server running against your own Postgres.",
+      "description": "Four skills for setup, policy tuning, cluster investigation, and decision explanations, plus the tierguard MCP server running against your own Postgres.",
       "version": "0.1.0",
       "license": "MIT",
-      "repository": "https://github.com/Devansh-365/freemium-guard",
+      "repository": "https://github.com/Devansh-365/tierguard",
       "keywords": ["fraud", "free-trial-abuse", "credit-farming", "postgres", "mcp"],
       "userConfig": {
         "database_url": {
           "type": "string",
           "title": "Postgres connection string",
-          "description": "DATABASE_URL for the database where freemium-guard stores its tables.",
+          "description": "DATABASE_URL for the database where tierguard stores its tables.",
           "required": true,
           "sensitive": true
         }
       },
       "mcpServers": {
-        "freemium-guard": {
+        "tierguard": {
           "command": "npx",
-          "args": ["-y", "--package=@freemium-guard/mcp", "freemium-guard-mcp", "--scopes", "read"],
+          "args": ["-y", "--package=@tierguard/mcp", "tierguard-mcp", "--scopes", "read"],
           "env": {
             "DATABASE_URL": "${user_config.database_url}"
           }

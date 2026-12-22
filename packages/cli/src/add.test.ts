@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { runAdd } from './commands/add.js'
 
-describe('fg add', () => {
+describe('tg add', () => {
   let tmpDir: string
 
   beforeEach(async () => {
     const { mkdir } = await import('node:fs/promises')
-    tmpDir = path.join(tmpdir(), `fg-test-add-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    tmpDir = path.join(tmpdir(), `tg-test-add-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     await mkdir(tmpDir, { recursive: true })
   })
 

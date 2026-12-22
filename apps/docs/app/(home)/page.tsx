@@ -11,11 +11,11 @@ export default function HomePage() {
       }}
     >
       <h1 style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', marginBottom: 16 }}>
-        freemium-guard
+        tierguard
       </h1>
       <p style={{ fontSize: 20, color: '#555', marginBottom: 32, lineHeight: 1.6 }}>
-        freemium-guard classifies sign-up events by abuse risk and blocks suspicious accounts before
-        they consume your free tier. It runs in your own Postgres database and ships as MIT-licensed
+        tierguard classifies sign-up events by abuse risk and blocks suspicious accounts before they
+        consume your free tier. It runs in your own Postgres database and ships as MIT-licensed
         source code. Adapters exist for Better Auth, Auth.js, Supabase, Clerk, Express, and any HTTP
         backend.
       </p>

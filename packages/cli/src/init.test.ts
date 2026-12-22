@@ -10,7 +10,7 @@ const TMP_BASE = tmpdir()
 async function makeTmpProject(overrides: Record<string, unknown> = {}): Promise<string> {
   const dir = path.join(
     TMP_BASE,
-    `fg-test-init-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    `tg-test-init-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   )
   const { mkdir, writeFile } = await import('node:fs/promises')
   await mkdir(dir, { recursive: true })
@@ -27,7 +27,7 @@ async function makeTmpProject(overrides: Record<string, unknown> = {}): Promise<
   return dir
 }
 
-describe('fg init', () => {
+describe('tg init', () => {
   let tmpDir: string
 
   beforeEach(async () => {
@@ -47,17 +47,17 @@ describe('fg init', () => {
 
     expect(result.framework).toBe('next-app-router')
     expect(result.auth).toBe('better-auth')
-    expect(result.filesWritten).toContain('freemium-guard.config.ts')
+    expect(result.filesWritten).toContain('tierguard.config.ts')
   })
 
   it('defaults to shadow mode', async () => {
     await runInit({ yes: true, json: false, cwd: tmpDir })
 
-    const config = await readFile(path.join(tmpDir, 'freemium-guard.config.ts'), 'utf8')
+    const config = await readFile(path.join(tmpDir, 'tierguard.config.ts'), 'utf8')
     expect(config).toContain("mode: 'shadow'")
   })
 
-  it('writes FG_HMAC_SECRET to .env.local but does NOT print it to stdout', async () => {
+  it('writes TIERGUARD_HMAC_SECRET to .env.local but does NOT print it to stdout', async () => {
     const output: string[] = []
     const originalLog = console.log
     console.log = (...args: unknown[]) => output.push(args.join(' '))
@@ -70,10 +70,10 @@ describe('fg init', () => {
 
     // Secret must be in .env.local
     const envLocal = await readFile(path.join(tmpDir, '.env.local'), 'utf8')
-    expect(envLocal).toMatch(/FG_HMAC_SECRET=[0-9a-f]{64}/)
+    expect(envLocal).toMatch(/TIERGUARD_HMAC_SECRET=[0-9a-f]{64}/)
 
     // Secret value must NOT appear in any output line
-    const secretMatch = /FG_HMAC_SECRET=([0-9a-f]+)/.exec(envLocal)
+    const secretMatch = /TIERGUARD_HMAC_SECRET=([0-9a-f]+)/.exec(envLocal)
     const secretValue = secretMatch?.[1]
     expect(secretValue).toBeDefined()
     if (secretValue) {
@@ -106,8 +106,8 @@ describe('fg init', () => {
   it('writes Next.js App Router challenge route and proof page', async () => {
     const result = await runInit({ yes: true, json: false, cwd: tmpDir })
 
-    expect(result.filesWritten).toContain('app/api/fg/challenge/route.ts')
-    expect(result.filesWritten).toContain('app/fg-check/page.tsx')
+    expect(result.filesWritten).toContain('app/api/tg/challenge/route.ts')
+    expect(result.filesWritten).toContain('app/tg-check/page.tsx')
   })
 
   it('reports fromScratch=true when DATABASE_URL is absent', async () => {

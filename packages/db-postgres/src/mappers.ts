@@ -23,7 +23,7 @@ import type {
   RetentionConfig,
   Signal,
   SweepLease,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import type { DbRow } from './runner.js'
 
 function num(v: unknown): number {

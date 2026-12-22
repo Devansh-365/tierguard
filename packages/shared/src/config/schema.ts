@@ -30,7 +30,7 @@ export const QueueConfigSchema = z.object({
   maxAttempts: z.number().int().positive().default(3),
 })
 
-export const FreemiumGuardConfigSchema = z.object({
+export const TierguardConfigSchema = z.object({
   appId: z.string().min(1).default('default'),
   hmacSecret: z.string().min(32, 'HMAC secret must be at least 32 characters'),
   databaseUrl: z.string().url().optional(),

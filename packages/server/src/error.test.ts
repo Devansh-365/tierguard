@@ -9,13 +9,13 @@ describe('internalError', () => {
     app.get('/boom', (c) =>
       internalError(
         c,
-        new Error('duplicate key value violates unique constraint "fg_grants_pkey"'),
+        new Error('duplicate key value violates unique constraint "tg_grants_pkey"'),
       ),
     )
     const res = await app.request('/boom')
     expect(res.status).toBe(500)
     const text = await res.text()
-    expect(text).not.toContain('fg_grants')
+    expect(text).not.toContain('tg_grants')
     expect(text).toContain('An unexpected error occurred')
     expect(spy).toHaveBeenCalled()
     spy.mockRestore()

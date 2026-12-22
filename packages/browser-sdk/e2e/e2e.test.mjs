@@ -1,5 +1,5 @@
 /**
- * e2e tests for @freemium-guard/browser-sdk and @freemium-guard/browser-sdk-botd.
+ * e2e tests for @tierguard/browser-sdk and @tierguard/browser-sdk-botd.
  *
  * Run after build: node e2e/e2e.test.mjs  (or pnpm test:e2e from packages/browser-sdk)
  *
@@ -71,7 +71,7 @@ ${withBotd ? `import { extendWithBotd } from '/botd-wrapper.js';` : ''}
 
 window.__runSdkTest = async () => {
   const t0 = performance.now();
-  await init({ consent: true, challengeEndpoint: '/api/fg/challenge' });
+  await init({ consent: true, challengeEndpoint: '/api/tg/challenge' });
   const initMs = performance.now() - t0;
   const t1 = performance.now();
   const payload = await getSignupPayload();
@@ -122,7 +122,7 @@ function startServer() {
       res.writeHead(200, { 'content-type': 'application/javascript' })
       return res.end(botdEsmContent)
     }
-    if (url === '/api/fg/challenge' && req.method === 'POST') {
+    if (url === '/api/tg/challenge' && req.method === 'POST') {
       let body = ''
       req.on('data', (c) => {
         body += c
@@ -171,7 +171,7 @@ function check(label, fn) {
 
 // --- Main ---
 async function run() {
-  console.log('\n=== @freemium-guard/browser-sdk e2e ===\n')
+  console.log('\n=== @tierguard/browser-sdk e2e ===\n')
 
   // 1. Size check (pure Node, no browser needed)
   console.log('[1] Gzipped bundle sizes')
@@ -249,20 +249,20 @@ async function run() {
       assert.equal(lsLength, 0, `${lsLength} entries in localStorage`)
     })
 
-    // The only expected requests: GET /, GET /sdk.js, POST /api/fg/challenge
+    // The only expected requests: GET /, GET /sdk.js, POST /api/tg/challenge
     // Exclude favicon.ico which Chrome requests automatically for every page.
     const unexpected = requests.filter(
       (u) =>
         !u.endsWith('/') &&
         !u.includes('/sdk.js') &&
-        !u.includes('/api/fg/challenge') &&
+        !u.includes('/api/tg/challenge') &&
         !u.includes('/favicon.ico'),
     )
     check('no unexpected network requests (only page + sdk.js + challenge POST)', () => {
       assert.equal(unexpected.length, 0, `unexpected: ${unexpected.join(', ')}`)
     })
-    check('challenge POST was made to /api/fg/challenge', () => {
-      assert.ok(requests.some((u) => u.includes('/api/fg/challenge')))
+    check('challenge POST was made to /api/tg/challenge', () => {
+      assert.ok(requests.some((u) => u.includes('/api/tg/challenge')))
     })
 
     const noConsentResult = await page.evaluate(() => window.__runNoConsentTest())

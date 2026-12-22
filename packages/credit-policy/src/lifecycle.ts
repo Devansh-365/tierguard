@@ -1,5 +1,5 @@
-import type { Appeal, DatabasePort, Grant } from '@freemium-guard/shared'
-import { CLAWBACK_HOURS } from '@freemium-guard/shared'
+import type { Appeal, DatabasePort, Grant } from '@tierguard/shared'
+import { CLAWBACK_HOURS } from '@tierguard/shared'
 
 // ---------------------------------------------------------------------------
 // Freeze

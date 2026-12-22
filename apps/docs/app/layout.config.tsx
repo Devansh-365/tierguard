@@ -2,7 +2,7 @@ import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared'
 
 export const baseOptions: BaseLayoutProps = {
   nav: {
-    title: 'freemium-guard',
+    title: 'tierguard',
   },
   links: [
     {
@@ -12,7 +12,7 @@ export const baseOptions: BaseLayoutProps = {
     },
     {
       text: 'GitHub',
-      url: 'https://github.com/Devansh-365/freemium-guard',
+      url: 'https://github.com/Devansh-365/tierguard',
     },
   ],
 }

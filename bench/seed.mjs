@@ -6,16 +6,16 @@
  * shared device cookies (5 accts/device), card-fingerprint farms (10 accts/card).
  *
  * Usage:
- *   createdb -h localhost -p 54329 -U fg fgbench
+ *   createdb -h localhost -p 54329 -U tg tgbench
  *   node bench/seed.mjs
  */
 
-import { createFreemiumGuard } from '../packages/core/dist/index.js'
+import { createTierguard } from '../packages/core/dist/index.js'
 import { createCreditPolicy } from '../packages/credit-policy/dist/index.js'
 import { createPostgresDatabase, migrate } from '../packages/db-postgres/dist/index.js'
 import { createHasher, resolveConfig } from '../packages/shared/dist/index.js'
 
-const DB_URL = 'postgresql://fg@localhost:54329/fgbench'
+const DB_URL = 'postgresql://tg@localhost:54329/tgbench'
 const APP_ID = 'bench'
 const TOTAL = 10_000
 const CONCURRENCY = 20
@@ -38,7 +38,7 @@ function makeSignup(i) {
   return {
     appId: APP_ID,
     externalId: `bench-user-${padded(i)}`,
-    email: `user${padded(i)}@fg.test`,
+    email: `user${padded(i)}@tg.test`,
     ipAddress: `10.${Math.floor(ipIndex / 254)}.${ipIndex % 254}.1`,
     userAgent: `Mozilla/5.0 BenchBot/${i % 20}`, // 20 UA variants
     browserPayload: {
@@ -81,7 +81,7 @@ async function runConcurrent(tasks, concurrency) {
 }
 
 async function main() {
-  console.log('=== freemium-guard bench: seed ===')
+  console.log('=== tierguard bench: seed ===')
   console.log(`DB: ${DB_URL}`)
   console.log(`Accounts: ${TOTAL}, concurrency: ${CONCURRENCY}`)
 
@@ -102,12 +102,12 @@ async function main() {
 
   const creditPolicy = createCreditPolicy(config.creditPolicy)
   const hasher = createHasher('a'.repeat(64))
-  const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+  const tg = createTierguard({ config, db, creditPolicy, hasher })
 
   console.log('\n[2/3] Seeding accounts...')
   const t0 = Date.now()
 
-  const tasks = Array.from({ length: TOTAL }, (_, i) => () => fg.evaluate(makeSignup(i)))
+  const tasks = Array.from({ length: TOTAL }, (_, i) => () => tg.evaluate(makeSignup(i)))
   const errors = await runConcurrent(tasks, CONCURRENCY)
 
   const elapsed = Date.now() - t0

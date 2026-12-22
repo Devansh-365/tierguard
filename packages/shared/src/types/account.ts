@@ -9,7 +9,7 @@ export type AccountStatus = 'active' | 'suspended' | 'banned' | 'appeal_pending'
 
 /**
  * A single registered account in one app deployment.
- * freemium-guard never stores raw PII: email/phone are stored as HMAC hashes only.
+ * tierguard never stores raw PII: email/phone are stored as HMAC hashes only.
  */
 export interface Account {
   /** UUID primary key */

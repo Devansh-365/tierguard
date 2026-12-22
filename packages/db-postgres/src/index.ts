@@ -1,5 +1,5 @@
 /**
- * @freemium-guard/db-postgres
+ * @tierguard/db-postgres
  *
  * Full DatabasePort implementation for Postgres and PGlite.
  *

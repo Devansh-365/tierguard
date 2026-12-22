@@ -2,22 +2,22 @@
  * Shared helpers for integration tests.
  */
 
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createCreditPolicy } from '@freemium-guard/credit-policy'
+import { createTierguard } from '@tierguard/core'
+import { createCreditPolicy } from '@tierguard/credit-policy'
 import {
   createPGliteDatabase,
   createPostgresDatabase,
   createTestDatabase,
   dropTestDatabase,
-} from '@freemium-guard/db-postgres'
-import { PostgresQueue } from '@freemium-guard/queue'
-import type { DatabasePort, FreemiumGuardConfig } from '@freemium-guard/shared'
-import { createHasher, resolveConfig } from '@freemium-guard/shared'
+} from '@tierguard/db-postgres'
+import { PostgresQueue } from '@tierguard/queue'
+import type { DatabasePort, TierguardConfig } from '@tierguard/shared'
+import { createHasher, resolveConfig } from '@tierguard/shared'
 
 export const TEST_APP_ID = 'integration-test'
 export const TEST_HMAC_SECRET = 'a'.repeat(64) // 64-char hex for tests
 
-export function makeConfig(): FreemiumGuardConfig {
+export function makeConfig(): TierguardConfig {
   return resolveConfig({
     appId: TEST_APP_ID,
     hmacSecret: TEST_HMAC_SECRET,
@@ -36,7 +36,7 @@ export function makeConfig(): FreemiumGuardConfig {
   })
 }
 
-export function makeTwoPhaseConfig(): FreemiumGuardConfig {
+export function makeTwoPhaseConfig(): TierguardConfig {
   return resolveConfig({
     appId: TEST_APP_ID,
     hmacSecret: TEST_HMAC_SECRET,
@@ -45,12 +45,12 @@ export function makeTwoPhaseConfig(): FreemiumGuardConfig {
   })
 }
 
-export function makeGuard(db: DatabasePort, overrideConfig?: FreemiumGuardConfig) {
+export function makeGuard(db: DatabasePort, overrideConfig?: TierguardConfig) {
   const config = overrideConfig ?? makeConfig()
   const creditPolicy = createCreditPolicy(config.creditPolicy)
   const hasher = createHasher(TEST_HMAC_SECRET)
   return {
-    fg: createFreemiumGuard({ config, db, creditPolicy, hasher }),
+    tg: createTierguard({ config, db, creditPolicy, hasher }),
     config,
     creditPolicy,
     hasher,
@@ -66,7 +66,7 @@ export function makePGliteDb(): DatabasePort {
  * Create a real Postgres database for a single test run.
  * Returns null when DATABASE_URL is not set.
  *
- * Creates a fresh, isolated database (fgtest_<timestamp>_<rand>) then
+ * Creates a fresh, isolated database (tgtest_<timestamp>_<rand>) then
  * migrates it. The returned end() drops the database as well, so running
  * the test suite twice in a row always starts from a clean slate.
  */

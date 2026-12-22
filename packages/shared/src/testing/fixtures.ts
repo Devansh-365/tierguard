@@ -1,5 +1,5 @@
 /**
- * Test fixtures for freemium-guard.
+ * Test fixtures for tierguard.
  *
  * Rules:
  * - No real PII. All emails, phones, and IPs are clearly synthetic.
@@ -16,20 +16,20 @@ export const MAGIC_APP_ID = 'test-app'
  */
 export const MAGIC_EMAILS = {
   /** Scores in the 'allow' tier (score 0-39). */
-  ALLOW: 'allow@fg.test',
+  ALLOW: 'allow@tg.test',
   /** Scores in the 'allow_reduced' tier (score 40-59). */
-  ALLOW_REDUCED: 'reduced@fg.test',
+  ALLOW_REDUCED: 'reduced@tg.test',
   /** Scores in the 'step_up' tier (score 60-79). */
-  STEP_UP: 'stepup@fg.test',
+  STEP_UP: 'stepup@tg.test',
   /** Scores in the 'hold' tier (score 80-89). */
-  HOLD: 'hold@fg.test',
+  HOLD: 'hold@tg.test',
   /** Scores in the 'deny' tier (score 90-100). */
-  DENY: 'deny@fg.test',
+  DENY: 'deny@tg.test',
   /** Used for idempotency tests. */
-  IDEM: 'idem@fg.test',
+  IDEM: 'idem@tg.test',
   /** Used for cluster merge tests. */
-  CLUSTER_A: 'cluster-a@fg.test',
-  CLUSTER_B: 'cluster-b@fg.test',
+  CLUSTER_A: 'cluster-a@tg.test',
+  CLUSTER_B: 'cluster-b@tg.test',
 } as const
 
 /**

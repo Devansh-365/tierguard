@@ -12,11 +12,11 @@
  *   await db.transaction(async (tx) => { ... })
  *
  * Run migrations separately:
- *   import { migrate } from '@freemium-guard/db-postgres'
+ *   import { migrate } from '@tierguard/db-postgres'
  *   await migrate(process.env.DATABASE_URL!)
  */
 
-import type { DatabasePort, Tx } from '@freemium-guard/shared'
+import type { DatabasePort, Tx } from '@tierguard/shared'
 import postgres from 'postgres'
 import type { QueryRunner } from './runner.js'
 import { buildTx } from './tx.js'

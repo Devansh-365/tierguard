@@ -1,4 +1,4 @@
-import type { AsyncJob, AsyncJobType, EnqueueJobData } from '@freemium-guard/shared'
+import type { AsyncJob, AsyncJobType, EnqueueJobData } from '@tierguard/shared'
 
 /** Handler function for a specific job type. Throw to signal failure and trigger retry. */
 export type JobHandler = (job: AsyncJob) => Promise<void>

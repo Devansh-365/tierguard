@@ -4,7 +4,7 @@
  * Every error uses the shape:
  *   { "error": { "code": "...", "message": "...", "details": [...] } }
  *
- * "code" values align with ErrorCode from @freemium-guard/shared where possible.
+ * "code" values align with ErrorCode from @tierguard/shared where possible.
  */
 
 import type { Context } from 'hono'
@@ -57,7 +57,7 @@ export function notFoundError(c: Context, resource: string): Response {
 export function internalError(c: Context, err: unknown): Response {
   // Log the real error on the server. Callers get a generic message so database
   // details (schema, table and constraint names) never leave the process.
-  console.error('[freemium-guard/server] internal error', err)
+  console.error('[tierguard/server] internal error', err)
   return errorJson(c, 500, 'INTERNAL_ERROR', 'An unexpected error occurred')
 }
 

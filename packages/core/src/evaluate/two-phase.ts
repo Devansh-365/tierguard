@@ -4,15 +4,15 @@ import type {
   DatabasePort,
   DecisionResponse,
   EvaluateInput,
-  FreemiumGuardConfig,
   HashingPort,
   InsertDecisionData,
   InsertGrantData,
   RawSignalInput,
   SignalSourcePort,
+  TierguardConfig,
   Tx,
   UpsertSignalData,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import {
   HARD_SIGNAL_TYPES,
   normalizeEmail,
@@ -21,7 +21,7 @@ import {
   SCORING_MODEL_VERSION,
   SIGNAL_CATALOGUE_MAP,
   stableId,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import type { SignalScore } from '../scoring/scorer.js'
 import { computeScore } from '../scoring/scorer.js'
 import { scoreToTier } from '../scoring/tiers.js'
@@ -56,7 +56,7 @@ interface Phase2JobPayload {
 export async function evaluateTwoPhase(
   evaluateInput: EvaluateInput,
   options: {
-    config: FreemiumGuardConfig
+    config: TierguardConfig
     db: DatabasePort
     creditPolicy: CreditPolicyEngine
     hasher: HashingPort
@@ -406,7 +406,7 @@ export async function evaluateTwoPhase(
 export async function runPhase2(
   job: AsyncJob,
   options: {
-    config: FreemiumGuardConfig
+    config: TierguardConfig
     db: DatabasePort
     creditPolicy: CreditPolicyEngine
   },

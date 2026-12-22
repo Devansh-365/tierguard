@@ -1,10 +1,5 @@
-import type {
-  Cluster,
-  DatabasePort,
-  FreemiumGuardConfig,
-  HashingPort,
-} from '@freemium-guard/shared'
-import { MERGE_RECHECK_MINUTES, SIGNAL_CATALOGUE_MAP } from '@freemium-guard/shared'
+import type { Cluster, DatabasePort, HashingPort, TierguardConfig } from '@tierguard/shared'
+import { MERGE_RECHECK_MINUTES, SIGNAL_CATALOGUE_MAP } from '@tierguard/shared'
 import type { SignalScore } from '../scoring/scorer.js'
 import { computeScore } from '../scoring/scorer.js'
 import { scoreToTier } from '../scoring/tiers.js'
@@ -28,7 +23,7 @@ export async function splitCluster(
   clusterId: string,
   accountIds: string[],
   options: {
-    config: FreemiumGuardConfig
+    config: TierguardConfig
     db: DatabasePort
     hasher: HashingPort
   },
@@ -93,7 +88,7 @@ export async function splitCluster(
  * Returns the number of merges rechecked.
  */
 export async function recheckMerges(options: {
-  config: FreemiumGuardConfig
+  config: TierguardConfig
   db: DatabasePort
   minutesThreshold?: number
 }): Promise<number> {

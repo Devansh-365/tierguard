@@ -1,4 +1,4 @@
-import type { AsyncJob, AsyncJobType, EnqueueJobData } from '@freemium-guard/shared'
+import type { AsyncJob, AsyncJobType, EnqueueJobData } from '@tierguard/shared'
 
 /**
  * Minimum interface for a Vercel Queue client.
@@ -31,16 +31,16 @@ export interface VercelQueueMessage {
 }
 
 /**
- * Vercel Queues adapter for freemium-guard.
+ * Vercel Queues adapter for tierguard.
  *
  * Usage (in your Next.js or Vercel Functions code):
  * ```ts
  * import { QueueClient } from '@vercel/functions'
- * import { VercelQueueAdapter } from '@freemium-guard/queue/adapters/vercel'
+ * import { VercelQueueAdapter } from '@tierguard/queue/adapters/vercel'
  *
  * const adapter = new VercelQueueAdapter({
  *   client: new QueueClient(),
- *   queueUrl: process.env.FREEMIUM_GUARD_QUEUE_URL!,
+ *   queueUrl: process.env.TIERGUARD_QUEUE_URL!,
  * })
  *
  * // Enqueue from your auth handler:

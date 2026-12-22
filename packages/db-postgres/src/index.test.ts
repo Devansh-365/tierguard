@@ -1,5 +1,5 @@
 /**
- * Tests for @freemium-guard/db-postgres
+ * Tests for @tierguard/db-postgres
  *
  * 1. DatabasePort conformance suite against PGlite (always runs)
  * 2. Migration idempotency test
@@ -12,7 +12,7 @@ import {
   databasePortConformanceSuite,
   MAGIC_APP_ID,
   makeMagicHash,
-} from '@freemium-guard/shared/testing'
+} from '@tierguard/shared/testing'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createPGliteDatabase, createPostgresDatabase, generateSql, migrate } from './index.js'
@@ -60,14 +60,14 @@ describe('migrations', () => {
     const sql = generateSql()
     expect(typeof sql).toBe('string')
     expect(sql.length).toBeGreaterThan(100)
-    expect(sql).toContain('fg_accounts')
-    expect(sql).toContain('fg_signals')
-    expect(sql).toContain('fg_grants')
-    expect(sql).toContain('fg_decisions')
-    expect(sql).toContain('fg_clusters')
-    expect(sql).toContain('fg_appeals')
-    expect(sql).toContain('fg_async_jobs')
-    expect(sql).toContain('freemium_guard')
+    expect(sql).toContain('tg_accounts')
+    expect(sql).toContain('tg_signals')
+    expect(sql).toContain('tg_grants')
+    expect(sql).toContain('tg_decisions')
+    expect(sql).toContain('tg_clusters')
+    expect(sql).toContain('tg_appeals')
+    expect(sql).toContain('tg_async_jobs')
+    expect(sql).toContain('tierguard')
   })
 })
 
@@ -198,15 +198,15 @@ if (databaseUrl) {
     })
 
     // The suite expects an empty database for every test (PGlite gives it a fresh
-    // instance). On a shared Postgres, empty every freemium_guard table first.
+    // instance). On a shared Postgres, empty every tierguard table first.
     beforeEach(async () => {
       const admin = postgres(databaseUrl, { max: 1, onnotice: () => {} })
       try {
         const rows = await admin<{ tablename: string }[]>`
           SELECT tablename FROM pg_tables
-          WHERE schemaname = 'freemium_guard' AND tablename NOT LIKE '%migrations%'`
+          WHERE schemaname = 'tierguard' AND tablename NOT LIKE '%migrations%'`
         if (rows.length > 0) {
-          const list = rows.map((r) => `freemium_guard."${r.tablename}"`).join(', ')
+          const list = rows.map((r) => `tierguard."${r.tablename}"`).join(', ')
           await admin.unsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`)
         }
       } finally {

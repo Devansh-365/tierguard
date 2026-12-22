@@ -1,15 +1,15 @@
 ---
 title: Privacy and Consent
-description: How freemium-guard handles personal data. Guidance for GDPR and India DPDP compliance. Not legal advice.
+description: How tierguard handles personal data. Guidance for GDPR and India DPDP compliance. Not legal advice.
 ---
 
-This page explains how freemium-guard handles personal data and what you need to implement
+This page explains how tierguard handles personal data and what you need to implement
 to comply with GDPR and the India DPDP Act. It is not legal advice. Review these notes
 with your own legal counsel.
 
-## What freemium-guard stores
+## What tierguard stores
 
-freemium-guard never stores raw PII. All identifiers are hashed with HMAC-SHA256 before they
+tierguard never stores raw PII. All identifiers are hashed with HMAC-SHA256 before they
 reach the database:
 
 | Data | What is stored |
@@ -20,7 +20,7 @@ reach the database:
 | IP address | Not stored (only used for scoring during evaluate()) |
 | Device cookie | An opaque random ID set server-side, never read by the browser SDK |
 
-The host app owns all raw PII. freemium-guard stores only hashed signal values and an opaque
+The host app owns all raw PII. tierguard stores only hashed signal values and an opaque
 `external_id` that maps to the host app's user ID.
 
 ## Consent requirements
@@ -38,7 +38,7 @@ called.
 ## Consent code pattern
 
 ```ts
-import { init } from '@freemium-guard/browser-sdk'
+import { init } from '@tierguard/browser-sdk'
 
 // In your consent banner handler:
 async function onConsentAccepted() {
@@ -46,7 +46,7 @@ async function onConsentAccepted() {
 }
 
 // On page load, check stored consent:
-const hasConsent = localStorage.getItem('fg_consent') === 'true'
+const hasConsent = localStorage.getItem('tg_consent') === 'true'
 if (hasConsent) {
   await init({ consent: true })
 }
@@ -54,7 +54,7 @@ if (hasConsent) {
 
 ## Retention
 
-The default retention period is 12 months. freemium-guard uses partitioned tables and drops
+The default retention period is 12 months. tierguard uses partitioned tables and drops
 old partitions automatically. Set `retentionDays` in your config to change the period.
 
 ## Right to erasure
@@ -62,17 +62,17 @@ old partitions automatically. Set `retentionDays` in your config to change the p
 To delete all data for a user:
 
 ```bash
-fg account delete <externalId>
+tg account delete <externalId>
 ```
 
-Or use the MCP write tool `fg_delete_account` from your coding agent.
+Or use the MCP write tool `tg_delete_account` from your coding agent.
 
 ## Data residency
 
-freemium-guard runs entirely in your Postgres instance. Data never leaves your infrastructure.
+tierguard runs entirely in your Postgres instance. Data never leaves your infrastructure.
 
 ## Consent templates
 
-Ready-to-use consent text in English and Hindi is in `templates/legal/` of the freemium-guard
+Ready-to-use consent text in English and Hindi is in `templates/legal/` of the tierguard
 repository. These templates are for reference only. Review them with your legal counsel before
 using them in production.

@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "freemium-guard": {
+    "tierguard": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "--package=@freemium-guard/mcp", "freemium-guard-mcp", "--scopes", "read"],
+      "args": ["-y", "--package=@tierguard/mcp", "tierguard-mcp", "--scopes", "read"],
       "env": {
         "DATABASE_URL": "${env:DATABASE_URL}"
       }

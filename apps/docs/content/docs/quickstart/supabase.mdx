@@ -1,6 +1,6 @@
 ---
 title: Quickstart with Supabase
-description: Add freemium-guard to a Supabase Auth app using webhook hooks.
+description: Add tierguard to a Supabase Auth app using webhook hooks.
 ---
 
 The Supabase adapter verifies incoming Supabase Auth Hook payloads using the Standard Webhooks
@@ -9,30 +9,30 @@ signature scheme and runs freemium evaluation.
 ## Install
 
 ```bash
-pnpm add @freemium-guard/adapter-supabase @freemium-guard/db-postgres
-npx freemium-guard init
+pnpm add @tierguard/adapter-supabase @tierguard/db-postgres
+npx tierguard init
 ```
 
 ## Set up the webhook endpoint
 
 ```ts
-// app/api/fg/supabase/route.ts
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createSupabaseAdapter } from '@freemium-guard/adapter-supabase'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+// app/api/tg/supabase/route.ts
+import { createTierguard } from '@tierguard/core'
+import { createSupabaseAdapter } from '@tierguard/adapter-supabase'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
 
 const db = createPostgresDatabase(process.env.DATABASE_URL!)
 
-const fg = createFreemiumGuard({
+const tg = createTierguard({
   config: {
-    hmacSecret: process.env.FG_HMAC_SECRET!,
+    hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
     appId: 'my-app',
     mode: 'shadow',
   },
   db,
 })
 
-const adapter = createSupabaseAdapter(fg, {
+const adapter = createSupabaseAdapter(tg, {
   appId: 'my-app',
   webhookSecret: process.env.SUPABASE_WEBHOOK_SECRET!,
 })

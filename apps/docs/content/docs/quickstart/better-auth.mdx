@@ -1,6 +1,6 @@
 ---
 title: Quickstart with Better Auth
-description: Add freemium-guard to a Better Auth app. 3 steps with DATABASE_URL set, 5 steps from scratch.
+description: Add tierguard to a Better Auth app. 3 steps with DATABASE_URL set, 5 steps from scratch.
 ---
 
 ## If you already have DATABASE_URL set
@@ -10,13 +10,13 @@ These three steps take under five minutes.
 ### Step 1. Install
 
 ```bash
-pnpm add @freemium-guard/adapter-better-auth
+pnpm add @tierguard/adapter-better-auth
 ```
 
 ### Step 2. Run the init wizard
 
 ```bash
-npx freemium-guard init
+npx tierguard init
 ```
 
 The wizard creates the database tables, generates an HMAC secret, and writes the environment
@@ -27,15 +27,15 @@ variable to your `.env.local` file. It does not start in enforce mode.
 ```ts
 // auth.ts
 import { betterAuth } from 'better-auth'
-import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+import { tierguard } from '@tierguard/adapter-better-auth'
 import { db } from './lib/db'
 
 export const auth = betterAuth({
   plugins: [
-    freemiumGuard({
+    tierguard({
       db,
       config: {
-        hmacSecret: process.env.FG_HMAC_SECRET!,
+        hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
         appId: 'my-app',
         mode: 'shadow',
       },
@@ -44,7 +44,7 @@ export const auth = betterAuth({
 })
 ```
 
-That's it. Every sign-up is now evaluated. Decisions are logged to `fg_decisions`. Nothing is
+That's it. Every sign-up is now evaluated. Decisions are logged to `tg_decisions`. Nothing is
 blocked yet because `mode` is `shadow`.
 
 ---
@@ -58,10 +58,10 @@ npx create-next-app@latest my-app
 cd my-app
 ```
 
-### Step 2. Install Better Auth and freemium-guard
+### Step 2. Install Better Auth and tierguard
 
 ```bash
-pnpm add better-auth @freemium-guard/adapter-better-auth
+pnpm add better-auth @tierguard/adapter-better-auth
 ```
 
 ### Step 3. Set up Postgres and Better Auth
@@ -94,22 +94,22 @@ export const auth = betterAuth({
 npx better-auth migrate
 ```
 
-### Step 5. Run the freemium-guard init wizard
+### Step 5. Run the tierguard init wizard
 
 ```bash
-npx freemium-guard init
+npx tierguard init
 ```
 
-This creates the `freemium_guard` schema tables and writes `FG_HMAC_SECRET` to `.env.local`.
+This creates the `tierguard` schema tables and writes `TIERGUARD_HMAC_SECRET` to `.env.local`.
 
 ### Step 6. Add the plugin
 
 ```ts
 // lib/auth.ts
 import { betterAuth } from 'better-auth'
-import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+import { tierguard } from '@tierguard/adapter-better-auth'
 import { Pool } from 'pg'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 const db = createPostgresDatabase(process.env.DATABASE_URL!)
@@ -118,10 +118,10 @@ export const auth = betterAuth({
   database: { db: pool, type: 'postgres' },
   emailAndPassword: { enabled: true },
   plugins: [
-    freemiumGuard({
+    tierguard({
       db,
       config: {
-        hmacSecret: process.env.FG_HMAC_SECRET!,
+        hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
         appId: 'my-app',
         mode: 'shadow',
       },
@@ -138,18 +138,18 @@ is submitted:
 ```ts
 // lib/auth-client.ts
 import { createAuthClient } from 'better-auth/client'
-import { freemiumGuardClient } from '@freemium-guard/adapter-better-auth'
-import { getSignupPayload } from '@freemium-guard/browser-sdk'
+import { tierguardClient } from '@tierguard/adapter-better-auth'
+import { getSignupPayload } from '@tierguard/browser-sdk'
 
 export const authClient = createAuthClient({
-  plugins: [freemiumGuardClient({ getPayload: getSignupPayload })],
+  plugins: [tierguardClient({ getPayload: getSignupPayload })],
 })
 ```
 
 In your sign-up component, call `init` with consent before the form renders:
 
 ```ts
-import { init } from '@freemium-guard/browser-sdk'
+import { init } from '@tierguard/browser-sdk'
 
 // Call after the user accepts your privacy/cookie consent banner
 await init({ consent: true })
@@ -160,7 +160,7 @@ await init({ consent: true })
 After running in shadow mode for a week and reviewing the shadow report:
 
 ```bash
-npx fg shadow-report
+npx tierguard shadow-report
 ```
 
 Change `mode: 'shadow'` to `mode: 'enforce'` in your auth config. Sign-ups with a `deny`

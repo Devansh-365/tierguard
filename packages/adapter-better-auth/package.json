@@ -1,22 +1,22 @@
 {
-  "name": "@freemium-guard/adapter-better-auth",
+  "name": "@tierguard/adapter-better-auth",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Better Auth adapter for freemium-guard",
+  "description": "Better Auth adapter for tierguard",
   "keywords": [
     "freemium",
     "guard",
     "adapter",
     "better-auth"
   ],
-  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/adapter-better-auth#readme",
+  "homepage": "https://github.com/Devansh-365/tierguard/tree/main/packages/adapter-better-auth#readme",
   "bugs": {
-    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+    "url": "https://github.com/Devansh-365/tierguard/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "url": "git+https://github.com/Devansh-365/tierguard.git",
     "directory": "packages/adapter-better-auth"
   },
   "engines": {
@@ -43,9 +43,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@freemium-guard/shared": "workspace:*",
-    "@freemium-guard/core": "workspace:*",
-    "@freemium-guard/credit-policy": "workspace:*"
+    "@tierguard/shared": "workspace:*",
+    "@tierguard/core": "workspace:*",
+    "@tierguard/credit-policy": "workspace:*"
   },
   "peerDependencies": {
     "better-auth": ">=1.3"

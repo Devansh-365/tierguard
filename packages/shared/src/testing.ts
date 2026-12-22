@@ -1,8 +1,8 @@
 /**
- * @freemium-guard/shared/testing
+ * @tierguard/shared/testing
  *
- * Test utilities for packages that depend on @freemium-guard/shared.
- * Import from '@freemium-guard/shared/testing' in test files.
+ * Test utilities for packages that depend on @tierguard/shared.
+ * Import from '@tierguard/shared/testing' in test files.
  *
  * NOT for production use.
  */

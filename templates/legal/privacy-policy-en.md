@@ -47,7 +47,7 @@ service, subject to any applicable local law requirements.
 
 ### Device fingerprinting and cookies
 
-We set a device identifier cookie (`fg_device`) after sign-up. This cookie is HttpOnly and
+We set a device identifier cookie (`tg_device`) after sign-up. This cookie is HttpOnly and
 Secure. It is used only to link your current device to your account for abuse detection.
 It is not used for advertising or analytics.
 

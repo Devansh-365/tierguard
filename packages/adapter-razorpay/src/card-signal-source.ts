@@ -16,7 +16,7 @@
  *   // Pass paymentId in ctx.extra
  *   const signals = await source.collectSignals(ctx)
  */
-import type { RawSignalInput, SignalSourceContext, SignalSourcePort } from '@freemium-guard/shared'
+import type { RawSignalInput, SignalSourceContext, SignalSourcePort } from '@tierguard/shared'
 import type { RazorpayClient } from './razorpay-client.js'
 
 export interface RazorpayCardSignalSourceOptions {

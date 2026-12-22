@@ -1,33 +1,33 @@
 import { randomBytes } from 'node:crypto'
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createCreditPolicy } from '@freemium-guard/credit-policy'
+import { createTierguard } from '@tierguard/core'
+import { createCreditPolicy } from '@tierguard/credit-policy'
 import type {
   AuthAdapterContract,
   CreditPolicyEngine,
   DatabasePort,
   DecisionResponse,
-  FreemiumGuardConfigInput,
   HashingPort,
   SignalSourceContext,
-} from '@freemium-guard/shared'
-import { createHasher, resolveConfig } from '@freemium-guard/shared'
+  TierguardConfigInput,
+} from '@tierguard/shared'
+import { createHasher, resolveConfig } from '@tierguard/shared'
 import type { BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthEndpoint, createAuthMiddleware } from 'better-auth/api'
 
 /** HttpOnly cookie name used by the server to identify devices across signups. */
-export const DEVICE_COOKIE_NAME = 'fg_device'
+export const DEVICE_COOKIE_NAME = 'tg_device'
 
 /** Cookie lifetime in seconds (1 year). */
 const DEVICE_COOKIE_MAX_AGE = 365 * 24 * 3600
 
-export interface FreemiumGuardPluginOptions {
+export interface TierguardPluginOptions {
   /** DatabasePort implementation (required). */
   db: DatabasePort
   /**
-   * Config input. Defaults to shadow mode with HMAC secret from FG_HMAC_SECRET
+   * Config input. Defaults to shadow mode with HMAC secret from TIERGUARD_HMAC_SECRET
    * env var, or a randomly generated one (safe for development).
    */
-  config?: FreemiumGuardConfigInput
+  config?: TierguardConfigInput
   /** Credit policy engine. If omitted, default tier rules are used. */
   creditPolicy?: CreditPolicyEngine
   /**
@@ -40,26 +40,26 @@ export interface FreemiumGuardPluginOptions {
 }
 
 /**
- * Better Auth server plugin for freemium-guard (WP7).
+ * Better Auth server plugin for tierguard (WP7).
  *
  * Usage:
  * ```ts
  * import { betterAuth } from 'better-auth'
- * import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+ * import { tierguard } from '@tierguard/adapter-better-auth'
  *
  * export const auth = betterAuth({
- *   plugins: [freemiumGuard({ db })],
+ *   plugins: [tierguard({ db })],
  * })
  * ```
  *
  * Shadow mode (default): evaluates every signup, never blocks, logs decisions.
  * Enforce mode: denies sign-up for the 'deny' tier; returns step_up for 'step_up'.
  */
-export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPlugin {
+export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
   const { db } = options
 
-  const configInput: FreemiumGuardConfigInput = {
-    hmacSecret: process.env.FG_HMAC_SECRET ?? randomBytes(32).toString('hex'),
+  const configInput: TierguardConfigInput = {
+    hmacSecret: process.env.TIERGUARD_HMAC_SECRET ?? randomBytes(32).toString('hex'),
     appId: 'default',
     mode: 'shadow',
     ...options.config,
@@ -69,7 +69,7 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
   const config = resolveConfig(configInput)
   const hasher = options.hasher ?? createHasher(config.hmacSecret)
   const creditPolicy = options.creditPolicy ?? createCreditPolicy(config.creditPolicy)
-  const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+  const tg = createTierguard({ config, db, creditPolicy, hasher })
 
   /**
    * In-memory store for decisions pending retrieval (keyed by externalId).
@@ -86,7 +86,7 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
   }
 
   return {
-    id: 'freemiumGuard',
+    id: 'tierguard',
 
     init(_ctx) {
       return {
@@ -104,8 +104,8 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
 
                   const ipAddress = request != null ? extractIp(request) : null
                   const userAgent = request?.headers.get('user-agent') ?? null
-                  const fingerprintHash = request?.headers.get('x-fg-fingerprint') ?? null
-                  const challengeToken = request?.headers.get('x-fg-challenge') ?? null
+                  const fingerprintHash = request?.headers.get('x-tg-fingerprint') ?? null
+                  const challengeToken = request?.headers.get('x-tg-challenge') ?? null
                   const deviceCookieValue = request != null ? readDeviceCookie(request) : null
 
                   const browserPayload: Record<string, unknown> | null =
@@ -119,7 +119,7 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
 
                   let decision: DecisionResponse
                   try {
-                    decision = await fg.evaluate({
+                    decision = await tg.evaluate({
                       appId: config.appId,
                       externalId,
                       email,
@@ -132,7 +132,7 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
                     if (config.creditPolicy.failureMode === 'closed' && config.mode === 'enforce') {
                       throw new APIError('INTERNAL_SERVER_ERROR', {
                         message: 'Sign up temporarily unavailable. Please try again.',
-                        code: 'FG_EVALUATE_FAILED',
+                        code: 'TG_EVALUATE_FAILED',
                       })
                     }
                     // fail open: allow the signup and continue
@@ -146,13 +146,13 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
                       throw new APIError('FORBIDDEN', {
                         message:
                           'Sign up blocked. If you believe this is an error, please contact support.',
-                        code: 'FG_DENY',
+                        code: 'TG_DENY',
                       })
                     }
                     if (decision.tier === 'step_up') {
                       throw new APIError('FORBIDDEN', {
                         message: 'Additional verification required to complete sign up.',
-                        code: 'FG_STEP_UP',
+                        code: 'TG_STEP_UP',
                       })
                     }
                   }
@@ -179,16 +179,16 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
 
                   const subHash = oauthSubHash(provider, providerAccountId)
 
-                  // If the user row already has a freemium-guard account, record the signal
+                  // If the user row already has a tierguard account, record the signal
                   try {
-                    const fgAccount = await db.transaction((tx) =>
+                    const tgAccount = await db.transaction((tx) =>
                       tx.accounts.getByExternalId(config.appId, userId),
                     )
-                    if (!fgAccount) return
+                    if (!tgAccount) return
 
-                    await fg.recordVerifiedSignals({
+                    await tg.recordVerifiedSignals({
                       appId: config.appId,
-                      accountId: fgAccount.id,
+                      accountId: tgAccount.id,
                       signals: [
                         {
                           signalType: 'oauth_sub',
@@ -245,23 +245,23 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
 
     endpoints: {
       /**
-       * GET /api/auth/fg/challenge
+       * GET /api/auth/tg/challenge
        *
        * Issues a server-signed single-use challenge token for the browser SDK.
-       * The browser SDK embeds this in the signup payload via the x-fg-challenge header.
+       * The browser SDK embeds this in the signup payload via the x-tg-challenge header.
        */
-      fgChallenge: createAuthEndpoint('/fg/challenge', { method: ['GET', 'POST'] }, async (ctx) => {
-        const token = await fg.issueChallenge(config.appId)
+      tgChallenge: createAuthEndpoint('/tg/challenge', { method: ['GET', 'POST'] }, async (ctx) => {
+        const token = await tg.issueChallenge(config.appId)
         return ctx.json({ token })
       }),
 
       /**
-       * GET /api/auth/fg/decision?userId=<id>
+       * GET /api/auth/tg/decision?userId=<id>
        *
        * Returns the most recent DecisionResponse for a user (one-time retrieval).
        * Useful for attaching the decision to a session or for client-side UI.
        */
-      fgDecision: createAuthEndpoint('/fg/decision', { method: 'GET' }, async (ctx) => {
+      tgDecision: createAuthEndpoint('/tg/decision', { method: 'GET' }, async (ctx) => {
         const url = new URL(ctx.request?.url ?? 'http://localhost/')
         const userId = url.searchParams.get('userId')
         if (!userId) {
@@ -282,9 +282,9 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
  * Build an AuthAdapterContract from plugin options.
  * Used directly by adapterTestSuite and in custom integrations.
  */
-export function createBetterAuthAdapter(options: FreemiumGuardPluginOptions): AuthAdapterContract {
-  const configInput: FreemiumGuardConfigInput = {
-    hmacSecret: process.env.FG_HMAC_SECRET ?? randomBytes(32).toString('hex'),
+export function createBetterAuthAdapter(options: TierguardPluginOptions): AuthAdapterContract {
+  const configInput: TierguardConfigInput = {
+    hmacSecret: process.env.TIERGUARD_HMAC_SECRET ?? randomBytes(32).toString('hex'),
     appId: 'default',
     mode: 'shadow',
     ...options.config,
@@ -294,11 +294,11 @@ export function createBetterAuthAdapter(options: FreemiumGuardPluginOptions): Au
   const config = resolveConfig(configInput)
   const hasher = options.hasher ?? createHasher(config.hmacSecret)
   const creditPolicy = options.creditPolicy ?? createCreditPolicy(config.creditPolicy)
-  const fg = createFreemiumGuard({ config, db: options.db, creditPolicy, hasher })
+  const tg = createTierguard({ config, db: options.db, creditPolicy, hasher })
 
   return {
     async evaluate(input) {
-      return fg.evaluate(input)
+      return tg.evaluate(input)
     },
 
     async buildContext(request: unknown): Promise<SignalSourceContext> {
@@ -324,7 +324,7 @@ function extractIp(request: Request): string | null {
   )
 }
 
-/** Read the fg_device cookie value from a Request, or null if absent. */
+/** Read the tg_device cookie value from a Request, or null if absent. */
 function readDeviceCookie(request: Request): string | null {
   const cookieHeader = request.headers.get('cookie') ?? ''
   for (const part of cookieHeader.split(';')) {

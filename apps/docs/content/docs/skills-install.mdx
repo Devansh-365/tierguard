@@ -1,15 +1,15 @@
 ---
 title: Skills and Plugins
-description: Install freemium-guard skills and plugins for Claude Code, Codex, Cursor, and Gemini CLI.
+description: Install tierguard skills and plugins for Claude Code, Codex, Cursor, and Gemini CLI.
 ---
 
-freemium-guard ships agent skills that give your coding agent the context to set up, debug,
-and tune freemium-guard without you writing the prompt every time.
+tierguard ships agent skills that give your coding agent the context to set up, debug,
+and tune tierguard without you writing the prompt every time.
 
 ## Install skills (all agents)
 
 ```bash
-npx skills add Devansh-365/freemium-guard
+npx skills add Devansh-365/tierguard
 ```
 
 This installs all four skills into any agent that supports the Agent Skills standard:
@@ -20,16 +20,16 @@ Skills are read by the agent at task time, not at startup.
 
 | Skill | What it does |
 |---|---|
-| `freemium-guard-setup` | Guides the agent through installation and configuration |
-| `freemium-guard-tune-policy` | Adjusts scoring thresholds and credit rules |
-| `freemium-guard-investigate` | Inspects a specific account or cluster decision |
-| `freemium-guard-explain-decision` | Explains a decision in plain English |
+| `tierguard-setup` | Guides the agent through installation and configuration |
+| `tierguard-tune-policy` | Adjusts scoring thresholds and credit rules |
+| `tierguard-investigate` | Inspects a specific account or cluster decision |
+| `tierguard-explain-decision` | Explains a decision in plain English |
 
 ## Claude Code plugin
 
 ```bash
-claude plugin marketplace add Devansh-365/freemium-guard
-claude plugin install freemium-guard@freemium-guard
+claude plugin marketplace add Devansh-365/tierguard
+claude plugin install tierguard@tierguard
 ```
 
 The plugin bundles the four skills and pre-configures the MCP server in a single step.
@@ -43,19 +43,19 @@ Then install via the Cursor plugins panel, or add the MCP server in Cursor Setti
 ## Gemini CLI
 
 ```bash
-gemini plugin add freemium-guard
+gemini plugin add tierguard
 ```
 
-Or add the extension file from `agent/gemini-extension.json` in the freemium-guard repo to
+Or add the extension file from `agent/gemini-extension.json` in the tierguard repo to
 your Gemini CLI config.
 
 ## Plugin manifest files
 
-All plugin manifest files are in the `agent/` directory of the freemium-guard repository.
+All plugin manifest files are in the `agent/` directory of the tierguard repository.
 They follow the respective agent's plugin format:
 
 | File | Agent |
 |---|---|
 | `agent/.claude-plugin/manifest.json` | Claude Code |
-| `agent/.agents/plugins/freemium-guard.json` | Codex |
+| `agent/.agents/plugins/tierguard.json` | Codex |
 | `agent/gemini-extension.json` | Gemini CLI |

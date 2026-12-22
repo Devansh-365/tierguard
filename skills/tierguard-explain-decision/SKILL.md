@@ -1,11 +1,11 @@
 ---
-name: freemium-guard-explain-decision
-description: "Translate freemium-guard decision data into plain-language text for user-facing responses. Converts reason codes and scores into clear explanations without exposing hashes or PII. Use this skill when writing a support reply to a flagged account, explaining why a user was held or denied, handling an appeal, or documenting a credit decision for internal review."
+name: tierguard-explain-decision
+description: "Translate tierguard decision data into plain-language text for user-facing responses. Converts reason codes and scores into clear explanations without exposing hashes or PII. Use this skill when writing a support reply to a flagged account, explaining why a user was held or denied, handling an appeal, or documenting a credit decision for internal review."
 ---
 
-# freemium-guard-explain-decision
+# tierguard-explain-decision
 
-Translates freemium-guard decision data into plain-language text. Never includes raw signal hashes, cleartext PII, or the internal scoring weights in the output. The output is safe to send to users.
+Translates tierguard decision data into plain-language text. Never includes raw signal hashes, cleartext PII, or the internal scoring weights in the output. The output is safe to send to users.
 
 ## When to use this skill
 
@@ -24,7 +24,7 @@ Decision data contains fields populated by user input: display names, email subj
 Via CLI:
 
 ```bash
-npx freemium-guard account inspect <account_id>
+npx tierguard account inspect <account_id>
 # shows the most recent decision plus all reason codes
 ```
 

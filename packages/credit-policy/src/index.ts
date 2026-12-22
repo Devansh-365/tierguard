@@ -1,11 +1,11 @@
 /**
- * @freemium-guard/credit-policy
+ * @tierguard/credit-policy
  *
  * Grant rules, guard(), recordSpend(), and the freeze/clawback lifecycle.
- * All operations use DatabasePort from @freemium-guard/shared for storage.
+ * All operations use DatabasePort from @tierguard/shared for storage.
  *
  * Quick start:
- *   import { createCreditPolicy, guard, recordSpend } from '@freemium-guard/credit-policy'
+ *   import { createCreditPolicy, guard, recordSpend } from '@tierguard/credit-policy'
  *
  *   const engine = createCreditPolicy(config.creditPolicy)
  *   const plan = engine.planGrant({ appId, accountId, tier, ... })

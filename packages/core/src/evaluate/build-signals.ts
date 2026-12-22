@@ -1,10 +1,10 @@
-import type { EvaluateInput, RawSignalInput, SignalType } from '@freemium-guard/shared'
+import type { EvaluateInput, RawSignalInput, SignalType } from '@tierguard/shared'
 import {
   ipv6Prefix64,
   normalizeEmail,
   normalizePhone,
   SIGNAL_CATALOGUE_MAP,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 
 /**
  * Build RawSignalInput[] from EvaluateInput using built-in signal extraction.

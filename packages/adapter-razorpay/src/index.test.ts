@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
-import { createHasher } from '@freemium-guard/shared'
-import { createInMemoryDatabase, InMemoryDatabase } from '@freemium-guard/shared/testing'
+import { createHasher } from '@tierguard/shared'
+import { createInMemoryDatabase, InMemoryDatabase } from '@tierguard/shared/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { RazorpayCardCheckFlow } from './card-check.js'
 import { RazorpayCardSignalSource } from './card-signal-source.js'
@@ -20,7 +20,7 @@ function makeClient(
       amount: 100,
       currency: 'INR',
       status: 'created',
-      receipt: 'fg_card_check_abc',
+      receipt: 'tg_card_check_abc',
       created_at: Date.now(),
     }),
     fetchPayment: vi.fn().mockResolvedValue({

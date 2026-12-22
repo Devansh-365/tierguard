@@ -1,4 +1,4 @@
-import type { CreditPolicyConfig, TierGrantRule, TierGrantRules } from '@freemium-guard/shared'
+import type { CreditPolicyConfig, TierGrantRule, TierGrantRules } from '@tierguard/shared'
 
 /**
  * Static DEFAULT_TIER_RULES based on defaultGrantAmount=1000 (the config default).

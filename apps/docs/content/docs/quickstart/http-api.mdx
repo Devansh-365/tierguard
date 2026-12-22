@@ -1,18 +1,18 @@
 ---
 title: HTTP API for Other Languages
-description: Use the freemium-guard HTTP server from Python, Go, Rails, Laravel, or any other backend.
+description: Use the tierguard HTTP server from Python, Go, Rails, Laravel, or any other backend.
 ---
 
-The optional `@freemium-guard/server` package exposes a Hono HTTP API with an OpenAPI 3.1 spec.
+The optional `@tierguard/server` package exposes a Hono HTTP API with an OpenAPI 3.1 spec.
 Run it as a sidecar next to your app server.
 
 ## Start the server
 
 ```bash
 DATABASE_URL=postgres://... \
-FG_HMAC_SECRET=... \
-FG_API_KEYS='{"read":["rk_your_read_key"],"write":["wk_your_write_key"]}' \
-npx freemium-guard-server
+TIERGUARD_HMAC_SECRET=... \
+TIERGUARD_API_KEYS='{"read":["rk_your_read_key"],"write":["wk_your_write_key"]}' \
+npx tierguard-server
 ```
 
 The server starts on port 3000 by default. Set `PORT` to change it.
@@ -74,13 +74,13 @@ Response when credits are exhausted:
 ```python
 import httpx
 
-FG_BASE = "http://localhost:3000"
-FG_KEY = "wk_your_write_key"
+TIERGUARD_BASE = "http://localhost:3000"
+TIERGUARD_KEY = "wk_your_write_key"
 
 def evaluate_signup(external_id: str, email: str) -> dict:
     r = httpx.post(
-        f"{FG_BASE}/v1/evaluate",
-        headers={"Authorization": f"Bearer {FG_KEY}"},
+        f"{TIERGUARD_BASE}/v1/evaluate",
+        headers={"Authorization": f"Bearer {TIERGUARD_KEY}"},
         json={"appId": "my-app", "externalId": external_id, "email": email},
     )
     r.raise_for_status()
@@ -88,8 +88,8 @@ def evaluate_signup(external_id: str, email: str) -> dict:
 
 def guard_credits(account_id: str, cost: int = 1) -> bool:
     r = httpx.post(
-        f"{FG_BASE}/v1/guard",
-        headers={"Authorization": f"Bearer {FG_KEY}"},
+        f"{TIERGUARD_BASE}/v1/guard",
+        headers={"Authorization": f"Bearer {TIERGUARD_KEY}"},
         json={"appId": "my-app", "accountId": account_id, "benefitType": "credits", "cost": cost},
     )
     r.raise_for_status()

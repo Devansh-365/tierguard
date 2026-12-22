@@ -3,10 +3,10 @@ import type {
   DatabasePort,
   DecisionResponse,
   EvaluateInput,
-  FreemiumGuardConfig,
   HashingPort,
   SignalSourcePort,
-} from '@freemium-guard/shared'
+  TierguardConfig,
+} from '@tierguard/shared'
 import type { VerifyChallengeResult } from './challenge/tokens.js'
 import { issueChallenge, verifyChallenge } from './challenge/tokens.js'
 import type { SplitClusterResult } from './cluster/index.js'
@@ -19,8 +19,8 @@ import { recordVerifiedSignals as _recordVerifiedSignals } from './evaluate/reco
 import { evaluateSinglePhase } from './evaluate/single-phase.js'
 import { runPhase2 as _runPhase2, evaluateTwoPhase } from './evaluate/two-phase.js'
 
-/** Public interface returned by createFreemiumGuard(). */
-export interface FreemiumGuardInstance {
+/** Public interface returned by createTierguard(). */
+export interface TierguardInstance {
   /**
    * Evaluate a signup or login event.
    *
@@ -77,8 +77,8 @@ export interface FreemiumGuardInstance {
   }): Promise<RecordVerifiedSignalsResult>
 }
 
-export interface CreateFreemiumGuardOptions {
-  config: FreemiumGuardConfig
+export interface CreateTierguardOptions {
+  config: TierguardConfig
   db: DatabasePort
   creditPolicy: CreditPolicyEngine
   hasher: HashingPort
@@ -86,18 +86,18 @@ export interface CreateFreemiumGuardOptions {
 }
 
 /**
- * Create a FreemiumGuard instance.
+ * Create a Tierguard instance.
  *
  * The returned object is the primary API surface for host applications.
  * All options are bound at construction time; none are passed per-call.
  *
  * @example
  * ```typescript
- * const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
- * const decision = await fg.evaluate({ appId: 'myapp', externalId: userId, email })
+ * const tg = createTierguard({ config, db, creditPolicy, hasher })
+ * const decision = await tg.evaluate({ appId: 'myapp', externalId: userId, email })
  * ```
  */
-export function createFreemiumGuard(options: CreateFreemiumGuardOptions): FreemiumGuardInstance {
+export function createTierguard(options: CreateTierguardOptions): TierguardInstance {
   const { config, db, creditPolicy, hasher, signalSources } = options
 
   return {
@@ -150,7 +150,7 @@ export function createFreemiumGuard(options: CreateFreemiumGuardOptions): Freemi
  * @example
  * ```typescript
  * // In queue worker:
- * import { runPhase2 } from '@freemium-guard/core'
+ * import { runPhase2 } from '@tierguard/core'
  * await runPhase2(job, { config, db, creditPolicy })
  * ```
  */

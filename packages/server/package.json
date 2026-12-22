@@ -1,22 +1,22 @@
 {
-  "name": "@freemium-guard/server",
+  "name": "@tierguard/server",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "HTTP server for freemium-guard",
+  "description": "HTTP server for tierguard",
   "keywords": [
     "freemium",
     "guard",
     "server",
     "api"
   ],
-  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/server#readme",
+  "homepage": "https://github.com/Devansh-365/tierguard/tree/main/packages/server#readme",
   "bugs": {
-    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+    "url": "https://github.com/Devansh-365/tierguard/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "url": "git+https://github.com/Devansh-365/tierguard.git",
     "directory": "packages/server"
   },
   "engines": {
@@ -38,7 +38,7 @@
     }
   },
   "bin": {
-    "freemium-guard-server": "./dist/bin.js"
+    "tierguard-server": "./dist/bin.js"
   },
   "scripts": {
     "build": "tsup src/index.ts src/bin.ts src/gen-openapi.ts --format esm --clean && tsc -p tsconfig.build.json && node dist/gen-openapi.js",
@@ -47,10 +47,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@freemium-guard/shared": "workspace:*",
-    "@freemium-guard/core": "workspace:*",
-    "@freemium-guard/credit-policy": "workspace:*",
-    "@freemium-guard/db-postgres": "workspace:*",
+    "@tierguard/shared": "workspace:*",
+    "@tierguard/core": "workspace:*",
+    "@tierguard/credit-policy": "workspace:*",
+    "@tierguard/db-postgres": "workspace:*",
     "hono": "^5.0.4",
     "@hono/node-server": "^2.1.13",
     "zod": "^4.6.7"

@@ -1,12 +1,12 @@
-# @freemium-guard/adapter-express
+# @tierguard/adapter-express
 
-Express middleware and Fastify plugin for freemium-guard. Protects AI or credit-gated routes by checking available credits before the request handler runs.
+Express middleware and Fastify plugin for tierguard. Protects AI or credit-gated routes by checking available credits before the request handler runs.
 
 ## Quickstart (Express)
 
 ```ts
 import express from 'express'
-import { guardMiddleware } from '@freemium-guard/adapter-express'
+import { guardMiddleware } from '@tierguard/adapter-express'
 import { db } from './db'
 
 const app = express()
@@ -34,12 +34,12 @@ When credits are exhausted, the middleware responds with `402 Payment Required`.
 
 ```ts
 import Fastify from 'fastify'
-import { fastifyFreemiumGuard } from '@freemium-guard/adapter-express'
+import { fastifyTierguard } from '@tierguard/adapter-express'
 import { db } from './db'
 
 const fastify = Fastify()
 
-await fastify.register(fastifyFreemiumGuard, {
+await fastify.register(fastifyTierguard, {
   db,
   appId: 'my-app',
   mode: 'enforce',
@@ -57,7 +57,7 @@ fastify.post('/api/ai/generate', async (req, reply) => {
 
 | Option | Type | Description |
 |---|---|---|
-| `db` | `DatabasePort` | The freemium-guard database instance |
+| `db` | `DatabasePort` | The tierguard database instance |
 | `appId` | `string` | Your application ID |
 | `mode` | `'enforce' \| 'shadow'` | Whether to block or just observe. Default: `'enforce'` |
 | `getAccountId` | `(req) => string` | Extract the internal account UUID from the request |
@@ -85,4 +85,4 @@ The middleware fails open on errors: if `guard()` throws for any reason, `next()
 
 ## Provider limits
 
-This middleware performs a pre-spend credit check using `guard()` from `@freemium-guard/credit-policy`. It does not handle authentication; use your existing auth middleware before this one to ensure `getAccountId` can read a valid account ID from the request. The `getAccountId` function must return the **internal** account UUID (not the external/provider ID).
+This middleware performs a pre-spend credit check using `guard()` from `@tierguard/credit-policy`. It does not handle authentication; use your existing auth middleware before this one to ensure `getAccountId` can read a valid account ID from the request. The `getAccountId` function must return the **internal** account UUID (not the external/provider ID).

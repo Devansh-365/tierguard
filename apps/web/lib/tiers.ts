@@ -1,4 +1,4 @@
-import { TIER_THRESHOLDS } from '@freemium-guard/shared'
+import { TIER_THRESHOLDS } from '@tierguard/shared'
 
 export type Tier = 'allow' | 'allow_reduced' | 'step_up' | 'hold' | 'deny'
 

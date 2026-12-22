@@ -14,18 +14,13 @@
  * HMAC hash. The guard handles signal storage and cluster logic.
  */
 
-import { completeVerification } from '@freemium-guard/credit-policy'
-import type {
-  DatabasePort,
-  HashingPort,
-  OtpProvider,
-  VerifiedSignalInput,
-} from '@freemium-guard/shared'
-import { normalizePhone } from '@freemium-guard/shared'
+import { completeVerification } from '@tierguard/credit-policy'
+import type { DatabasePort, HashingPort, OtpProvider, VerifiedSignalInput } from '@tierguard/shared'
+import { normalizePhone } from '@tierguard/shared'
 import type { OtpRateLimiter } from './rate-limiter.js'
 import { InMemoryOtpRateLimiter } from './rate-limiter.js'
 
-/** Minimal interface this service needs from the FreemiumGuard facade. */
+/** Minimal interface this service needs from the Tierguard facade. */
 interface SignalRecorderPort {
   recordVerifiedSignals(params: {
     appId: string
@@ -37,9 +32,9 @@ interface SignalRecorderPort {
 export interface OtpVerificationServiceOptions {
   provider: OtpProvider
   /**
-   * FreemiumGuard facade (or any compatible object). Used to record the
+   * Tierguard facade (or any compatible object). Used to record the
    * verified phone signal and trigger farm-detection after OTP success.
-   * Pass the value returned by createFreemiumGuard().
+   * Pass the value returned by createTierguard().
    */
   guard: SignalRecorderPort
   /** DatabasePort -- still required for completeVerification (grant release). */

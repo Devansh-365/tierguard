@@ -1,4 +1,4 @@
-import type { AsyncJobType, EnqueueJobData } from '@freemium-guard/shared'
+import type { AsyncJobType, EnqueueJobData } from '@tierguard/shared'
 
 /**
  * Minimum interface for an Inngest client.
@@ -13,8 +13,8 @@ export interface InngestAdapterOptions {
   /** Inngest client instance (from the inngest package). */
   client: InngestClient
   /**
-   * Event name prefix used for all freemium-guard job events.
-   * Default: 'freemium-guard'.
+   * Event name prefix used for all tierguard job events.
+   * Default: 'tierguard'.
    */
   eventPrefix?: string
   /** Optional app id tag written into event data. */
@@ -22,12 +22,12 @@ export interface InngestAdapterOptions {
 }
 
 /**
- * Inngest adapter for freemium-guard.
+ * Inngest adapter for tierguard.
  *
  * Usage:
  * ```ts
  * import { Inngest } from 'inngest'
- * import { InngestAdapter } from '@freemium-guard/queue/adapters/inngest'
+ * import { InngestAdapter } from '@tierguard/queue/adapters/inngest'
  *
  * const inngest = new Inngest({ id: 'my-app' })
  * const adapter = new InngestAdapter({ client: inngest })
@@ -50,7 +50,7 @@ export class InngestAdapter {
 
   constructor(options: InngestAdapterOptions) {
     this.client = options.client
-    this.eventPrefix = options.eventPrefix ?? 'freemium-guard'
+    this.eventPrefix = options.eventPrefix ?? 'tierguard'
     this.appId = options.appId ?? 'default'
   }
 

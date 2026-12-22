@@ -3,7 +3,7 @@
 /**
  * ClusterViewer - Detailed view of a single cluster with members, signals and timeline.
  *
- * Install: npx freemium-guard add cluster-viewer
+ * Install: npx tierguard add cluster-viewer
  *
  * Routes consumed (read key):
  *   GET {apiBase}/clusters/:id
@@ -52,7 +52,7 @@ export interface MergeEntry {
 
 export interface ClusterViewerProps {
   clusterId: string
-  /** Base URL for your freemium-guard HTTP server, e.g. /api/fg or https://fg.myapp.com/v1 */
+  /** Base URL for your tierguard HTTP server, e.g. /api/tg or https://tg.myapp.com/v1 */
   apiBase?: string
   /** Authorization header value, e.g. "Bearer my_read_key" */
   authHeader?: string
@@ -96,7 +96,7 @@ function SectionHeading({ children }: { children: string }) {
   )
 }
 
-export function ClusterViewer({ clusterId, apiBase = '/api/fg', authHeader }: ClusterViewerProps) {
+export function ClusterViewer({ clusterId, apiBase = '/api/tg', authHeader }: ClusterViewerProps) {
   const [cluster, setCluster] = useState<ClusterDetail | null>(null)
   const [members, setMembers] = useState<string[] | null>(null)
   const [signals, setSignals] = useState<SignalClue[] | null>(null)

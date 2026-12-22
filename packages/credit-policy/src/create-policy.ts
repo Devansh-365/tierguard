@@ -4,7 +4,7 @@ import type {
   GrantPlan,
   GrantPlanInput,
   TierGrantRules,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import { buildDefaultRules } from './default-rules.js'
 import { TierGrantRulesSchema } from './schema.js'
 

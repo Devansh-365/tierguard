@@ -32,7 +32,7 @@ const gzipped = gzipSync(bytes)
 const rawKb = (bytes.length / 1024).toFixed(2)
 const gzKb = (gzipped.length / 1024).toFixed(2)
 
-console.log(`@freemium-guard/browser-sdk-botd bundle size (wrapper only, botd is external):`)
+console.log(`@tierguard/browser-sdk-botd bundle size (wrapper only, botd is external):`)
 console.log(`  Raw:     ${rawKb} KB (${bytes.length} B)`)
 console.log(`  Gzipped: ${gzKb} KB (${gzipped.length} B)`)
 console.log()

@@ -1,11 +1,11 @@
 {
-  "name": "freemium-guard",
+  "name": "tierguard",
   "interface": {
-    "displayName": "freemium-guard"
+    "displayName": "tierguard"
   },
   "plugins": [
     {
-      "name": "freemium-guard",
+      "name": "tierguard",
       "source": {
         "source": "local",
         "path": "./"

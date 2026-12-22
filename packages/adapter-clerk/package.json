@@ -1,9 +1,9 @@
 {
-  "name": "@freemium-guard/adapter-clerk",
+  "name": "@tierguard/adapter-clerk",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Clerk webhook adapter for freemium-guard",
+  "description": "Clerk webhook adapter for tierguard",
   "keywords": [
     "freemium",
     "guard",
@@ -11,13 +11,13 @@
     "clerk",
     "webhooks"
   ],
-  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/adapter-clerk#readme",
+  "homepage": "https://github.com/Devansh-365/tierguard/tree/main/packages/adapter-clerk#readme",
   "bugs": {
-    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+    "url": "https://github.com/Devansh-365/tierguard/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "url": "git+https://github.com/Devansh-365/tierguard.git",
     "directory": "packages/adapter-clerk"
   },
   "engines": {
@@ -44,8 +44,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@freemium-guard/shared": "workspace:*",
-    "@freemium-guard/core": "workspace:*",
+    "@tierguard/shared": "workspace:*",
+    "@tierguard/core": "workspace:*",
     "svix": "^2.11.2"
   }
 }

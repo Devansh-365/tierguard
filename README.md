@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="freemium-guard: find the one person behind your free accounts. Plugs into the sign-up you already run. The first account keeps its free credits and the copies lose theirs. Sign-up: Better Auth, Auth.js, Supabase, Clerk, Express, Fastify. Card checks: Stripe, Razorpay. Agents: Claude Code, Codex, Cursor, Gemini CLI." width="100%">
+  <img src="docs/assets/banner.png" alt="tierguard: find the one person behind your free accounts. Plugs into the sign-up you already run. The first account keeps its free credits and the copies lose theirs. Sign-up: Better Auth, Auth.js, Supabase, Clerk, Express, Fastify. Card checks: Stripe, Razorpay. Agents: Claude Code, Codex, Cursor, Gemini CLI." width="100%">
 </p>
 
 <h3 align="center">Stop paying for the same person's free tier four times.</h3>
 
 <p align="center">
-  freemium-guard spots one person signing up again and again for your free credits.<br>
+  tierguard spots one person signing up again and again for your free credits.<br>
   The first account keeps its credits. The copies get theirs frozen, and every decision says why.<br>
   <sub>Open-source TypeScript. Runs inside your app and keeps its data in your own Postgres.</sub>
 </p>
@@ -24,11 +24,11 @@ If your product gives away free credits, some people will come back for more. Th
 
 The usual fixes hit the wrong people. Blocking by IP address locks out a whole college hostel, or an office behind one router. Asking for a card at sign-up loses honest sign-ups along with the farmers. Paid fraud APIs send your users' data to someone else's servers and bill you for every check.
 
-freemium-guard links accounts only on clues that really belong to one person: the same card, Google login, phone number or inbox. Weaker clues, like a shared network or device, add points to a score but never merge two people on their own.
+tierguard links accounts only on clues that really belong to one person: the same card, Google login, phone number or inbox. Weaker clues, like a shared network or device, add points to a score but never merge two people on their own.
 
 ## What happens when someone farms you
 
-| They do this | freemium-guard does this |
+| They do this | tierguard does this |
 |---|---|
 | Sign up again as `maya.okafor+2@gmail.com` or `m.a.y.a.okafor@gmail.com` | Strips the +tag and the Gmail dots, sees the same inbox and links the accounts at sign-up |
 | Make a new account with the same Google or GitHub login | Links the accounts on the login's account ID |
@@ -63,18 +63,18 @@ The demo is a single page that runs the real engine on your machine against an i
 ```bash
 pnpm install
 pnpm build
-pnpm --filter @freemium-guard/web dev   # then open http://localhost:3000
+pnpm --filter @tierguard/web dev   # then open http://localhost:3000
 ```
 
 ## Add it to your app
 
 > [!NOTE]
-> freemium-guard is not on npm yet. The steps below are what installing it will look like once it is published. Until then, build the packages from this repo and link them into your app.
+> tierguard is not on npm yet. The steps below are what installing it will look like once it is published. Until then, build the packages from this repo and link them into your app.
 
 **Let your AI agent do it.** Paste this into Claude Code, Codex, Cursor or Gemini CLI from your app's folder:
 
 ```text
-Set up freemium-guard in this app by following skills/freemium-guard-setup/SKILL.md from the freemium-guard repo
+Set up tierguard in this app by following skills/tierguard-setup/SKILL.md from the tierguard repo
 ```
 
 **Or do it by hand.** With Better Auth, it takes three steps.
@@ -82,13 +82,13 @@ Set up freemium-guard in this app by following skills/freemium-guard-setup/SKILL
 **1. Install the plugin**
 
 ```bash
-pnpm add @freemium-guard/adapter-better-auth
+pnpm add @tierguard/adapter-better-auth
 ```
 
 **2. Run the setup wizard.** It creates the tables, generates the secret used to hash every clue and writes it to `.env.local`.
 
 ```bash
-npx freemium-guard init
+npx tierguard init
 ```
 
 **3. Add the plugin to your auth config**
@@ -96,15 +96,15 @@ npx freemium-guard init
 ```ts
 // lib/auth.ts
 import { betterAuth } from 'better-auth'
-import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+import { tierguard } from '@tierguard/adapter-better-auth'
 import { db } from './db'
 
 export const auth = betterAuth({
   plugins: [
-    freemiumGuard({
+    tierguard({
       db,
       config: {
-        hmacSecret: process.env.FG_HMAC_SECRET!,
+        hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
         appId: 'my-app',
         mode: 'shadow', // score and record every sign-up, block nothing yet
       },
@@ -116,7 +116,7 @@ export const auth = betterAuth({
 Every sign-up is now scored and recorded. To protect a paid action, wrap it in two calls:
 
 ```ts
-import { guard, recordSpend } from '@freemium-guard/credit-policy'
+import { guard, recordSpend } from '@tierguard/credit-policy'
 
 // Before the expensive call
 const check = await guard({ db, appId: 'my-app', externalId: user.id, benefitType: 'credits', cost: 1 })
@@ -129,18 +129,18 @@ await recordSpend({ db, appId: 'my-app', externalId: user.id, benefitType: 'cred
 ```
 
 Using something other than Better Auth? There is a quickstart for each:
-[Auth.js](https://freemium-guard-docs.vercel.app/docs/quickstart/authjs) ·
-[Supabase Auth](https://freemium-guard-docs.vercel.app/docs/quickstart/supabase) ·
-[Clerk](https://freemium-guard-docs.vercel.app/docs/quickstart/clerk) ·
-[Express and Fastify](https://freemium-guard-docs.vercel.app/docs/quickstart/express) ·
-[any language over HTTP](https://freemium-guard-docs.vercel.app/docs/quickstart/http-api)
+[Auth.js](https://tierguard-docs.vercel.app/docs/quickstart/authjs) ·
+[Supabase Auth](https://tierguard-docs.vercel.app/docs/quickstart/supabase) ·
+[Clerk](https://tierguard-docs.vercel.app/docs/quickstart/clerk) ·
+[Express and Fastify](https://tierguard-docs.vercel.app/docs/quickstart/express) ·
+[any language over HTTP](https://tierguard-docs.vercel.app/docs/quickstart/http-api)
 
 ## Start in shadow mode
 
-You don't have to trust a fraud score on day one. In shadow mode freemium-guard scores and records every sign-up but changes nothing for your users. After a week, ask it what it would have done:
+You don't have to trust a fraud score on day one. In shadow mode tierguard scores and records every sign-up but changes nothing for your users. After a week, ask it what it would have done:
 
 ```bash
-npx freemium-guard shadow-report
+npx tierguard shadow-report
 ```
 
 The report lists who would have been held or denied and which groups of accounts it found. When those look right, change `mode` to `'enforce'`.
@@ -151,7 +151,7 @@ The report lists who would have been held or denied and which groups of accounts
 - **No raw personal data in the database.** Emails, IP addresses and card fingerprints are stored as keyed hashes, never as plain text.
 - **Sign-ups keep working if it breaks.** If scoring errors or times out, the sign-up goes through by default. Set `failureMode: 'closed'` if you would rather block.
 - **The browser script asks first.** It collects nothing until you call it with `consent: true`.
-- **Decisions can be explained.** Every decision keeps its reasons, so you can tell a user why they were held. See [privacy](https://freemium-guard-docs.vercel.app/docs/privacy).
+- **Decisions can be explained.** Every decision keeps its reasons, so you can tell a user why they were held. See [privacy](https://tierguard-docs.vercel.app/docs/privacy).
 - **It's quick.** On a laptop with local Postgres and 20 requests at once, scoring a sign-up took 15 ms at the median and `guard()` took 2 ms. Full numbers are in [bench/README.md](bench/README.md).
 
 ## Works with
@@ -166,34 +166,34 @@ The report lists who would have been held or denied and which groups of accounts
 
 ## For AI agents
 
-The MCP server lets your coding agent answer questions about your own data: "why was this account held?", "show me the groups frozen this week", "what would shadow mode have blocked?". Actions that change something, like approving an appeal, banning a group or adjusting credits, need a second confirming call before they run. Setup is in [the MCP guide](https://freemium-guard-docs.vercel.app/docs/mcp-setup).
+The MCP server lets your coding agent answer questions about your own data: "why was this account held?", "show me the groups frozen this week", "what would shadow mode have blocked?". Actions that change something, like approving an appeal, banning a group or adjusting credits, need a second confirming call before they run. Setup is in [the MCP guide](https://tierguard-docs.vercel.app/docs/mcp-setup).
 
 Four agent skills cover setup, looking into a flagged group, explaining a decision and tuning the credit rules. They live in [`skills/`](skills).
 
-To review flagged accounts inside your own admin, `fg add review-queue` copies a ready-made React review queue into your app.
+To review flagged accounts inside your own admin, `tg add review-queue` copies a ready-made React review queue into your app.
 
 ## Packages
 
 | Package | What it does |
 | --- | --- |
-| `@freemium-guard/core` | Links accounts, scores sign-ups, issues verification tickets |
-| `@freemium-guard/credit-policy` | Credit rules per score band, `guard()`, `recordSpend()`, freezes and appeals |
-| `@freemium-guard/db-postgres` | Postgres storage and migrations (PGlite for tests and the demo) |
-| `@freemium-guard/browser-sdk` | Small browser script that collects device clues on the sign-up page |
-| `@freemium-guard/browser-sdk-botd` | Optional bot check, loaded only when needed |
-| `@freemium-guard/queue` | Background jobs for late checks and cleanup |
-| `@freemium-guard/adapter-better-auth` | Better Auth plugin |
-| `@freemium-guard/adapter-authjs` | Auth.js (NextAuth v5) integration |
-| `@freemium-guard/adapter-supabase` | Supabase Auth hook |
-| `@freemium-guard/adapter-clerk` | Clerk webhook handler |
-| `@freemium-guard/adapter-express` | Express and Fastify middleware |
-| `@freemium-guard/adapter-stripe` | Card checks through Stripe |
-| `@freemium-guard/adapter-razorpay` | Card checks through Razorpay |
-| `@freemium-guard/adapter-otp` | Phone checks through Twilio, MSG91 or your own SMS provider |
-| `@freemium-guard/server` | HTTP API for apps not written in TypeScript |
-| `@freemium-guard/cli` | `fg` command: setup, migrations, shadow report, review queue, admin actions |
-| `@freemium-guard/mcp` | MCP server so coding agents can look up groups and decisions |
-| `@freemium-guard/shared` | Types, config and test helpers used by the other packages |
+| `@tierguard/core` | Links accounts, scores sign-ups, issues verification tickets |
+| `@tierguard/credit-policy` | Credit rules per score band, `guard()`, `recordSpend()`, freezes and appeals |
+| `@tierguard/db-postgres` | Postgres storage and migrations (PGlite for tests and the demo) |
+| `@tierguard/browser-sdk` | Small browser script that collects device clues on the sign-up page |
+| `@tierguard/browser-sdk-botd` | Optional bot check, loaded only when needed |
+| `@tierguard/queue` | Background jobs for late checks and cleanup |
+| `@tierguard/adapter-better-auth` | Better Auth plugin |
+| `@tierguard/adapter-authjs` | Auth.js (NextAuth v5) integration |
+| `@tierguard/adapter-supabase` | Supabase Auth hook |
+| `@tierguard/adapter-clerk` | Clerk webhook handler |
+| `@tierguard/adapter-express` | Express and Fastify middleware |
+| `@tierguard/adapter-stripe` | Card checks through Stripe |
+| `@tierguard/adapter-razorpay` | Card checks through Razorpay |
+| `@tierguard/adapter-otp` | Phone checks through Twilio, MSG91 or your own SMS provider |
+| `@tierguard/server` | HTTP API for apps not written in TypeScript |
+| `@tierguard/cli` | `tg` command: setup, migrations, shadow report, review queue, admin actions |
+| `@tierguard/mcp` | MCP server so coding agents can look up groups and decisions |
+| `@tierguard/shared` | Types, config and test helpers used by the other packages |
 
 ## Development
 
@@ -208,10 +208,10 @@ pnpm lint         # Biome
 The integration tests need a real Postgres:
 
 ```bash
-DATABASE_URL=postgres://user:pass@localhost:5432/fgtest pnpm --filter @freemium-guard/integration-tests test
+DATABASE_URL=postgres://user:pass@localhost:5432/tgtest pnpm --filter @tierguard/integration-tests test
 ```
 
-The design, with diagrams, is in [docs/architecture.html](docs/architecture.html). Decisions and their trade-offs are in [docs/adr](docs/adr). Full docs: [freemium-guard-docs.vercel.app](https://freemium-guard-docs.vercel.app/docs).
+The design, with diagrams, is in [docs/architecture.html](docs/architecture.html). Decisions and their trade-offs are in [docs/adr](docs/adr). Full docs: [tierguard-docs.vercel.app](https://tierguard-docs.vercel.app/docs).
 
 ## License
 

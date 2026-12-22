@@ -1,7 +1,7 @@
 /**
- * @freemium-guard/browser-sdk
+ * @tierguard/browser-sdk
  *
- * Lightweight browser fingerprinting SDK for freemium-guard.
+ * Lightweight browser fingerprinting SDK for tierguard.
  * Collects device signals, hashes them client-side with SubtleCrypto SHA-256,
  * requests a server-issued challenge token, and assembles a signup payload.
  *
@@ -68,7 +68,7 @@ export interface BrowserSdkConfig {
   /**
    * Server endpoint for challenge token requests. Pass `null` to skip the
    * challenge entirely (the payload then carries `challengeToken: null`).
-   * @default '/api/fg/challenge'
+   * @default '/api/tg/challenge'
    */
   challengeEndpoint?: string | null
 }
@@ -99,7 +99,7 @@ export async function init(config: BrowserSdkConfig): Promise<void> {
   _challengeTokenPromise =
     config.challengeEndpoint === null
       ? Promise.resolve(null)
-      : fetchChallengeToken(config.challengeEndpoint ?? '/api/fg/challenge')
+      : fetchChallengeToken(config.challengeEndpoint ?? '/api/tg/challenge')
 
   await Promise.allSettled([_fingerprintPromise, _challengeTokenPromise])
 }
@@ -143,18 +143,18 @@ export async function getSignupPayload(): Promise<SignupPayload | null> {
  * Returns an empty object when consent was not given.
  *
  * Header names:
- *   `x-fg-fingerprint` - fingerprint hash
- *   `x-fg-challenge`   - challenge token (omitted when null)
+ *   `x-tg-fingerprint` - fingerprint hash
+ *   `x-tg-challenge`   - challenge token (omitted when null)
  */
 export async function getSignupHeaders(): Promise<Record<string, string>> {
   const payload = await getSignupPayload()
   if (!payload) return {}
 
   const headers: Record<string, string> = {
-    'x-fg-fingerprint': payload.fingerprintHash,
+    'x-tg-fingerprint': payload.fingerprintHash,
   }
   if (payload.challengeToken) {
-    headers['x-fg-challenge'] = payload.challengeToken
+    headers['x-tg-challenge'] = payload.challengeToken
   }
   return headers
 }
@@ -163,8 +163,8 @@ export async function getSignupHeaders(): Promise<Record<string, string>> {
  * Appends hidden form fields to `form`.
  *
  * Fields added:
- *   `fg_fingerprint` - fingerprint hash
- *   `fg_challenge`   - challenge token (omitted when null)
+ *   `tg_fingerprint` - fingerprint hash
+ *   `tg_challenge`   - challenge token (omitted when null)
  *
  * Does nothing when consent was not given.
  */
@@ -172,9 +172,9 @@ export async function appendHiddenFormFields(form: HTMLFormElement): Promise<voi
   const payload = await getSignupPayload()
   if (!payload) return
 
-  appendHidden(form, 'fg_fingerprint', payload.fingerprintHash)
+  appendHidden(form, 'tg_fingerprint', payload.fingerprintHash)
   if (payload.challengeToken) {
-    appendHidden(form, 'fg_challenge', payload.challengeToken)
+    appendHidden(form, 'tg_challenge', payload.challengeToken)
   }
 }
 
@@ -208,10 +208,10 @@ async function getCanvasHash(): Promise<string> {
     ctx.fillRect(125, 1, 62, 20)
     ctx.fillStyle = '#069'
     ctx.font = '11pt Arial'
-    ctx.fillText('FreemiumGuard 1.0', 2, 15)
+    ctx.fillText('Tierguard 1.0', 2, 15)
     ctx.fillStyle = 'rgba(102,204,0,0.7)'
     ctx.font = '18pt Arial'
-    ctx.fillText('FreemiumGuard 1.0', 4, 45)
+    ctx.fillText('Tierguard 1.0', 4, 45)
     return await sha256hex(canvas.toDataURL())
   } catch {
     return ''

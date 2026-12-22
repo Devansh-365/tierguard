@@ -1,7 +1,7 @@
 'use client'
 
-import { getFingerprint, init } from '@freemium-guard/browser-sdk'
 import { ArrowCounterClockwise, Check } from '@phosphor-icons/react'
+import { getFingerprint, init } from '@tierguard/browser-sdk'
 import { useEffect, useRef, useState } from 'react'
 import { isRisky, reasonText, tierInfo, verdictWord } from '../lib/tiers'
 import { Gauge } from './ui'
@@ -80,7 +80,7 @@ export function DemoPanel() {
     if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
     setRows(body.accounts)
     setDone(steps)
-    sessionStorage.setItem('fg-demo-steps', String(steps))
+    sessionStorage.setItem('tg-demo-steps', String(steps))
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once on mount
@@ -99,7 +99,7 @@ export function DemoPanel() {
         automated: navigator.webdriver === true,
       })
       // Restore where the visitor left off; the server replays the steps.
-      const saved = Number(sessionStorage.getItem('fg-demo-steps') ?? 0)
+      const saved = Number(sessionStorage.getItem('tg-demo-steps') ?? 0)
       if (saved > 0 && saved <= 3) load(saved).catch(() => {})
     })()
   }, [])
@@ -120,7 +120,7 @@ export function DemoPanel() {
     setError('')
     setRows([])
     setDone(0)
-    sessionStorage.removeItem('fg-demo-steps')
+    sessionStorage.removeItem('tg-demo-steps')
   }
 
   const latest = rows.length ? (done === 3 ? rows[1] : rows[rows.length - 1]) : null

@@ -3,6 +3,6 @@ import { PACKAGE_NAME } from './index.js'
 
 describe('cli', () => {
   it('exports its name', () => {
-    expect(PACKAGE_NAME).toBe('@freemium-guard/cli')
+    expect(PACKAGE_NAME).toBe('@tierguard/cli')
   })
 })

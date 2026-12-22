@@ -19,11 +19,11 @@
  * the signal upsert path.
  */
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { completeVerification } from '@freemium-guard/credit-policy'
-import type { DatabasePort, HashingPort, VerifiedSignalInput } from '@freemium-guard/shared'
+import { completeVerification } from '@tierguard/credit-policy'
+import type { DatabasePort, HashingPort, VerifiedSignalInput } from '@tierguard/shared'
 import type { RazorpayClient } from './razorpay-client.js'
 
-/** Minimal interface this flow needs from the FreemiumGuard facade. */
+/** Minimal interface this flow needs from the Tierguard facade. */
 interface SignalRecorderPort {
   recordVerifiedSignals(params: {
     appId: string
@@ -37,9 +37,9 @@ export interface RazorpayCardCheckOptions {
   /** Razorpay key_secret - used only for HMAC signature verification, never logged. */
   keySecret: string
   /**
-   * FreemiumGuard facade (or any compatible object). Used to record the
+   * Tierguard facade (or any compatible object). Used to record the
    * verified card signal and trigger farm-detection after a successful card check.
-   * Pass the value returned by createFreemiumGuard().
+   * Pass the value returned by createTierguard().
    */
   guard: SignalRecorderPort
   /** DatabasePort -- still required for completeVerification (grant release). */
@@ -81,7 +81,7 @@ export class RazorpayCardCheckFlow {
    * callback with paymentId and signature.
    */
   async createOrder(): Promise<CreateOrderResult> {
-    const receipt = `fg_card_check_${randomUUID().slice(0, 8)}`
+    const receipt = `tg_card_check_${randomUUID().slice(0, 8)}`
     const order = await this.opts.client.createOrder({
       amount: 100, // Rs 1 = 100 paise
       currency: 'INR',

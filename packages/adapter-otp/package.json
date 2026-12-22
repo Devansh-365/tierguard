@@ -1,22 +1,22 @@
 {
-  "name": "@freemium-guard/adapter-otp",
+  "name": "@tierguard/adapter-otp",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "OTP verification adapter for freemium-guard",
+  "description": "OTP verification adapter for tierguard",
   "keywords": [
     "freemium",
     "guard",
     "adapter",
     "otp"
   ],
-  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/adapter-otp#readme",
+  "homepage": "https://github.com/Devansh-365/tierguard/tree/main/packages/adapter-otp#readme",
   "bugs": {
-    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+    "url": "https://github.com/Devansh-365/tierguard/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "url": "git+https://github.com/Devansh-365/tierguard.git",
     "directory": "packages/adapter-otp"
   },
   "engines": {
@@ -43,7 +43,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@freemium-guard/shared": "workspace:*",
-    "@freemium-guard/credit-policy": "workspace:*"
+    "@tierguard/shared": "workspace:*",
+    "@tierguard/credit-policy": "workspace:*"
   }
 }

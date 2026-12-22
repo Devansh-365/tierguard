@@ -15,7 +15,7 @@
  *   // Or, to trigger late-farm detection automatically:
  *   await helper.verifyAndRecord(event, { accountId, guard })
  */
-import type { VerifiedSignalInput } from '@freemium-guard/shared'
+import type { VerifiedSignalInput } from '@tierguard/shared'
 import type Stripe from 'stripe'
 
 export interface StripeWebhookHelperOptions {
@@ -28,7 +28,7 @@ export interface StripeWebhookHelperOptions {
   webhookSecret: string
 }
 
-/** Minimal interface needed from the FreemiumGuard facade. */
+/** Minimal interface needed from the Tierguard facade. */
 interface SignalRecorderPort {
   recordVerifiedSignals(params: {
     appId: string
@@ -38,14 +38,14 @@ interface SignalRecorderPort {
 }
 
 export interface VerifyAndRecordOptions {
-  /** The freemium-guard account ID for the user who added the card. */
+  /** The tierguard account ID for the user who added the card. */
   accountId: string
-  /** appId used by the FreemiumGuard instance. */
+  /** appId used by the Tierguard instance. */
   appId: string
   /**
-   * FreemiumGuard facade (or any compatible object). Used to record the
+   * Tierguard facade (or any compatible object). Used to record the
    * verified card fingerprint signal and trigger farm detection.
-   * Pass the value returned by createFreemiumGuard().
+   * Pass the value returned by createTierguard().
    */
   guard: SignalRecorderPort
   /** HMAC key version from the hasher used by the guard instance. */

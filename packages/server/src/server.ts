@@ -1,18 +1,18 @@
 /**
- * createServer: factory for the freemium-guard Hono HTTP API.
+ * createServer: factory for the tierguard Hono HTTP API.
  *
  * Returns a Hono app with all routes registered.
  * No HTTP server is started: the caller chooses the runtime
  * (Node.js via @hono/node-server, Bun, Deno, or any WHATWG Fetch runtime).
  *
  * Usage:
- *   import { createServer } from '@freemium-guard/server'
+ *   import { createServer } from '@tierguard/server'
  *   const app = createServer({ db, config, creditPolicy, apiKeys })
  */
 
-import { createFreemiumGuard } from '@freemium-guard/core'
-import type { CreditPolicyEngine, DatabasePort, FreemiumGuardConfig } from '@freemium-guard/shared'
-import { createHasher } from '@freemium-guard/shared'
+import { createTierguard } from '@tierguard/core'
+import type { CreditPolicyEngine, DatabasePort, TierguardConfig } from '@tierguard/shared'
+import { createHasher } from '@tierguard/shared'
 import { Hono } from 'hono'
 import { requireRead, requireWrite } from './auth.js'
 import { generateOpenApiSpec } from './openapi.js'
@@ -36,13 +36,13 @@ export interface ApiKeys {
 
 export interface ServerOptions {
   db: DatabasePort
-  config: FreemiumGuardConfig
+  config: TierguardConfig
   creditPolicy: CreditPolicyEngine
   apiKeys: ApiKeys
 }
 
 /**
- * Creates and returns a Hono app with all freemium-guard routes registered.
+ * Creates and returns a Hono app with all tierguard routes registered.
  *
  * Routes:
  *   GET  /v1/health               (no auth)
@@ -64,7 +64,7 @@ export function createServer(options: ServerOptions): Hono {
   const { db, config, creditPolicy, apiKeys } = options
 
   const hasher = createHasher(config.hmacSecret)
-  const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+  const tg = createTierguard({ config, db, creditPolicy, hasher })
 
   const app = new Hono()
 
@@ -76,12 +76,12 @@ export function createServer(options: ServerOptions): Hono {
   app.get('/openapi.json', (c) => c.json(generateOpenApiSpec()))
 
   // Read routes
-  registerEvaluateRoute(app, fg, readAuth)
-  registerChallengeRoute(app, fg, readAuth)
+  registerEvaluateRoute(app, tg, readAuth)
+  registerChallengeRoute(app, tg, readAuth)
   registerGuardRoute(app, db, readAuth)
   registerRecordSpendRoute(app, db, writeAuth)
   registerAccountsRoute(app, db, readAuth)
-  registerClustersRoutes(app, db, fg, readAuth, writeAuth)
+  registerClustersRoutes(app, db, tg, readAuth, writeAuth)
 
   // GET /v1/config: read-only resolved config (secrets and connection strings redacted)
   app.get('/v1/config', readAuth, (c) => {
@@ -111,7 +111,7 @@ export function createServer(options: ServerOptions): Hono {
   // Write routes
   registerGrantsRoutes(app, db, readAuth, writeAuth)
   registerAppealsRoutes(app, db, writeAuth)
-  registerSweepRoute(app, db, creditPolicy, fg, writeAuth)
+  registerSweepRoute(app, db, creditPolicy, tg, writeAuth)
 
   return app
 }

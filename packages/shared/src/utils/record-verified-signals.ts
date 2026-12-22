@@ -1,8 +1,8 @@
 /**
  * Types for verified-signal recording.
  *
- * The engine implementation lives in @freemium-guard/core (record-verified-signals.ts).
- * Adapters that need to pass signals to the guard inject a FreemiumGuardInstance
+ * The engine implementation lives in @tierguard/core (record-verified-signals.ts).
+ * Adapters that need to pass signals to the guard inject a TierguardInstance
  * (or any object with a compatible recordVerifiedSignals method) and use
  * VerifiedSignalInput from this module to describe each signal.
  */

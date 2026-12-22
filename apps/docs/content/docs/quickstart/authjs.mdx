@@ -1,6 +1,6 @@
 ---
 title: Quickstart with Auth.js
-description: Add freemium-guard to an Auth.js (NextAuth v5) app.
+description: Add tierguard to an Auth.js (NextAuth v5) app.
 ---
 
 Auth.js (NextAuth v5) is supported via callbacks and events that run server-side.
@@ -8,8 +8,8 @@ Auth.js (NextAuth v5) is supported via callbacks and events that run server-side
 ## Install
 
 ```bash
-pnpm add @freemium-guard/adapter-authjs @freemium-guard/db-postgres
-npx freemium-guard init
+pnpm add @tierguard/adapter-authjs @tierguard/db-postgres
+npx tierguard init
 ```
 
 ## Wire up the adapter
@@ -18,22 +18,22 @@ npx freemium-guard init
 // auth.ts
 import NextAuth from 'next-auth'
 import GitHub from 'next-auth/providers/github'
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createAuthJsAdapter } from '@freemium-guard/adapter-authjs'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+import { createTierguard } from '@tierguard/core'
+import { createAuthJsAdapter } from '@tierguard/adapter-authjs'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
 
 const db = createPostgresDatabase(process.env.DATABASE_URL!)
 
-const fg = createFreemiumGuard({
+const tg = createTierguard({
   config: {
-    hmacSecret: process.env.FG_HMAC_SECRET!,
+    hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
     appId: 'my-app',
     mode: 'shadow',
   },
   db,
 })
 
-const adapter = createAuthJsAdapter(fg, { appId: 'my-app' })
+const adapter = createAuthJsAdapter(tg, { appId: 'my-app' })
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [GitHub],

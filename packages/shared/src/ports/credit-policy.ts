@@ -6,7 +6,7 @@ export type ModelTier = 'standard' | 'reduced' | 'cheapest'
 /** How a step_up account proves it is a real, new person. */
 export type VerificationRequirement = 'otp' | 'card' | 'otp_or_card' | null
 
-/** What one decision tier earns. Owned and defaulted by @freemium-guard/credit-policy. */
+/** What one decision tier earns. Owned and defaulted by @tierguard/credit-policy. */
 export interface TierGrantRule {
   /** Credits granted. 0 means no grant row is created. */
   amount: number
@@ -54,7 +54,7 @@ export interface GrantPlan {
 }
 
 /**
- * Seam between @freemium-guard/core (evaluate) and @freemium-guard/credit-policy.
+ * Seam between @tierguard/core (evaluate) and @tierguard/credit-policy.
  * Core receives an implementation via options; credit-policy exports createCreditPolicy() returning one.
  * planGrant must be pure and synchronous (no I/O).
  */

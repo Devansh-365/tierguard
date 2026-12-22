@@ -1,5 +1,5 @@
-import type { FreemiumGuardInstance } from '@freemium-guard/core'
-import type { ClusterStatus, DatabasePort } from '@freemium-guard/shared'
+import type { TierguardInstance } from '@tierguard/core'
+import type { ClusterStatus, DatabasePort } from '@tierguard/shared'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { internalError, notFoundError, validationError } from '../error.js'
 import { SplitBodySchema } from '../schemas.js'
@@ -16,7 +16,7 @@ const VALID_STATUSES = new Set<string>([
 export function registerClustersRoutes(
   app: Hono,
   db: DatabasePort,
-  fg: FreemiumGuardInstance,
+  tg: TierguardInstance,
   readAuth: MiddlewareHandler,
   writeAuth: MiddlewareHandler,
 ): void {
@@ -163,7 +163,7 @@ export function registerClustersRoutes(
     if (!parsed.success) return validationError(c, parsed.error)
 
     try {
-      const result = await fg.splitCluster(clusterId, parsed.data.accountIds)
+      const result = await tg.splitCluster(clusterId, parsed.data.accountIds)
       return c.json(result)
     } catch (err) {
       return internalError(c, err)

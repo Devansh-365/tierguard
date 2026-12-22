@@ -3,7 +3,7 @@
 /**
  * CreditLedger - Grant history and spend for a single account.
  *
- * Install: npx freemium-guard add credit-ledger
+ * Install: npx tierguard add credit-ledger
  *
  * Routes consumed (read key):
  *   GET {apiBase}/grants?accountId={accountId}
@@ -41,7 +41,7 @@ interface GrantRow {
 
 export interface CreditLedgerProps {
   accountId: string
-  /** Base URL for your freemium-guard HTTP server, e.g. /api/fg or https://fg.myapp.com/v1 */
+  /** Base URL for your tierguard HTTP server, e.g. /api/tg or https://tg.myapp.com/v1 */
   apiBase?: string
   /** Authorization header value, e.g. "Bearer my_write_key" */
   authHeader?: string
@@ -122,7 +122,7 @@ function UnfreezeDialog({ grant, onConfirm, onCancel, working }: UnfreezeDialogP
   )
 }
 
-export function CreditLedger({ accountId, apiBase = '/api/fg', authHeader }: CreditLedgerProps) {
+export function CreditLedger({ accountId, apiBase = '/api/tg', authHeader }: CreditLedgerProps) {
   const [grants, setGrants] = useState<GrantRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

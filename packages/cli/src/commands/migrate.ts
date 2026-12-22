@@ -1,5 +1,5 @@
 /**
- * fg migrate - run freemium-guard SQL migrations against a Postgres database.
+ * tg migrate - run tierguard SQL migrations against a Postgres database.
  */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -41,7 +41,7 @@ export async function runMigrate(opts: MigrateOptions): Promise<void> {
   await loadEnvLocal(cwd)
 
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
-  header(ctx, 'freemium-guard migrate')
+  header(ctx, 'tierguard migrate')
 
   const url = opts.databaseUrl ?? process.env['DATABASE_URL']
   if (!url) {
@@ -53,7 +53,7 @@ export async function runMigrate(opts: MigrateOptions): Promise<void> {
   info(ctx, 'Running migrations...')
 
   try {
-    const { migrate } = await import('@freemium-guard/db-postgres')
+    const { migrate } = await import('@tierguard/db-postgres')
     await migrate(url)
     ok(ctx, 'Migrations complete')
   } catch (err) {

@@ -2,7 +2,7 @@ import { ArrowRight, ArrowUpRight } from '@phosphor-icons/react/dist/ssr'
 import { DemoPanel } from '../components/DemoPanel'
 import { Band } from '../components/ui'
 
-const DOCS = 'https://freemium-guard-docs.vercel.app'
+const DOCS = 'https://tierguard-docs.vercel.app'
 
 const HARD = [
   ['Google or GitHub login', 'Same OAuth account ID'],
@@ -17,14 +17,14 @@ const SOFT = [
 ]
 
 const SERVER = `import { betterAuth } from 'better-auth'
-import { freemiumGuard } from '@freemium-guard/adapter-better-auth'
+import { tierguard } from '@tierguard/adapter-better-auth'
 
 export const auth = betterAuth({
   plugins: [
-    freemiumGuard({
+    tierguard({
       db,
       config: {
-        hmacSecret: process.env.FG_HMAC_SECRET!,
+        hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
         appId: 'my-app',
         mode: 'shadow', // record decisions, block nothing
       },
@@ -32,7 +32,7 @@ export const auth = betterAuth({
   ],
 })`
 
-const ROUTE = `import { guard, recordSpend } from '@freemium-guard/credit-policy'
+const ROUTE = `import { guard, recordSpend } from '@tierguard/credit-policy'
 
 // Before the expensive call
 const check = await guard({
@@ -132,8 +132,8 @@ export default function LandingPage() {
             className="lede rise mx-auto mt-6 max-w-[600px] text-[17px]"
             style={{ ['--i' as string]: 2 }}
           >
-            freemium-guard links sign-ups that share a card, a Google login, a phone or an inbox.
-            The first account keeps its free credits. The copies get theirs frozen.
+            tierguard links sign-ups that share a card, a Google login, a phone or an inbox. The
+            first account keeps its free credits. The copies get theirs frozen.
           </p>
           <div
             className="rise mt-9 flex flex-wrap items-center justify-center gap-3"

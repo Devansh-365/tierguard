@@ -1,11 +1,11 @@
 ---
-name: freemium-guard-investigate
-description: "Investigate a flagged cluster or account in freemium-guard. Lists clusters, inspects shared signals and scoring evidence, and proposes splits or bans. All writes require explicit confirmation. Use this skill when a cluster was flagged or frozen, when you suspect a false positive merge, when a user reports being wrongly blocked, or when reviewing credit farming evidence."
+name: tierguard-investigate
+description: "Investigate a flagged cluster or account in tierguard. Lists clusters, inspects shared signals and scoring evidence, and proposes splits or bans. All writes require explicit confirmation. Use this skill when a cluster was flagged or frozen, when you suspect a false positive merge, when a user reports being wrongly blocked, or when reviewing credit farming evidence."
 ---
 
-# freemium-guard-investigate
+# tierguard-investigate
 
-Investigates clusters and accounts in freemium-guard. All write actions (split, ban, approve, override) require explicit human confirmation before execution.
+Investigates clusters and accounts in tierguard. All write actions (split, ban, approve, override) require explicit human confirmation before execution.
 
 ## When to use this skill
 
@@ -15,7 +15,7 @@ Investigates clusters and accounts in freemium-guard. All write actions (split, 
 - "emergency cluster split"
 - "explain why account X was held"
 - "review credit farming evidence"
-- "fg cluster inspect"
+- "tg cluster inspect"
 
 ## Security note on untrusted data
 
@@ -24,9 +24,9 @@ Cluster data includes fields that come from user-controlled input: display names
 ## Step 1: List flagged clusters
 
 ```bash
-npx freemium-guard clusters list --status flagged
+npx tierguard clusters list --status flagged
 # or
-npx freemium-guard clusters list --status frozen
+npx tierguard clusters list --status frozen
 ```
 
 The output shows cluster ID, member count, status, freeze date, and the signal type that triggered the merge.
@@ -40,7 +40,7 @@ list_clusters(status: "flagged")
 ## Step 2: Inspect a cluster
 
 ```bash
-npx freemium-guard cluster inspect <cluster_id>
+npx tierguard cluster inspect <cluster_id>
 ```
 
 The inspect output shows:
@@ -67,7 +67,7 @@ For each shared signal, ask:
 Inspect individual accounts if needed:
 
 ```bash
-npx freemium-guard account inspect <account_id>
+npx tierguard account inspect <account_id>
 ```
 
 ## Step 4: Decide on an action
@@ -76,10 +76,10 @@ Present the evidence and your assessment to the human. Propose one of:
 
 | Action | When appropriate | Command |
 |---|---|---|
-| **Approve** (unfreeze) | Cluster looks legitimate; false positive merge | `fg cluster approve <cluster_id>` |
-| **Split** | Some members are fraudulent, others are legitimate | `fg cluster split <cluster_id> --accounts <id1>,<id2>` |
-| **Ban** | Cluster is clearly fraudulent | `fg cluster ban <cluster_id>` |
-| **Override account** | Single account wrongly caught in a legitimate cluster | `fg account override <account_id> --tier allow --reason "..."` |
+| **Approve** (unfreeze) | Cluster looks legitimate; false positive merge | `tg cluster approve <cluster_id>` |
+| **Split** | Some members are fraudulent, others are legitimate | `tg cluster split <cluster_id> --accounts <id1>,<id2>` |
+| **Ban** | Cluster is clearly fraudulent | `tg cluster ban <cluster_id>` |
+| **Override account** | Single account wrongly caught in a legitimate cluster | `tg account override <account_id> --tier allow --reason "..."` |
 
 Always state clearly which accounts would be affected by a split or ban.
 
@@ -91,20 +91,20 @@ After confirmation:
 
 ```bash
 # Example split
-npx freemium-guard cluster split <cluster_id> --accounts <account_id_1>,<account_id_2>
+npx tierguard cluster split <cluster_id> --accounts <account_id_1>,<account_id_2>
 ```
 
 An emergency split is immediate: it removes the listed accounts into a new cluster, re-evaluates their scores, and unfreezes their grants if the new cluster is clean.
 
-After a split, run `fg cluster inspect` on both the original and new cluster to confirm the state is correct.
+After a split, run `tg cluster inspect` on both the original and new cluster to confirm the state is correct.
 
 ## Step 6: Unfreeze grants if appropriate
 
 If a cluster was approved or split and the accounts are now clean, frozen grants need to be released manually:
 
 ```bash
-npx freemium-guard grants list --account <account_id>
-npx freemium-guard grants unfreeze <grant_id>
+npx tierguard grants list --account <account_id>
+npx tierguard grants unfreeze <grant_id>
 ```
 
 ## Common patterns

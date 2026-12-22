@@ -1,4 +1,4 @@
-import type { DatabasePort } from '@freemium-guard/shared'
+import type { DatabasePort } from '@tierguard/shared'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { badRequestError, internalError, notFoundError } from '../error.js'
 

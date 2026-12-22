@@ -1,6 +1,6 @@
-# @freemium-guard/adapter-stripe
+# @tierguard/adapter-stripe
 
-Stripe card signals for freemium-guard. Extracts card fingerprint and payment
+Stripe card signals for tierguard. Extracts card fingerprint and payment
 signals from Stripe PaymentMethod objects, verifies webhook signatures, and
 optionally integrates with Stripe Radar Account Evaluations.
 
@@ -14,13 +14,13 @@ optionally integrates with Stripe Radar Account Evaluations.
 | `radar_multi_account` | external | 0.85 | soft, non-linkable | `stripe_radar` |
 
 **Privacy:** Raw card data and billing names are NEVER logged or stored. The
-`rawValue` in each `RawSignalInput` is passed to the freemium-guard core which
+`rawValue` in each `RawSignalInput` is passed to the tierguard core which
 applies HMAC-SHA256 before database storage. Only hashes reach the database.
 
 ## Installation
 
 ```bash
-pnpm add @freemium-guard/adapter-stripe
+pnpm add @tierguard/adapter-stripe
 pnpm add stripe  # peer dependency
 ```
 
@@ -28,11 +28,11 @@ pnpm add stripe  # peer dependency
 
 ```typescript
 import Stripe from 'stripe'
-import { StripeSignalSource, StripeWebhookHelper } from '@freemium-guard/adapter-stripe'
+import { StripeSignalSource, StripeWebhookHelper } from '@tierguard/adapter-stripe'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 
-// Signal source: pass to freemium-guard evaluate() options
+// Signal source: pass to tierguard evaluate() options
 const stripeSource = new StripeSignalSource({ stripe })
 
 // In your signup handler:
@@ -73,8 +73,8 @@ extra: { setupIntentId: 'seti_xxx' }
 > endpoint and response fields against your Stripe account configuration.
 
 ```typescript
-import { RadarAccountEvaluationsSource } from '@freemium-guard/adapter-stripe'
-import type { RadarEvaluationsProvider } from '@freemium-guard/adapter-stripe'
+import { RadarAccountEvaluationsSource } from '@tierguard/adapter-stripe'
+import type { RadarEvaluationsProvider } from '@tierguard/adapter-stripe'
 
 // Implement this against the actual Radar endpoint in your account:
 const radarProvider: RadarEvaluationsProvider = {

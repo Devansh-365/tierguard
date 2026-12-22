@@ -50,9 +50,9 @@ export interface QueueConfig {
 }
 
 /**
- * Top-level FreemiumGuard configuration (Patch 6 / WP0 deliverable).
+ * Top-level Tierguard configuration (Patch 6 / WP0 deliverable).
  */
-export interface FreemiumGuardConfig {
+export interface TierguardConfig {
   /** Host app identifier. Default: 'default'. */
   appId: string
   /**

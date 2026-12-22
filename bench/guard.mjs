@@ -12,7 +12,7 @@
 import { guard, recordSpend } from '../packages/credit-policy/dist/index.js'
 import { createPostgresDatabase } from '../packages/db-postgres/dist/index.js'
 
-const DB_URL = 'postgresql://fg@localhost:54329/fgbench'
+const DB_URL = 'postgresql://tg@localhost:54329/tgbench'
 const APP_ID = 'bench'
 const CALLS = 5_000
 const CONCURRENCY = 20
@@ -78,7 +78,7 @@ async function runRecordSpend(db, count, concurrency) {
 }
 
 async function main() {
-  console.log('=== freemium-guard bench: guard + recordSpend ===')
+  console.log('=== tierguard bench: guard + recordSpend ===')
   console.log(`DB: ${DB_URL}`)
   console.log(`Calls: ${CALLS} each, concurrency: ${CONCURRENCY}`)
 

@@ -1,17 +1,17 @@
-# @freemium-guard/adapter-authjs
+# @tierguard/adapter-authjs
 
-Auth.js (NextAuth v5) adapter for freemium-guard. Hooks into the Auth.js lifecycle to run freemium evaluation on sign-in and account creation.
+Auth.js (NextAuth v5) adapter for tierguard. Hooks into the Auth.js lifecycle to run freemium evaluation on sign-in and account creation.
 
 ## Quickstart
 
 ```ts
 import NextAuth from 'next-auth'
 import GitHub from 'next-auth/providers/github'
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createAuthJsAdapter } from '@freemium-guard/adapter-authjs'
+import { createTierguard } from '@tierguard/core'
+import { createAuthJsAdapter } from '@tierguard/adapter-authjs'
 
-const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
-const adapter = createAuthJsAdapter(fg, { appId: 'my-app' })
+const tg = createTierguard({ config, db, creditPolicy, hasher })
+const adapter = createAuthJsAdapter(tg, { appId: 'my-app' })
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [GitHub],

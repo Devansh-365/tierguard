@@ -1,12 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import type { DatabasePort } from '@freemium-guard/shared'
-import { ErrorCode, FreemiumGuardError } from '@freemium-guard/shared'
+import type { DatabasePort } from '@tierguard/shared'
+import { ErrorCode, TierguardError } from '@tierguard/shared'
 
 /** Default challenge token TTL in seconds (10 minutes). */
 const DEFAULT_EXPIRY_SECONDS = 600
 
 /** Token prefix for anti-tamper challenge tokens. */
-const TOKEN_PREFIX = 'fgch_v1'
+const TOKEN_PREFIX = 'tgch_v1'
 
 /**
  * Compute the HMAC for a challenge token.
@@ -20,7 +20,7 @@ function computeTokenHmac(nonce: string, appId: string, expiresAt: Date, secret:
 /**
  * Issue a server-signed challenge token (section 3.12).
  *
- * Token format: `fgch_v1.<nonce>.<hmac>`
+ * Token format: `tgch_v1.<nonce>.<hmac>`
  * - nonce: 16 cryptographically random bytes, base64url encoded
  * - hmac: HMAC-SHA256 over (prefix + nonce + appId + expiresAt) with hmacSecret
  *
@@ -57,7 +57,7 @@ export interface VerifyChallengeResult {
  * Verify a challenge token (section 3.12).
  *
  * Checks:
- * 1. Token format matches `fgch_v1.<nonce>.<hmac>`
+ * 1. Token format matches `tgch_v1.<nonce>.<hmac>`
  * 2. HMAC is valid (tamper detection)
  * 3. Token exists in the database
  * 4. Token has not expired
@@ -65,7 +65,7 @@ export interface VerifyChallengeResult {
  *
  * On success, marks the token as consumed so it cannot be replayed.
  *
- * @throws FreemiumGuardError with CHALLENGE_TOKEN_REPLAYED if the token was already used
+ * @throws TierguardError with CHALLENGE_TOKEN_REPLAYED if the token was already used
  */
 export async function verifyChallenge(
   token: string,
@@ -109,7 +109,7 @@ export async function verifyChallenge(
 
     // Step 5: single-use check
     if (record.consumedAt !== null) {
-      throw new FreemiumGuardError(
+      throw new TierguardError(
         ErrorCode.CHALLENGE_TOKEN_REPLAYED,
         'Challenge token has already been used',
       )
@@ -119,7 +119,7 @@ export async function verifyChallenge(
     const consumed = await tx.challengeTokens.consume(token)
     if (!consumed) {
       // Race condition: another concurrent request consumed it
-      throw new FreemiumGuardError(
+      throw new TierguardError(
         ErrorCode.CHALLENGE_TOKEN_REPLAYED,
         'Challenge token has already been used',
       )

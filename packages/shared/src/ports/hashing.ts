@@ -1,6 +1,6 @@
 /**
  * A versioned HMAC key used to hash PII fields.
- * Keys are stored in fg_hmac_keys; the active version is used for new hashes.
+ * Keys are stored in tg_hmac_keys; the active version is used for new hashes.
  * Retired versions are kept for read-only re-hashing during rotation.
  */
 export interface HmacKey {

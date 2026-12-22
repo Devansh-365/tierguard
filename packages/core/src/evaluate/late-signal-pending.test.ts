@@ -1,12 +1,8 @@
-import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@freemium-guard/shared'
-import { NodeCryptoHasher, resolveConfig } from '@freemium-guard/shared'
-import {
-  createInMemoryDatabase,
-  MAGIC_APP_ID,
-  TEST_HMAC_SECRET,
-} from '@freemium-guard/shared/testing'
+import type { CreditPolicyEngine, GrantPlan, GrantPlanInput } from '@tierguard/shared'
+import { NodeCryptoHasher, resolveConfig } from '@tierguard/shared'
+import { createInMemoryDatabase, MAGIC_APP_ID, TEST_HMAC_SECRET } from '@tierguard/shared/testing'
 import { describe, expect, it } from 'vitest'
-import { createFreemiumGuard } from '../guard.js'
+import { createTierguard } from '../guard.js'
 
 // First sign-up gets released credits, every later one gets credits that wait (like allow_reduced).
 let calls = 0
@@ -36,11 +32,11 @@ describe('late hard signal on a farm', () => {
       appId: MAGIC_APP_ID,
       mode: 'enforce',
     })
-    const fg = createFreemiumGuard({ config, db, creditPolicy: policy, hasher })
+    const tg = createTierguard({ config, db, creditPolicy: policy, hasher })
 
-    await fg.evaluate({ appId: MAGIC_APP_ID, externalId: 'first', email: 'first@fg.test' })
+    await tg.evaluate({ appId: MAGIC_APP_ID, externalId: 'first', email: 'first@tg.test' })
     await new Promise((r) => setTimeout(r, 5))
-    await fg.evaluate({ appId: MAGIC_APP_ID, externalId: 'copy', email: 'copy@fg.test' })
+    await tg.evaluate({ appId: MAGIC_APP_ID, externalId: 'copy', email: 'copy@tg.test' })
 
     const ids = await db.transaction(async (tx) => ({
       first: (await tx.accounts.getByExternalId(MAGIC_APP_ID, 'first'))!.id,
@@ -48,7 +44,7 @@ describe('late hard signal on a farm', () => {
     }))
     const card = hasher.hash('card-shared', 1)
     for (const accountId of [ids.first, ids.copy]) {
-      await fg.recordVerifiedSignals({
+      await tg.recordVerifiedSignals({
         appId: MAGIC_APP_ID,
         accountId,
         signals: [{ signalType: 'card_fingerprint', valueHash: card, hmacKeyVersion: 1 }],

@@ -5,7 +5,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import type { DatabasePort } from '@freemium-guard/shared'
+import type { DatabasePort } from '@tierguard/shared'
 
 /** Load a minimal .env file, do not override already-set env vars. */
 async function loadDotEnv(cwd: string): Promise<void> {
@@ -44,7 +44,7 @@ export async function openDb(opts: DbOptions = {}): Promise<DatabasePort> {
   await loadDotEnv(cwd)
 
   if (opts.pglite) {
-    const { createPGliteDatabase } = await import('@freemium-guard/db-postgres')
+    const { createPGliteDatabase } = await import('@tierguard/db-postgres')
     return createPGliteDatabase()
   }
 
@@ -53,6 +53,6 @@ export async function openDb(opts: DbOptions = {}): Promise<DatabasePort> {
     throw new Error('DATABASE_URL is not set. Pass --database-url or set it in your environment.')
   }
 
-  const { createPostgresDatabase } = await import('@freemium-guard/db-postgres')
+  const { createPostgresDatabase } = await import('@tierguard/db-postgres')
   return createPostgresDatabase(url)
 }

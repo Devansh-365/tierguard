@@ -5,7 +5,6 @@ import type {
   DecisionResponse,
   DecisionTier,
   EvaluateInput,
-  FreemiumGuardConfig,
   GrantPlan,
   GrantSummary,
   HashingPort,
@@ -14,12 +13,12 @@ import type {
   RawSignalInput,
   SignalSourcePort,
   SignalType,
+  TierguardConfig,
   Tx,
   UpsertSignalData,
-} from '@freemium-guard/shared'
+} from '@tierguard/shared'
 import {
   ErrorCode,
-  FreemiumGuardError,
   HARD_SIGNAL_TYPES,
   normalizeEmail,
   normalizePhone,
@@ -27,7 +26,8 @@ import {
   SCORING_MODEL_VERSION,
   SIGNAL_CATALOGUE_MAP,
   stableId,
-} from '@freemium-guard/shared'
+  TierguardError,
+} from '@tierguard/shared'
 import type { SignalScore } from '../scoring/scorer.js'
 import { computeScore } from '../scoring/scorer.js'
 import { scoreToTier } from '../scoring/tiers.js'
@@ -35,7 +35,7 @@ import { buildBuiltinSignals } from './build-signals.js'
 import { checkBurst } from './burst.js'
 
 export interface EvaluateInternalOptions {
-  config: FreemiumGuardConfig
+  config: TierguardConfig
   db: DatabasePort
   creditPolicy: CreditPolicyEngine
   hasher: HashingPort
@@ -174,7 +174,7 @@ function failClosedResponse(error: unknown, _appId: string, startTime: number): 
 export async function evaluateSinglePhase(
   evaluateInput: EvaluateInput,
   options: {
-    config: FreemiumGuardConfig
+    config: TierguardConfig
     db: DatabasePort
     creditPolicy: CreditPolicyEngine
     hasher: HashingPort

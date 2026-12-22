@@ -1,4 +1,4 @@
-import type { DatabasePort } from '@freemium-guard/shared'
+import type { DatabasePort } from '@tierguard/shared'
 
 export interface RecordSpendParams {
   db: DatabasePort

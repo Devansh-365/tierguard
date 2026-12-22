@@ -184,7 +184,7 @@ export interface TxDecisions {
   getById(id: string): Promise<Decision | null>
   /**
    * List decisions with filtering and cursor-based pagination.
-   * Used by fg shadow-report and the MCP shadow_report tool.
+   * Used by tg shadow-report and the MCP shadow_report tool.
    */
   list(params: ListDecisionsParams): Promise<ListDecisionsResult>
 }
@@ -200,7 +200,7 @@ export interface TxGrants {
   getActive(appId: string, accountId: string, benefitType: string): Promise<Grant[]>
   /**
    * Atomic decrement (CR6):
-   *   UPDATE fg_grants
+   *   UPDATE tg_grants
    *   SET remaining = remaining - cost, daily_spent = ..., daily_spent_date = CURRENT_DATE
    *   WHERE ... AND remaining >= cost
    *   RETURNING remaining, daily_spent

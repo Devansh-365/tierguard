@@ -1,6 +1,6 @@
 ---
 title: Quickstart with Clerk
-description: Add freemium-guard to a Clerk app using webhook events.
+description: Add tierguard to a Clerk app using webhook events.
 ---
 
 The Clerk adapter verifies incoming Clerk webhook payloads using the svix library and runs
@@ -9,30 +9,30 @@ freemium evaluation on `user.created` events.
 ## Install
 
 ```bash
-pnpm add @freemium-guard/adapter-clerk @freemium-guard/db-postgres svix
-npx freemium-guard init
+pnpm add @tierguard/adapter-clerk @tierguard/db-postgres svix
+npx tierguard init
 ```
 
 ## Set up the webhook endpoint
 
 ```ts
-// app/api/fg/clerk/route.ts
-import { createFreemiumGuard } from '@freemium-guard/core'
-import { createClerkAdapter } from '@freemium-guard/adapter-clerk'
-import { createPostgresDatabase } from '@freemium-guard/db-postgres'
+// app/api/tg/clerk/route.ts
+import { createTierguard } from '@tierguard/core'
+import { createClerkAdapter } from '@tierguard/adapter-clerk'
+import { createPostgresDatabase } from '@tierguard/db-postgres'
 
 const db = createPostgresDatabase(process.env.DATABASE_URL!)
 
-const fg = createFreemiumGuard({
+const tg = createTierguard({
   config: {
-    hmacSecret: process.env.FG_HMAC_SECRET!,
+    hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
     appId: 'my-app',
     mode: 'shadow',
   },
   db,
 })
 
-const adapter = createClerkAdapter(fg, {
+const adapter = createClerkAdapter(tg, {
   appId: 'my-app',
   signingSecret: process.env.CLERK_WEBHOOK_SECRET!,
 })

@@ -1,6 +1,6 @@
-# @freemium-guard/browser-sdk-botd
+# @tierguard/browser-sdk-botd
 
-Optional bot-detection plugin for `@freemium-guard/browser-sdk`. Wraps `@fingerprintjs/botd` and extends the signup payload with a bot verdict.
+Optional bot-detection plugin for `@tierguard/browser-sdk`. Wraps `@fingerprintjs/botd` and extends the signup payload with a bot verdict.
 
 BotD is lazy-loaded via dynamic import, so it does not add to initial page weight unless detection is triggered.
 
@@ -13,14 +13,14 @@ This wrapper is under 1 KB gzipped. `@fingerprintjs/botd` itself is approximatel
 ## Installation
 
 ```bash
-pnpm add @freemium-guard/browser-sdk-botd @fingerprintjs/botd
+pnpm add @tierguard/browser-sdk-botd @fingerprintjs/botd
 ```
 
 ## Usage
 
 ```ts
-import { init, getSignupPayload } from '@freemium-guard/browser-sdk'
-import { extendWithBotd } from '@freemium-guard/browser-sdk-botd'
+import { init, getSignupPayload } from '@tierguard/browser-sdk'
+import { extendWithBotd } from '@tierguard/browser-sdk-botd'
 
 await init({ consent: true })
 
@@ -37,8 +37,8 @@ if (base) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-fg-fingerprint': payload.fingerprintHash,
-      ...(payload.challengeToken ? { 'x-fg-challenge': payload.challengeToken } : {}),
+      'x-tg-fingerprint': payload.fingerprintHash,
+      ...(payload.challengeToken ? { 'x-tg-challenge': payload.challengeToken } : {}),
     },
     body: JSON.stringify(payload),
   })
@@ -63,4 +63,4 @@ Extends a `SignupPayload` from `getSignupPayload()` with the `botdVerdict` field
 
 ## Graceful degradation
 
-When BotD cannot be loaded (network error, CSP block, test environment), `runBotd` returns `null` and `extendWithBotd` sets `botdVerdict: null`. The signup flow continues normally. The freemium-guard server scores the bot signal as absent rather than present.
+When BotD cannot be loaded (network error, CSP block, test environment), `runBotd` returns `null` and `extendWithBotd` sets `botdVerdict: null`. The signup flow continues normally. The tierguard server scores the bot signal as absent rather than present.

@@ -1,6 +1,6 @@
 # AGENTS.md: guide for AI coding agents working in this repo
 
-freemium-guard is a TypeScript + Postgres library that stops credit farming by linking signups to existing accounts through shared signals (card, phone, device, email, OAuth). The repo is a pnpm monorepo with TypeScript strict mode, Vitest tests, and Biome linting.
+tierguard is a TypeScript + Postgres library that stops credit farming by linking signups to existing accounts through shared signals (card, phone, device, email, OAuth). The repo is a pnpm monorepo with TypeScript strict mode, Vitest tests, and Biome linting.
 
 ## Repo layout
 
@@ -9,7 +9,7 @@ packages/shared/        # Types, constants, error codes, ports. Start here (sour
 packages/core/          # Scoring engine, evaluate(), cluster union-find
 packages/db-postgres/   # Postgres DatabasePort implementation, SQL migrations
 packages/credit-policy/ # guard(), spendCheck(), recordSpend()
-packages/cli/           # npx freemium-guard init|migrate|doctor|...
+packages/cli/           # npx tierguard init|migrate|doctor|...
 packages/mcp/           # MCP server
 packages/browser-sdk/   # Client-side fingerprint collector
 packages/browser-sdk-botd/ # Optional BotD plugin
@@ -47,8 +47,8 @@ pnpm check
 pnpm typecheck
 
 # Build and test a single package
-pnpm -F @freemium-guard/shared build
-pnpm -F @freemium-guard/core test
+pnpm -F @tierguard/shared build
+pnpm -F @tierguard/core test
 ```
 
 ## Conventions
@@ -58,16 +58,16 @@ pnpm -F @freemium-guard/core test
 **Contracts**: The `DatabasePort` interface, `AuthAdapterContract`, and `SignalSource` interface in `packages/shared/src/ports/` define the boundaries between packages. Adapters implement these interfaces; they do not import from each other.
 
 **Tests**: Tests run against PGlite (in-memory Postgres). No external database is required. Magic test emails for deterministic decisions:
-- `allow@fg-test.dev` returns `allow`
-- `allow_reduced@fg-test.dev` returns `allow_reduced`
-- `hold@fg-test.dev` returns `hold`
-- `deny@fg-test.dev` returns `deny`
+- `allow@tg-test.dev` returns `allow`
+- `allow_reduced@tg-test.dev` returns `allow_reduced`
+- `hold@tg-test.dev` returns `hold`
+- `deny@tg-test.dev` returns `deny`
 
 **PII**: Never put real email addresses, phone numbers, IP addresses, or names in test fixtures. Use the magic test emails and synthetic IDs.
 
 **Biome**: The root `biome.json` controls formatting and linting. Run `pnpm check` before committing. Do not introduce `.eslintrc` or `.prettierrc` files.
 
-**Error handling**: Use `FreemiumGuardError` from `packages/shared/src/errors/` for all library errors. Include an `ErrorCode` from the enum. Never throw plain `Error` objects from library code.
+**Error handling**: Use `TierguardError` from `packages/shared/src/errors/` for all library errors. Include an `ErrorCode` from the enum. Never throw plain `Error` objects from library code.
 
 **Shadow mode**: The init wizard sets `mode: 'shadow'` on first install. Never change the mode to `enforce` in generated config or examples without an explicit comment explaining why.
 
@@ -76,21 +76,21 @@ pnpm -F @freemium-guard/core test
 ## CLI commands (packages/cli)
 
 ```bash
-npx freemium-guard init [--yes] [--json] [--framework next|hono|express] [--auth better-auth|authjs|supabase|clerk|none]
-npx freemium-guard migrate
-npx freemium-guard doctor
-npx freemium-guard generate --adapter drizzle|prisma|kysely|sql
-npx freemium-guard shadow-report [--since 7d]
-npx freemium-guard clusters list [--status flagged|frozen|active]
-npx freemium-guard cluster inspect <cluster_id>
-npx freemium-guard cluster split <cluster_id> --accounts <id1>,<id2>
-npx freemium-guard cluster ban <cluster_id>
-npx freemium-guard cluster approve <cluster_id>
-npx freemium-guard account inspect <account_id>
-npx freemium-guard account override <account_id> --tier allow --reason "..."
-npx freemium-guard grants list --account <account_id>
-npx freemium-guard grants unfreeze <grant_id>
-npx freemium-guard add review-queue   # copy shadcn-style admin component into your app
+npx tierguard init [--yes] [--json] [--framework next|hono|express] [--auth better-auth|authjs|supabase|clerk|none]
+npx tierguard migrate
+npx tierguard doctor
+npx tierguard generate --adapter drizzle|prisma|kysely|sql
+npx tierguard shadow-report [--since 7d]
+npx tierguard clusters list [--status flagged|frozen|active]
+npx tierguard cluster inspect <cluster_id>
+npx tierguard cluster split <cluster_id> --accounts <id1>,<id2>
+npx tierguard cluster ban <cluster_id>
+npx tierguard cluster approve <cluster_id>
+npx tierguard account inspect <account_id>
+npx tierguard account override <account_id> --tier allow --reason "..."
+npx tierguard grants list --account <account_id>
+npx tierguard grants unfreeze <grant_id>
+npx tierguard add review-queue   # copy shadcn-style admin component into your app
 ```
 
 ## MCP server (packages/mcp)
@@ -98,7 +98,7 @@ npx freemium-guard add review-queue   # copy shadcn-style admin component into y
 Run locally against your database:
 
 ```bash
-DATABASE_URL=postgres://... npx -y --package=@freemium-guard/mcp freemium-guard-mcp --scopes read
+DATABASE_URL=postgres://... npx -y --package=@tierguard/mcp tierguard-mcp --scopes read
 ```
 
 `--scopes` defaults to `read`. Pass `--database-url` instead of the env var if you prefer. `--app-id` picks the app (default `default`).
@@ -112,11 +112,11 @@ Write tools need a write scope and human confirmation: `propose_policy_change` n
 Install all four skills with:
 
 ```bash
-npx skills add Devansh-365/freemium-guard
+npx skills add Devansh-365/tierguard
 ```
 
 Skills:
-- `freemium-guard-setup`: install and configure
-- `freemium-guard-tune-policy`: read shadow report and propose policy changes
-- `freemium-guard-investigate`: inspect clusters and propose splits or bans
-- `freemium-guard-explain-decision`: write plain-language support replies from decision data
+- `tierguard-setup`: install and configure
+- `tierguard-tune-policy`: read shadow report and propose policy changes
+- `tierguard-investigate`: inspect clusters and propose splits or bans
+- `tierguard-explain-decision`: write plain-language support replies from decision data

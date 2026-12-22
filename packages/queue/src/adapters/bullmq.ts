@@ -1,4 +1,4 @@
-import type { EnqueueJobData } from '@freemium-guard/shared'
+import type { EnqueueJobData } from '@tierguard/shared'
 
 /**
  * Minimum interface for a BullMQ Queue.
@@ -24,21 +24,21 @@ export interface BullMQAdapterOptions {
 }
 
 /**
- * BullMQ adapter for freemium-guard.
+ * BullMQ adapter for tierguard.
  *
  * Usage:
  * ```ts
  * import { Queue, Worker } from 'bullmq'
- * import { BullMQAdapter } from '@freemium-guard/queue/adapters/bullmq'
+ * import { BullMQAdapter } from '@tierguard/queue/adapters/bullmq'
  *
- * const q = new Queue('freemium-guard', { connection: redis })
+ * const q = new Queue('tierguard', { connection: redis })
  * const adapter = new BullMQAdapter({ queue: q })
  *
  * // Enqueue from your auth handler:
  * await adapter.enqueue({ appId: 'default', jobType: 'enrich_signals', payload: { accountId } })
  *
  * // Process in a BullMQ Worker:
- * new Worker('freemium-guard', async (job) => {
+ * new Worker('tierguard', async (job) => {
  *   if (job.name === 'enrich_signals') { ... }
  * }, { connection: redis })
  * ```

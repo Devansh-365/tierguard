@@ -6,12 +6,12 @@ import { Mark } from '../components/ui'
 import './globals.css'
 
 export const metadata = {
-  title: 'freemium-guard: find the one person behind your free accounts',
+  title: 'tierguard: find the one person behind your free accounts',
   description:
     'Open-source TypeScript library that links free sign-ups sharing a card, Google login, phone or inbox, and freezes the free credits on the copies.',
 }
 
-const DOCS = 'https://freemium-guard-docs.vercel.app'
+const DOCS = 'https://tierguard-docs.vercel.app'
 const NAV = [
   { href: '#demo', label: 'Demo' },
   { href: '#how', label: 'How it works' },
@@ -31,15 +31,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           }}
         >
           <nav className="mx-auto flex h-16 max-w-[1152px] items-center gap-6 px-5 sm:px-8">
-            <a
-              href="/"
-              className="flex items-center gap-2.5 shrink-0"
-              aria-label="freemium-guard home"
-            >
+            <a href="/" className="flex items-center gap-2.5 shrink-0" aria-label="tierguard home">
               <Mark size={22} />
-              <span className="font-mono text-[15px] font-medium tracking-tight">
-                freemium-guard
-              </span>
+              <span className="font-mono text-[15px] font-medium tracking-tight">tierguard</span>
             </a>
             <div className="hidden md:flex flex-1 justify-center gap-8">
               {NAV.map((n) => (
@@ -67,7 +61,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               className="font-mono text-[11px] uppercase tracking-[0.06em]"
               style={{ color: 'var(--muted)' }}
             >
-              freemium-guard · MIT licensed
+              tierguard · MIT licensed
             </p>
             <p
               className="font-mono text-[11px] uppercase tracking-[0.06em]"

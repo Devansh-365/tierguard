@@ -1,4 +1,4 @@
-import { createInMemoryDatabase } from '@freemium-guard/shared/testing'
+import { createInMemoryDatabase } from '@tierguard/shared/testing'
 import { describe, expect, it } from 'vitest'
 import { BullMQAdapter } from './adapters/bullmq.js'
 import { InngestAdapter } from './adapters/inngest.js'
@@ -428,7 +428,7 @@ describe('InngestAdapter', () => {
     expect(sent).toHaveLength(1)
     const events = sent[0] ?? []
     expect(events).toHaveLength(1)
-    expect(events[0]?.name).toBe('freemium-guard/update_cluster')
+    expect(events[0]?.name).toBe('tierguard/update_cluster')
     expect(events[0]?.data.jobType).toBe('update_cluster')
   })
 

@@ -1,5 +1,5 @@
-import { recordSpend } from '@freemium-guard/credit-policy'
-import type { DatabasePort } from '@freemium-guard/shared'
+import { recordSpend } from '@tierguard/credit-policy'
+import type { DatabasePort } from '@tierguard/shared'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { internalError, validationError } from '../error.js'
 import { RecordSpendBodySchema } from '../schemas.js'

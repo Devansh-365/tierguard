@@ -1,17 +1,17 @@
-# @freemium-guard/credit-policy
+# @tierguard/credit-policy
 
-Grant rules, guard(), recordSpend(), and the freeze/clawback lifecycle for freemium-guard.
+Grant rules, guard(), recordSpend(), and the freeze/clawback lifecycle for tierguard.
 
 ## Overview
 
-This package is WP3 of the freemium-guard monorepo. It provides:
+This package is WP3 of the tierguard monorepo. It provides:
 
 - `DEFAULT_TIER_RULES` and `createCreditPolicy()` for computing grant plans from decision tiers
 - `guard()` for fast pre-spend checks (no scoring; < 5ms p99 target)
 - `recordSpend()` with atomic decrement (credits never go negative)
 - Lifecycle helpers: freeze, appeal, clawback, delayed release, and step_up verification
 
-All operations are pure functions or thin wrappers over `DatabasePort` from `@freemium-guard/shared`. No external dependencies beyond zod (for rule validation).
+All operations are pure functions or thin wrappers over `DatabasePort` from `@tierguard/shared`. No external dependencies beyond zod (for rule validation).
 
 ## Quick start
 
@@ -22,8 +22,8 @@ import {
   recordSpend,
   freezeClusterGrants,
   runClawbacks,
-} from '@freemium-guard/credit-policy'
-import type { CreditPolicyConfig } from '@freemium-guard/shared'
+} from '@tierguard/credit-policy'
+import type { CreditPolicyConfig } from '@tierguard/shared'
 
 const config: CreditPolicyConfig = {
   clawbackHours: 48,

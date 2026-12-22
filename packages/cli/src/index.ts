@@ -1,11 +1,11 @@
 /**
- * @freemium-guard/cli
+ * @tierguard/cli
  *
- * CLI toolchain for freemium-guard. Provides `freemium-guard` and `fg` binaries.
+ * CLI toolchain for tierguard. Provides `tierguard` and `tg` binaries.
  *
- * Usage: fg <command> [options]
+ * Usage: tg <command> [options]
  *
- * Run `fg --help` for a list of commands.
+ * Run `tg --help` for a list of commands.
  */
 
 import path from 'node:path'
@@ -28,11 +28,11 @@ import { runMigrate } from './commands/migrate.js'
 import { runShadowReport } from './commands/shadow-report.js'
 import { runSweep } from './commands/sweep.js'
 
-export const PACKAGE_NAME = '@freemium-guard/cli'
+export const PACKAGE_NAME = '@tierguard/cli'
 
 const program = new Command()
 
-program.name('fg').description('freemium-guard CLI - protect your SaaS free tier').version('0.0.1')
+program.name('tg').description('tierguard CLI - protect your SaaS free tier').version('0.0.1')
 
 // Global options available on all commands
 program
@@ -46,7 +46,7 @@ program
 
 program
   .command('init')
-  .description('Scaffold freemium-guard into an existing project')
+  .description('Scaffold tierguard into an existing project')
   .option('--framework <name>', 'Force framework (next, express, fastify)')
   .option('--auth <name>', 'Force auth library (better-auth, next-auth, supabase, clerk)')
   .action(async (options: Record<string, string>) => {
@@ -64,7 +64,7 @@ program
 
 program
   .command('migrate')
-  .description('Run freemium-guard migrations against a Postgres database')
+  .description('Run tierguard migrations against a Postgres database')
   .action(async () => {
     const global = program.opts<{ json?: boolean; databaseUrl?: string }>()
     await runMigrate({ json: global.json, databaseUrl: global.databaseUrl })

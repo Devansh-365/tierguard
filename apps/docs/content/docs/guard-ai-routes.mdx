@@ -7,7 +7,7 @@ Use `guard()` before an AI call to check whether the account has enough credits.
 Use `recordSpend()` after the AI call completes to deduct the actual cost.
 
 ```ts
-import { guard, recordSpend } from '@freemium-guard/credit-policy'
+import { guard, recordSpend } from '@tierguard/credit-policy'
 import { db } from '../lib/db'
 
 export async function POST(request: Request) {

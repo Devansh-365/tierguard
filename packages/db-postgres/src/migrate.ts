@@ -2,7 +2,7 @@
  * migrate() - Run SQL migrations against a Postgres database.
  * generateSql() - Return the full migration SQL as a string for ORM users.
  *
- * migrate() is idempotent: it checks fg_migrations before applying each
+ * migrate() is idempotent: it checks tg_migrations before applying each
  * version and skips already-applied migrations.
  *
  * Usage:
@@ -26,7 +26,7 @@ import {
  * Uses a direct connection (not PgBouncer) since DDL must run outside
  * transaction-mode pooling.
  *
- * Creates the freemium_guard schema, all tables, indexes, and decision
+ * Creates the tierguard schema, all tables, indexes, and decision
  * partitions for the current month plus the next 2 months.
  */
 export async function migrate(connectionString: string): Promise<void> {
@@ -48,12 +48,12 @@ export async function migrate(connectionString: string): Promise<void> {
       await sql.unsafe(stmt)
     }
 
-    // Migration 002: run_after column on fg_async_jobs.
+    // Migration 002: run_after column on tg_async_jobs.
     for (const stmt of MIGRATION_002_STATEMENTS) {
       await sql.unsafe(stmt)
     }
 
-    // Migration 003: covering index on fg_grants for guard() / recordSpend().
+    // Migration 003: covering index on tg_grants for guard() / recordSpend().
     for (const stmt of MIGRATION_003_STATEMENTS) {
       await sql.unsafe(stmt)
     }
@@ -71,7 +71,7 @@ export async function migrate(connectionString: string): Promise<void> {
 export async function createTestDatabase(
   baseUrl: string,
 ): Promise<{ dbName: string; testUrl: string }> {
-  const dbName = `fgtest_${Date.now()}_${Math.floor(Math.random() * 10000)}`
+  const dbName = `tgtest_${Date.now()}_${Math.floor(Math.random() * 10000)}`
   // Replace the database segment in the URL with the postgres maintenance db.
   const adminUrl = baseUrl.replace(/(\/\/[^/]+)\/[^?#]*/, '$1/postgres')
   const admin = postgres(adminUrl, { prepare: false, max: 1 })

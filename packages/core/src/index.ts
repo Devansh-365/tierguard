@@ -1,15 +1,15 @@
 /**
- * @freemium-guard/core
+ * @tierguard/core
  *
  * Scoring engine, cluster union-find, single-phase and two-phase evaluate(),
- * burst rate limit, anti-tamper challenge tokens, and the createFreemiumGuard facade.
+ * burst rate limit, anti-tamper challenge tokens, and the createTierguard facade.
  *
  * Usage:
  * ```typescript
- * import { createFreemiumGuard } from '@freemium-guard/core'
+ * import { createTierguard } from '@tierguard/core'
  *
- * const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
- * const decision = await fg.evaluate({ appId: 'myapp', externalId: userId, email })
+ * const tg = createTierguard({ config, db, creditPolicy, hasher })
+ * const decision = await tg.evaluate({ appId: 'myapp', externalId: userId, email })
  * ```
  */
 
@@ -34,17 +34,17 @@ export {
 export { evaluateSinglePhase } from './evaluate/single-phase.js'
 // Two-phase evaluate (exported for direct use without the facade)
 export { evaluateTwoPhase } from './evaluate/two-phase.js'
-export type { CreateFreemiumGuardOptions, FreemiumGuardInstance } from './guard.js'
+export type { CreateTierguardOptions, TierguardInstance } from './guard.js'
 // Facade (primary API)
-export { createFreemiumGuard, runPhase2 } from './guard.js'
+export { createTierguard, runPhase2 } from './guard.js'
 export type { ScorerInput, ScorerOutput, SignalScore } from './scoring/scorer.js'
 // Scoring (useful for custom integrations and testing)
 export { computeScore } from './scoring/scorer.js'
 export { scoreToTier } from './scoring/tiers.js'
 
-import type { DecisionResponse, DecisionTier } from '@freemium-guard/shared'
+import type { DecisionResponse, DecisionTier } from '@tierguard/shared'
 // DecisionResponse helpers
-import { TIER_THRESHOLDS } from '@freemium-guard/shared'
+import { TIER_THRESHOLDS } from '@tierguard/shared'
 
 /** Returns true when the decision tier allows full benefit. */
 export function isAllowed(response: DecisionResponse): boolean {

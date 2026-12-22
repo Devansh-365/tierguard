@@ -1,6 +1,6 @@
 /**
- * Error codes used across all freemium-guard packages.
- * Every thrown error is a FreemiumGuardError with one of these codes.
+ * Error codes used across all tierguard packages.
+ * Every thrown error is a TierguardError with one of these codes.
  */
 export enum ErrorCode {
   // Configuration errors
@@ -58,25 +58,25 @@ export enum ErrorCode {
 }
 
 /**
- * Base error class used by all freemium-guard packages.
+ * Base error class used by all tierguard packages.
  *
  * Usage convention across all packages:
- *   throw new FreemiumGuardError(ErrorCode.GRANT_FROZEN, 'Grant is frozen pending review')
+ *   throw new TierguardError(ErrorCode.GRANT_FROZEN, 'Grant is frozen pending review')
  *
- * Never throw plain Error objects from public APIs; always use FreemiumGuardError
+ * Never throw plain Error objects from public APIs; always use TierguardError
  * so callers can catch and inspect the code.
  */
-export class FreemiumGuardError extends Error {
+export class TierguardError extends Error {
   public readonly code: ErrorCode
 
   constructor(code: ErrorCode, message: string, options?: ErrorOptions) {
     super(message, options)
-    this.name = 'FreemiumGuardError'
+    this.name = 'TierguardError'
     this.code = code
   }
 
-  /** Returns true if this error was caused by another FreemiumGuardError. */
-  static isFreemiumGuardError(err: unknown): err is FreemiumGuardError {
-    return err instanceof FreemiumGuardError
+  /** Returns true if this error was caused by another TierguardError. */
+  static isTierguardError(err: unknown): err is TierguardError {
+    return err instanceof TierguardError
   }
 }

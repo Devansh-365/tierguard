@@ -1,9 +1,9 @@
 ---
-title: freemium-guard
+title: tierguard
 description: Classify sign-up events by abuse risk and enforce credit limits before they reach your database. MIT-licensed, runs in your own Postgres.
 ---
 
-freemium-guard detects free-tier abuse by scoring account signals, clustering accounts that share
+tierguard detects free-tier abuse by scoring account signals, clustering accounts that share
 hard identity signals (OAuth sub, card fingerprint, verified phone, normalized email), and enforcing
 credit limits before they reach your AI routes.
 
@@ -11,7 +11,7 @@ It runs entirely in your own Postgres database with no dependency on any externa
 
 ## What it does
 
-When a user signs up, freemium-guard collects device signals from the browser, scores them
+When a user signs up, tierguard collects device signals from the browser, scores them
 against a configurable signal catalogue, and places the account into a cluster with other
 accounts that share hard signals (OAuth sub, card fingerprint, verified phone, normalized email).
 
@@ -25,8 +25,8 @@ after 48 hours unless the user appeals.
 ## Install
 
 ```bash
-pnpm add @freemium-guard/adapter-better-auth
-npx freemium-guard init
+pnpm add @tierguard/adapter-better-auth
+npx tierguard init
 ```
 
 See the [Better Auth quickstart](/docs/quickstart/better-auth) for a complete walkthrough.

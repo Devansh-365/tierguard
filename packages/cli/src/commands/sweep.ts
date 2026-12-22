@@ -1,5 +1,5 @@
 /**
- * fg sweep - run releaseDue, clawbacks, and merge recheck once.
+ * tg sweep - run releaseDue, clawbacks, and merge recheck once.
  * Designed to run from a cron job.
  */
 
@@ -25,7 +25,7 @@ export async function runSweep(opts: SweepOptions): Promise<SweepResult> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
   const appId = opts.appId ?? 'default'
 
-  if (!opts.json) header(ctx, 'fg sweep')
+  if (!opts.json) header(ctx, 'tg sweep')
 
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
@@ -34,9 +34,9 @@ export async function runSweep(opts: SweepOptions): Promise<SweepResult> {
   try {
     const [{ releaseDueGrants, runClawbacks }, { recheckMerges }, { resolveConfig }] =
       await Promise.all([
-        import('@freemium-guard/credit-policy'),
-        import('@freemium-guard/core'),
-        import('@freemium-guard/shared'),
+        import('@tierguard/credit-policy'),
+        import('@tierguard/core'),
+        import('@tierguard/shared'),
       ])
 
     // 1. Release due grants (delay period elapsed)
@@ -48,7 +48,7 @@ export async function runSweep(opts: SweepOptions): Promise<SweepResult> {
     result.clawedBackGrants = clawbackResult.clawedBackCount
 
     // 3. Recheck recent merges (CR2: 15-minute window)
-    const secret = process.env['FG_HMAC_SECRET'] ?? 'dev-only-fallback-32-chars-xxxxxxx'
+    const secret = process.env['TIERGUARD_HMAC_SECRET'] ?? 'dev-only-fallback-32-chars-xxxxxxx'
     const config = resolveConfig({ hmacSecret: secret, appId, mode: 'shadow' })
     const rechecked = await recheckMerges({ config, db })
     result.mergeRechecks = rechecked

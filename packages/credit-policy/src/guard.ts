@@ -1,4 +1,4 @@
-import type { ClusterStatus, DatabasePort, Grant, GuardResult } from '@freemium-guard/shared'
+import type { ClusterStatus, DatabasePort, Grant, GuardResult } from '@tierguard/shared'
 
 export interface GuardParams {
   db: DatabasePort

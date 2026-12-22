@@ -1,26 +1,26 @@
 ---
 title: CLI Reference
-description: Commands available in the freemium-guard CLI (fg).
+description: Commands available in the tierguard CLI (tg).
 ---
 
 Install the CLI as a development dependency or run it via npx:
 
 ```bash
-pnpm add -D @freemium-guard/cli
+pnpm add -D @tierguard/cli
 # or
-npx freemium-guard <command>
+npx tierguard <command>
 ```
 
-The binary is available as both `freemium-guard` and `fg`.
+The binary is available as both `tierguard` and `tg`.
 
 ## init
 
 ```bash
-fg init
+tg init
 ```
 
-Interactive wizard. Creates the `freemium_guard` schema tables in your Postgres database,
-generates an HMAC secret, and writes `FG_HMAC_SECRET` to `.env.local`.
+Interactive wizard. Creates the `tierguard` schema tables in your Postgres database,
+generates an HMAC secret, and writes `TIERGUARD_HMAC_SECRET` to `.env.local`.
 
 Options:
 
@@ -32,7 +32,7 @@ Options:
 ## migrate
 
 ```bash
-fg migrate
+tg migrate
 ```
 
 Run pending migrations against your database. Safe to run repeatedly (idempotent).
@@ -40,7 +40,7 @@ Run pending migrations against your database. Safe to run repeatedly (idempotent
 ## shadow-report
 
 ```bash
-fg shadow-report
+tg shadow-report
 ```
 
 Print a summary of decisions made in shadow mode: total evaluated, tier distribution,
@@ -56,7 +56,7 @@ Options:
 ## account inspect
 
 ```bash
-fg account inspect <externalId>
+tg account inspect <externalId>
 ```
 
 Show all signals, cluster membership, decisions, and grants for an account.
@@ -64,7 +64,7 @@ Show all signals, cluster membership, decisions, and grants for an account.
 ## account override
 
 ```bash
-fg account override <externalId> --tier <allow|allow_reduced|step_up|hold|deny> --reason "reason text"
+tg account override <externalId> --tier <allow|allow_reduced|step_up|hold|deny> --reason "reason text"
 ```
 
 Override the tier for a specific account. The override persists until manually removed.
@@ -72,7 +72,7 @@ Override the tier for a specific account. The override persists until manually r
 ## cluster list
 
 ```bash
-fg clusters list --status flagged
+tg clusters list --status flagged
 ```
 
 List clusters by status: `active`, `flagged`, `frozen`, `banned`.
@@ -80,7 +80,7 @@ List clusters by status: `active`, `flagged`, `frozen`, `banned`.
 ## cluster inspect
 
 ```bash
-fg cluster inspect <clusterId>
+tg cluster inspect <clusterId>
 ```
 
 Show all members, signals, decisions, and grants for a cluster.
@@ -88,7 +88,7 @@ Show all members, signals, decisions, and grants for a cluster.
 ## cluster split
 
 ```bash
-fg cluster split <clusterId> --member <accountId>
+tg cluster split <clusterId> --member <accountId>
 ```
 
 Emergency cluster split. Removes the specified account from the cluster and places it in a
@@ -97,7 +97,7 @@ new cluster. Use this when a cluster incorrectly merged unrelated accounts.
 ## cluster approve
 
 ```bash
-fg cluster approve <clusterId>
+tg cluster approve <clusterId>
 ```
 
 Approve a held cluster, allowing its members to receive their grants.
@@ -105,7 +105,7 @@ Approve a held cluster, allowing its members to receive their grants.
 ## cluster ban
 
 ```bash
-fg cluster ban <clusterId>
+tg cluster ban <clusterId>
 ```
 
 Ban all accounts in a cluster.
@@ -113,7 +113,7 @@ Ban all accounts in a cluster.
 ## grants list
 
 ```bash
-fg grants list --account <externalId>
+tg grants list --account <externalId>
 ```
 
 List grants for a specific account. Pass the account's external ID or internal UUID via `--account`.
@@ -121,7 +121,7 @@ List grants for a specific account. Pass the account's external ID or internal U
 ## grants unfreeze
 
 ```bash
-fg grants unfreeze <grantId>
+tg grants unfreeze <grantId>
 ```
 
 Give a frozen grant back to its account. Use it when a review shows the account is not part of a farm. The grant goes back to `released`, the account can spend what is left, and it will not be clawed back.
@@ -129,7 +129,7 @@ Give a frozen grant back to its account. Use it when a review shows the account 
 ## add
 
 ```bash
-fg add review-queue
+tg add review-queue
 ```
 
 Copy the ReviewQueue admin component into your project. The component shows flagged clusters
@@ -138,7 +138,7 @@ and allows approving or banning them from a UI.
 ## doctor
 
 ```bash
-fg doctor
+tg doctor
 ```
 
 Check that the database schema is up to date, the HMAC secret is set, and the core packages
@@ -147,7 +147,7 @@ are installed.
 ## generate
 
 ```bash
-fg generate hmac-secret
+tg generate hmac-secret
 ```
 
 Generate a cryptographically secure HMAC secret. Writes it to stdout; pipe it to your
@@ -156,7 +156,7 @@ Generate a cryptographically secure HMAC secret. Writes it to stdout; pipe it to
 ## sweep
 
 ```bash
-fg sweep
+tg sweep
 ```
 
 Run the maintenance sweep: freeze inactive grants, trigger clawbacks, recheck pending

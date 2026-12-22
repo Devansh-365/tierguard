@@ -1,35 +1,35 @@
-import { ErrorCode, FreemiumGuardError } from '../errors/index.js'
-import { FreemiumGuardConfigSchema } from './schema.js'
-import type { FreemiumGuardConfig } from './types.js'
+import { ErrorCode, TierguardError } from '../errors/index.js'
+import { TierguardConfigSchema } from './schema.js'
+import type { TierguardConfig } from './types.js'
 
 /** Partial config input - all fields with defaults can be omitted. */
-export type FreemiumGuardConfigInput = {
+export type TierguardConfigInput = {
   hmacSecret: string
   appId?: string
   databaseUrl?: string
   mode?: 'shadow' | 'enforce'
   twoPhase?: boolean
   retentionDays?: number
-  scoring?: Partial<FreemiumGuardConfig['scoring']>
-  creditPolicy?: Partial<FreemiumGuardConfig['creditPolicy']>
-  queue?: Partial<FreemiumGuardConfig['queue']>
+  scoring?: Partial<TierguardConfig['scoring']>
+  creditPolicy?: Partial<TierguardConfig['creditPolicy']>
+  queue?: Partial<TierguardConfig['queue']>
 }
 
 /**
- * Define a freemium-guard configuration. Validates and fills defaults.
- * Use this in your freemium-guard.config.ts file.
+ * Define a tierguard configuration. Validates and fills defaults.
+ * Use this in your tierguard.config.ts file.
  *
  * @example
  * ```ts
- * import { defineConfig } from '@freemium-guard/shared'
+ * import { defineConfig } from '@tierguard/shared'
  *
  * export default defineConfig({
- *   hmacSecret: process.env.FG_HMAC_SECRET!,
+ *   hmacSecret: process.env.TIERGUARD_HMAC_SECRET!,
  *   databaseUrl: process.env.DATABASE_URL,
  * })
  * ```
  */
-export function defineConfig(input: FreemiumGuardConfigInput): FreemiumGuardConfigInput {
+export function defineConfig(input: TierguardConfigInput): TierguardConfigInput {
   return input
 }
 
@@ -37,11 +37,11 @@ export function defineConfig(input: FreemiumGuardConfigInput): FreemiumGuardConf
  * Parse and validate a config input, filling all defaults.
  * Called by the core engine at startup.
  */
-export function resolveConfig(input: FreemiumGuardConfigInput): FreemiumGuardConfig {
-  const result = FreemiumGuardConfigSchema.safeParse(input)
+export function resolveConfig(input: TierguardConfigInput): TierguardConfig {
+  const result = TierguardConfigSchema.safeParse(input)
   if (!result.success) {
     const messages = result.error.issues.map((i) => i.message).join('; ')
-    throw new FreemiumGuardError(ErrorCode.CONFIG_INVALID, `Invalid configuration: ${messages}`)
+    throw new TierguardError(ErrorCode.CONFIG_INVALID, `Invalid configuration: ${messages}`)
   }
-  return result.data as FreemiumGuardConfig
+  return result.data as TierguardConfig
 }

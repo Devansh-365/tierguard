@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { CreditPolicyConfig, Grant, TierGrantRule } from '@freemium-guard/shared'
-import type { InMemoryDatabase } from '@freemium-guard/shared/testing'
-import { createInMemoryDatabase, MAGIC_APP_ID } from '@freemium-guard/shared/testing'
+import type { CreditPolicyConfig, Grant, TierGrantRule } from '@tierguard/shared'
+import type { InMemoryDatabase } from '@tierguard/shared/testing'
+import { createInMemoryDatabase, MAGIC_APP_ID } from '@tierguard/shared/testing'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ZodError } from 'zod'
 import {

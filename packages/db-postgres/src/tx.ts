@@ -45,8 +45,8 @@ import type {
   Tx,
   UpsertAccountData,
   UpsertSignalData,
-} from '@freemium-guard/shared'
-import { MERGE_RECHECK_MINUTES, SIGNAL_LAST_SEEN_THROTTLE_HOURS } from '@freemium-guard/shared'
+} from '@tierguard/shared'
+import { MERGE_RECHECK_MINUTES, SIGNAL_LAST_SEEN_THROTTLE_HOURS } from '@tierguard/shared'
 import {
   mapAccount,
   mapAppeal,
@@ -63,7 +63,7 @@ import {
 } from './mappers.js'
 import type { QueryRunner } from './runner.js'
 
-const S = 'freemium_guard' // schema shorthand
+const S = 'tierguard' // schema shorthand
 
 /** Throws if the array has no first element (unexpected empty RETURNING *). */
 function requireRow<T>(rows: T[], ctx: string): T {
@@ -80,14 +80,14 @@ export function buildTx(runner: QueryRunner): Tx {
     accounts: {
       async upsert(data: UpsertAccountData): Promise<Account> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_accounts
+          `INSERT INTO ${S}.tg_accounts
             (app_id, external_id, provider, provider_sub, email_norm_hash, phone_hash, hmac_key_version)
            VALUES ($1, $2, $3, $4, $5, $6, $7)
            ON CONFLICT (app_id, external_id) DO UPDATE SET
              email_norm_hash = EXCLUDED.email_norm_hash,
-             phone_hash = COALESCE(EXCLUDED.phone_hash, ${S}.fg_accounts.phone_hash),
-             provider = COALESCE(EXCLUDED.provider, ${S}.fg_accounts.provider),
-             provider_sub = COALESCE(EXCLUDED.provider_sub, ${S}.fg_accounts.provider_sub),
+             phone_hash = COALESCE(EXCLUDED.phone_hash, ${S}.tg_accounts.phone_hash),
+             provider = COALESCE(EXCLUDED.provider, ${S}.tg_accounts.provider),
+             provider_sub = COALESCE(EXCLUDED.provider_sub, ${S}.tg_accounts.provider_sub),
              hmac_key_version = EXCLUDED.hmac_key_version,
              updated_at = now()
            RETURNING *`,
@@ -105,13 +105,13 @@ export function buildTx(runner: QueryRunner): Tx {
       },
 
       async getById(id: string): Promise<Account | null> {
-        const rows = await runner.query(`SELECT * FROM ${S}.fg_accounts WHERE id = $1`, [id])
+        const rows = await runner.query(`SELECT * FROM ${S}.tg_accounts WHERE id = $1`, [id])
         return rows[0] ? mapAccount(rows[0]) : null
       },
 
       async getByExternalId(appId: string, externalId: string): Promise<Account | null> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_accounts WHERE app_id = $1 AND external_id = $2`,
+          `SELECT * FROM ${S}.tg_accounts WHERE app_id = $1 AND external_id = $2`,
           [appId, externalId],
         )
         return rows[0] ? mapAccount(rows[0]) : null
@@ -119,28 +119,28 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async updateCluster(accountId: string, clusterId: string | null): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_accounts SET cluster_id = $1, updated_at = now() WHERE id = $2`,
+          `UPDATE ${S}.tg_accounts SET cluster_id = $1, updated_at = now() WHERE id = $2`,
           [clusterId, accountId],
         )
       },
 
       async updateRiskScore(accountId: string, score: number, tier: DecisionTier): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_accounts SET risk_score = $1, risk_tier = $2, updated_at = now() WHERE id = $3`,
+          `UPDATE ${S}.tg_accounts SET risk_score = $1, risk_tier = $2, updated_at = now() WHERE id = $3`,
           [score, tier, accountId],
         )
       },
 
       async setStatus(accountId: string, status: AccountStatus): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_accounts SET status = $1, updated_at = now() WHERE id = $2`,
+          `UPDATE ${S}.tg_accounts SET status = $1, updated_at = now() WHERE id = $2`,
           [status, accountId],
         )
       },
 
       async listByEmailHash(appId: string, emailNormHash: string): Promise<Account[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_accounts WHERE app_id = $1 AND email_norm_hash = $2`,
+          `SELECT * FROM ${S}.tg_accounts WHERE app_id = $1 AND email_norm_hash = $2`,
           [appId, emailNormHash],
         )
         return rows.map(mapAccount)
@@ -154,15 +154,15 @@ export function buildTx(runner: QueryRunner): Tx {
       async upsert(data: UpsertSignalData): Promise<Signal> {
         const throttleHours = SIGNAL_LAST_SEEN_THROTTLE_HOURS
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_signals
+          `INSERT INTO ${S}.tg_signals
             (app_id, account_id, signal_type, value_hash, value_meta, confidence, link_tier, source, linkable, hmac_key_version)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            ON CONFLICT (app_id, signal_type, value_hash, account_id) DO UPDATE SET
-             seen_count = ${S}.fg_signals.seen_count + 1,
+             seen_count = ${S}.tg_signals.seen_count + 1,
              last_seen = CASE
-               WHEN ${S}.fg_signals.last_seen < now() - ($11 || ' hours')::interval
+               WHEN ${S}.tg_signals.last_seen < now() - ($11 || ' hours')::interval
                THEN now()
-               ELSE ${S}.fg_signals.last_seen
+               ELSE ${S}.tg_signals.last_seen
              END
            RETURNING *`,
           [
@@ -191,7 +191,7 @@ export function buildTx(runner: QueryRunner): Tx {
         // CR7: subquery LIMIT form for early termination at cap+1
         const rows = await runner.query(
           `SELECT account_id FROM (
-             SELECT account_id FROM ${S}.fg_signals
+             SELECT account_id FROM ${S}.tg_signals
              WHERE app_id = $1 AND signal_type = $2 AND value_hash = $3
              LIMIT $4
            ) sub`,
@@ -207,7 +207,7 @@ export function buildTx(runner: QueryRunner): Tx {
         windowSeconds: number,
       ): Promise<number> {
         const rows = await runner.query(
-          `SELECT count(*) AS cnt FROM ${S}.fg_signals
+          `SELECT count(*) AS cnt FROM ${S}.tg_signals
            WHERE app_id = $1 AND signal_type = $2 AND value_hash = $3
              AND first_seen > now() - ($4 || ' seconds')::interval`,
           [appId, signalType, valueHash, windowSeconds.toString()],
@@ -242,15 +242,15 @@ export function buildTx(runner: QueryRunner): Tx {
           )
         }
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_signals
+          `INSERT INTO ${S}.tg_signals
             (app_id, account_id, signal_type, value_hash, value_meta, confidence, link_tier, source, linkable, hmac_key_version)
            VALUES ${valueClauses.join(', ')}
            ON CONFLICT (app_id, signal_type, value_hash, account_id) DO UPDATE SET
-             seen_count = ${S}.fg_signals.seen_count + 1,
+             seen_count = ${S}.tg_signals.seen_count + 1,
              last_seen = CASE
-               WHEN ${S}.fg_signals.last_seen < now() - ('${throttleHours} hours')::interval
+               WHEN ${S}.tg_signals.last_seen < now() - ('${throttleHours} hours')::interval
                THEN now()
-               ELSE ${S}.fg_signals.last_seen
+               ELSE ${S}.tg_signals.last_seen
              END
            RETURNING *`,
           params,
@@ -274,7 +274,7 @@ export function buildTx(runner: QueryRunner): Tx {
              SELECT q.st, q.vh, s.account_id, q.lim,
                ROW_NUMBER() OVER (PARTITION BY q.st, q.vh ORDER BY s.ctid) AS rn
              FROM UNNEST($2::text[], $3::text[], $4::int[]) AS q(st, vh, lim)
-             JOIN ${S}.fg_signals s
+             JOIN ${S}.tg_signals s
                ON s.app_id = $1 AND s.signal_type = q.st AND s.value_hash = q.vh
            ) sub
            WHERE rn <= lim`,
@@ -301,7 +301,7 @@ export function buildTx(runner: QueryRunner): Tx {
         const rows = await runner.query(
           `SELECT q.st, q.vh, COUNT(s.id) AS cnt
            FROM UNNEST($2::text[], $3::text[]) AS q(st, vh)
-           LEFT JOIN ${S}.fg_signals s
+           LEFT JOIN ${S}.tg_signals s
              ON s.app_id = $1
              AND s.signal_type = q.st
              AND s.value_hash = q.vh
@@ -317,7 +317,7 @@ export function buildTx(runner: QueryRunner): Tx {
       },
 
       async getByAccount(accountId: string): Promise<Signal[]> {
-        const rows = await runner.query(`SELECT * FROM ${S}.fg_signals WHERE account_id = $1`, [
+        const rows = await runner.query(`SELECT * FROM ${S}.tg_signals WHERE account_id = $1`, [
           accountId,
         ])
         return rows.map(mapSignal)
@@ -354,14 +354,14 @@ export function buildTx(runner: QueryRunner): Tx {
     clusters: {
       async create(appId: string): Promise<Cluster> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_clusters (app_id) VALUES ($1) RETURNING *`,
+          `INSERT INTO ${S}.tg_clusters (app_id) VALUES ($1) RETURNING *`,
           [appId],
         )
         return mapCluster(requireRow(rows, 'upsert cluster'))
       },
 
       async getById(id: string): Promise<Cluster | null> {
-        const rows = await runner.query(`SELECT * FROM ${S}.fg_clusters WHERE id = $1`, [id])
+        const rows = await runner.query(`SELECT * FROM ${S}.tg_clusters WHERE id = $1`, [id])
         return rows[0] ? mapCluster(rows[0]) : null
       },
 
@@ -373,7 +373,7 @@ export function buildTx(runner: QueryRunner): Tx {
       ): Promise<void> {
         // Move all accounts from fromId cluster to intoId
         await runner.query(
-          `UPDATE ${S}.fg_accounts
+          `UPDATE ${S}.tg_accounts
            SET cluster_id = $1, updated_at = now()
            WHERE cluster_id = $2`,
           [intoId, fromId],
@@ -381,20 +381,20 @@ export function buildTx(runner: QueryRunner): Tx {
 
         // Update intoId member count: add fromId's count
         await runner.query(
-          `UPDATE ${S}.fg_clusters c1
+          `UPDATE ${S}.tg_clusters c1
            SET member_count = c1.member_count + c2.member_count,
                updated_at = now()
-           FROM ${S}.fg_clusters c2
+           FROM ${S}.tg_clusters c2
            WHERE c1.id = $1 AND c2.id = $2`,
           [intoId, fromId],
         )
 
         // Delete the source cluster
-        await runner.query(`DELETE FROM ${S}.fg_clusters WHERE id = $1`, [fromId])
+        await runner.query(`DELETE FROM ${S}.tg_clusters WHERE id = $1`, [fromId])
 
         // Record merge in merge_log (CR2)
         await runner.query(
-          `INSERT INTO ${S}.fg_merge_log
+          `INSERT INTO ${S}.tg_merge_log
             (app_id, cluster_a, cluster_b, merged_into, trigger_signal)
            VALUES ($1, $2, $3, $4, $5)`,
           [appId, fromId, intoId, intoId, triggerSignal],
@@ -403,7 +403,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async updateStatus(id: string, status: ClusterStatus): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_clusters
+          `UPDATE ${S}.tg_clusters
            SET status = $1,
                frozen_at = CASE WHEN $1 = 'frozen' THEN now() ELSE frozen_at END,
                updated_at = now()
@@ -414,8 +414,8 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async getForAccount(accountId: string): Promise<Cluster | null> {
         const rows = await runner.query(
-          `SELECT c.* FROM ${S}.fg_clusters c
-           JOIN ${S}.fg_accounts a ON a.cluster_id = c.id
+          `SELECT c.* FROM ${S}.tg_clusters c
+           JOIN ${S}.tg_accounts a ON a.cluster_id = c.id
            WHERE a.id = $1`,
           [accountId],
         )
@@ -430,7 +430,7 @@ export function buildTx(runner: QueryRunner): Tx {
         const offset = options?.offset ?? 0
         if (options?.status) {
           const rows = await runner.query(
-            `SELECT * FROM ${S}.fg_clusters
+            `SELECT * FROM ${S}.tg_clusters
              WHERE app_id = $1 AND status = $2
              ORDER BY created_at
              LIMIT $3 OFFSET $4`,
@@ -439,7 +439,7 @@ export function buildTx(runner: QueryRunner): Tx {
           return rows.map(mapCluster)
         }
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_clusters
+          `SELECT * FROM ${S}.tg_clusters
            WHERE app_id = $1
            ORDER BY created_at
            LIMIT $2 OFFSET $3`,
@@ -450,7 +450,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async listMembers(clusterId: string): Promise<Account[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_accounts WHERE cluster_id = $1 ORDER BY created_at`,
+          `SELECT * FROM ${S}.tg_accounts WHERE cluster_id = $1 ORDER BY created_at`,
           [clusterId],
         )
         return rows.map(mapAccount)
@@ -459,7 +459,7 @@ export function buildTx(runner: QueryRunner): Tx {
       async split(clusterId: string, accountIds: string[], appId: string): Promise<Cluster> {
         // Create new cluster
         const newRows = await runner.query(
-          `INSERT INTO ${S}.fg_clusters (app_id, member_count) VALUES ($1, $2) RETURNING *`,
+          `INSERT INTO ${S}.tg_clusters (app_id, member_count) VALUES ($1, $2) RETURNING *`,
           [appId, accountIds.length],
         )
         const newCluster = mapCluster(requireRow(newRows, 'split cluster'))
@@ -467,7 +467,7 @@ export function buildTx(runner: QueryRunner): Tx {
         // Move the specified accounts to the new cluster
         // Use $1 = ANY($2::uuid[]) for the array of IDs
         await runner.query(
-          `UPDATE ${S}.fg_accounts
+          `UPDATE ${S}.tg_accounts
            SET cluster_id = $1, updated_at = now()
            WHERE id = ANY($2::uuid[]) AND cluster_id = $3`,
           [newCluster.id, accountIds, clusterId],
@@ -475,7 +475,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
         // Reduce the original cluster's count
         await runner.query(
-          `UPDATE ${S}.fg_clusters
+          `UPDATE ${S}.tg_clusters
            SET member_count = GREATEST(member_count - $1, 0),
                updated_at = now()
            WHERE id = $2`,
@@ -494,7 +494,7 @@ export function buildTx(runner: QueryRunner): Tx {
         entry: Omit<MergeLogEntry, 'id' | 'mergedAt' | 'recheckedAt'>,
       ): Promise<MergeLogEntry> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_merge_log
+          `INSERT INTO ${S}.tg_merge_log
             (app_id, cluster_a, cluster_b, merged_into, trigger_signal)
            VALUES ($1, $2, $3, $4, $5)
            RETURNING *`,
@@ -508,7 +508,7 @@ export function buildTx(runner: QueryRunner): Tx {
         minutes = MERGE_RECHECK_MINUTES,
       ): Promise<MergeLogEntry[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_merge_log
+          `SELECT * FROM ${S}.tg_merge_log
            WHERE app_id = $1
              AND rechecked_at IS NULL
              AND merged_at > now() - ($2 || ' minutes')::interval
@@ -519,12 +519,12 @@ export function buildTx(runner: QueryRunner): Tx {
       },
 
       async markRechecked(id: string): Promise<void> {
-        await runner.query(`UPDATE ${S}.fg_merge_log SET rechecked_at = now() WHERE id = $1`, [id])
+        await runner.query(`UPDATE ${S}.tg_merge_log SET rechecked_at = now() WHERE id = $1`, [id])
       },
 
       async listByCluster(clusterId: string): Promise<MergeLogEntry[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_merge_log
+          `SELECT * FROM ${S}.tg_merge_log
            WHERE cluster_a = $1 OR cluster_b = $1
            ORDER BY merged_at ASC`,
           [clusterId],
@@ -539,7 +539,7 @@ export function buildTx(runner: QueryRunner): Tx {
     decisions: {
       async insert(data: InsertDecisionData): Promise<Decision> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_decisions
+          `INSERT INTO ${S}.tg_decisions
             (app_id, account_id, trigger, phase, decision, scoring_model_version,
              reasons, raw_score, final_score, credit_policy, mode, failure_mode,
              idempotency_key, duration_ms)
@@ -567,7 +567,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async findByIdempotencyKey(appId: string, key: string): Promise<Decision | null> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_decisions
+          `SELECT * FROM ${S}.tg_decisions
            WHERE app_id = $1 AND idempotency_key = $2
            ORDER BY created_at DESC LIMIT 1`,
           [appId, key],
@@ -576,7 +576,7 @@ export function buildTx(runner: QueryRunner): Tx {
       },
 
       async getById(id: string): Promise<Decision | null> {
-        const rows = await runner.query(`SELECT * FROM ${S}.fg_decisions WHERE id = $1`, [id])
+        const rows = await runner.query(`SELECT * FROM ${S}.tg_decisions WHERE id = $1`, [id])
         return rows[0] ? mapDecision(rows[0]) : null
       },
 
@@ -602,12 +602,12 @@ export function buildTx(runner: QueryRunner): Tx {
         if (params.cursor) {
           extraParams.push(params.cursor)
           cursorClause = `AND (created_at, id) > (
-            SELECT created_at, id FROM ${S}.fg_decisions WHERE id = $${extraParams.length}
+            SELECT created_at, id FROM ${S}.tg_decisions WHERE id = $${extraParams.length}
           )`
         }
 
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_decisions
+          `SELECT * FROM ${S}.tg_decisions
            WHERE app_id = $1
              AND created_at >= $2
              AND created_at <= $3
@@ -633,7 +633,7 @@ export function buildTx(runner: QueryRunner): Tx {
       async insert(data: InsertGrantData): Promise<{ grant: Grant; isNew: boolean }> {
         // ON CONFLICT DO NOTHING against the unique expression index
         const inserted = await runner.query(
-          `INSERT INTO ${S}.fg_grants
+          `INSERT INTO ${S}.tg_grants
             (app_id, account_id, benefit_type, grant_period, amount, currency,
              daily_cap, model_tier, expires_at, decision_id, remaining, release_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $5, $11)
@@ -660,7 +660,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
         // Row already exists: fetch it by the same unique key
         const existing = await runner.query(
-          `SELECT * FROM ${S}.fg_grants
+          `SELECT * FROM ${S}.tg_grants
            WHERE app_id = $1
              AND account_id = $2
              AND benefit_type = $3
@@ -680,7 +680,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async getActive(appId: string, accountId: string, benefitType: string): Promise<Grant[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_grants
+          `SELECT * FROM ${S}.tg_grants
            WHERE app_id = $1 AND account_id = $2 AND benefit_type = $3 AND status = 'released'`,
           [appId, accountId, benefitType],
         )
@@ -695,7 +695,7 @@ export function buildTx(runner: QueryRunner): Tx {
        */
       async atomicDecrement(params: AtomicDecrementParams): Promise<AtomicDecrementResult | null> {
         const rows = await runner.query(
-          `UPDATE ${S}.fg_grants
+          `UPDATE ${S}.tg_grants
            SET remaining = remaining - $4,
                daily_spent = CASE
                  WHEN daily_spent_date = CURRENT_DATE THEN daily_spent + $4
@@ -727,9 +727,9 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async freezeForCluster(clusterId: string, appId: string): Promise<number> {
         const rows = await runner.query(
-          `UPDATE ${S}.fg_grants g
+          `UPDATE ${S}.tg_grants g
            SET status = 'frozen', frozen_at = now()
-           FROM ${S}.fg_accounts a
+           FROM ${S}.tg_accounts a
            WHERE g.account_id = a.id
              AND a.cluster_id = $1
              AND g.app_id = $2
@@ -743,9 +743,9 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async unfreezeForCluster(clusterId: string): Promise<number> {
         const rows = await runner.query(
-          `UPDATE ${S}.fg_grants g
+          `UPDATE ${S}.tg_grants g
            SET status = 'released', frozen_at = NULL, released_at = now()
-           FROM ${S}.fg_accounts a
+           FROM ${S}.tg_accounts a
            WHERE g.account_id = a.id
              AND a.cluster_id = $1
              AND g.status = 'frozen'
@@ -757,7 +757,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async unfreeze(grantId: string): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_grants
+          `UPDATE ${S}.tg_grants
            SET status = 'released', frozen_at = NULL, released_at = now()
            WHERE id = $1 AND status = 'frozen'`,
           [grantId],
@@ -767,7 +767,7 @@ export function buildTx(runner: QueryRunner): Tx {
       async setStatus(grantId: string, status: GrantStatus): Promise<void> {
         // Set frozen_at when freezing so the 48h clawback clock starts.
         await runner.query(
-          `UPDATE ${S}.fg_grants
+          `UPDATE ${S}.tg_grants
               SET status = $1,
                   frozen_at = CASE WHEN $1 = 'frozen' THEN now() ELSE frozen_at END
             WHERE id = $2`,
@@ -776,13 +776,13 @@ export function buildTx(runner: QueryRunner): Tx {
       },
 
       async getById(id: string): Promise<Grant | null> {
-        const rows = await runner.query(`SELECT * FROM ${S}.fg_grants WHERE id = $1`, [id])
+        const rows = await runner.query(`SELECT * FROM ${S}.tg_grants WHERE id = $1`, [id])
         return rows[0] ? mapGrant(rows[0]) : null
       },
 
       async listForAccount(appId: string, accountId: string): Promise<Grant[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_grants
+          `SELECT * FROM ${S}.tg_grants
            WHERE app_id = $1 AND account_id = $2
            ORDER BY created_at`,
           [appId, accountId],
@@ -794,14 +794,14 @@ export function buildTx(runner: QueryRunner): Tx {
         appId: string,
         accountId: string,
       ): Promise<{ grants: Grant[]; clusterStatus: ClusterStatus | null }> {
-        // Start from fg_accounts so we always get a row (and thus the cluster status)
+        // Start from tg_accounts so we always get a row (and thus the cluster status)
         // even when the account has no grants yet. Grant columns are NULL on that row.
         const rows = await runner.query(
           `SELECT g.*, c.status AS cluster_status
-           FROM ${S}.fg_accounts a
-           LEFT JOIN ${S}.fg_grants g
+           FROM ${S}.tg_accounts a
+           LEFT JOIN ${S}.tg_grants g
              ON g.account_id = a.id AND g.app_id = $1
-           LEFT JOIN ${S}.fg_clusters c ON a.cluster_id = c.id
+           LEFT JOIN ${S}.tg_clusters c ON a.cluster_id = c.id
            WHERE a.id = $2
            ORDER BY g.created_at NULLS LAST`,
           [appId, accountId],
@@ -828,10 +828,10 @@ export function buildTx(runner: QueryRunner): Tx {
         // one round trip for the common guard() externalId path.
         const rows = await runner.query(
           `SELECT a.id AS acct_id, g.*, c.status AS cluster_status
-           FROM ${S}.fg_accounts a
-           LEFT JOIN ${S}.fg_grants g
+           FROM ${S}.tg_accounts a
+           LEFT JOIN ${S}.tg_grants g
              ON g.account_id = a.id AND g.app_id = $1
-           LEFT JOIN ${S}.fg_clusters c ON a.cluster_id = c.id
+           LEFT JOIN ${S}.tg_clusters c ON a.cluster_id = c.id
            WHERE a.app_id = $1 AND a.external_id = $2
            ORDER BY g.created_at NULLS LAST`,
           [appId, externalId],
@@ -850,13 +850,13 @@ export function buildTx(runner: QueryRunner): Tx {
        */
       async processClawbacks(cutoffTime: Date, appId: string): Promise<number> {
         const rows = await runner.query(
-          `UPDATE ${S}.fg_grants g
+          `UPDATE ${S}.tg_grants g
            SET status = 'clawed_back', clawback_at = now()
            WHERE g.app_id = $1
              AND g.status = 'frozen'
              AND g.frozen_at < $2
              AND NOT EXISTS (
-               SELECT 1 FROM ${S}.fg_appeals a
+               SELECT 1 FROM ${S}.tg_appeals a
                WHERE a.grant_id = g.id AND a.status = 'pending'
              )
            RETURNING g.id`,
@@ -871,7 +871,7 @@ export function buildTx(runner: QueryRunner): Tx {
        */
       async releaseDue(nowTime: Date, appId: string): Promise<number> {
         const rows = await runner.query(
-          `UPDATE ${S}.fg_grants
+          `UPDATE ${S}.tg_grants
            SET status = 'released', released_at = now()
            WHERE app_id = $1
              AND status = 'pending'
@@ -890,7 +890,7 @@ export function buildTx(runner: QueryRunner): Tx {
     appeals: {
       async insert(data: InsertAppealData): Promise<Appeal> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_appeals
+          `INSERT INTO ${S}.tg_appeals
             (app_id, account_id, grant_id, decision_id, reason)
            VALUES ($1, $2, $3, $4, $5)
            RETURNING *`,
@@ -901,7 +901,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async getByGrant(grantId: string): Promise<Appeal[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_appeals WHERE grant_id = $1 ORDER BY created_at`,
+          `SELECT * FROM ${S}.tg_appeals WHERE grant_id = $1 ORDER BY created_at`,
           [grantId],
         )
         return rows.map(mapAppeal)
@@ -909,7 +909,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async getByAccount(appId: string, accountId: string): Promise<Appeal[]> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_appeals
+          `SELECT * FROM ${S}.tg_appeals
            WHERE app_id = $1 AND account_id = $2
            ORDER BY created_at`,
           [appId, accountId],
@@ -919,7 +919,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async updateStatus(id: string, status: AppealStatus, reviewedBy?: string): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_appeals
+          `UPDATE ${S}.tg_appeals
            SET status = $1,
                reviewed_by = COALESCE($2, reviewed_by),
                reviewed_at = CASE WHEN $1 <> 'pending' THEN now() ELSE reviewed_at END
@@ -930,7 +930,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async hasPendingAppeal(grantId: string): Promise<boolean> {
         const rows = await runner.query(
-          `SELECT 1 FROM ${S}.fg_appeals
+          `SELECT 1 FROM ${S}.tg_appeals
            WHERE grant_id = $1 AND status = 'pending'
            LIMIT 1`,
           [grantId],
@@ -945,7 +945,7 @@ export function buildTx(runner: QueryRunner): Tx {
     challengeTokens: {
       async insert(data: InsertChallengeTokenData): Promise<ChallengeToken> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_challenge_tokens (app_id, token, expires_at)
+          `INSERT INTO ${S}.tg_challenge_tokens (app_id, token, expires_at)
            VALUES ($1, $2, $3)
            RETURNING *`,
           [data.appId, data.token, data.expiresAt],
@@ -954,7 +954,7 @@ export function buildTx(runner: QueryRunner): Tx {
       },
 
       async get(token: string): Promise<ChallengeToken | null> {
-        const rows = await runner.query(`SELECT * FROM ${S}.fg_challenge_tokens WHERE token = $1`, [
+        const rows = await runner.query(`SELECT * FROM ${S}.tg_challenge_tokens WHERE token = $1`, [
           token,
         ])
         return rows[0] ? mapChallenge(rows[0]) : null
@@ -962,7 +962,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async consume(token: string): Promise<boolean> {
         const rows = await runner.query(
-          `UPDATE ${S}.fg_challenge_tokens
+          `UPDATE ${S}.tg_challenge_tokens
            SET consumed_at = now()
            WHERE token = $1 AND consumed_at IS NULL
            RETURNING id`,
@@ -973,7 +973,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async cleanExpired(): Promise<number> {
         const rows = await runner.query(
-          `DELETE FROM ${S}.fg_challenge_tokens
+          `DELETE FROM ${S}.tg_challenge_tokens
            WHERE expires_at < now()
            RETURNING id`,
           [],
@@ -988,7 +988,7 @@ export function buildTx(runner: QueryRunner): Tx {
     asyncJobs: {
       async enqueue(data: EnqueueJobData): Promise<AsyncJob> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_async_jobs
+          `INSERT INTO ${S}.tg_async_jobs
             (app_id, job_type, payload, max_attempts, run_after)
            VALUES ($1, $2, $3, $4, $5)
            RETURNING *`,
@@ -1022,12 +1022,12 @@ export function buildTx(runner: QueryRunner): Tx {
         // Atomic dequeue: SELECT ... FOR UPDATE SKIP LOCKED then UPDATE
         // Only dequeue jobs whose run_after is null or already due (durable backoff).
         const rows = await runner.query(
-          `UPDATE ${S}.fg_async_jobs
+          `UPDATE ${S}.tg_async_jobs
            SET status = 'processing',
                attempts = attempts + 1,
                locked_until = $3
            WHERE id IN (
-             SELECT id FROM ${S}.fg_async_jobs
+             SELECT id FROM ${S}.tg_async_jobs
              WHERE status = 'pending'
                AND ($1::text IS NULL OR app_id = $1)
                AND (locked_until IS NULL OR locked_until < now())
@@ -1045,7 +1045,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async updateStatus(id: string, status: AsyncJobStatus, error?: string): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_async_jobs
+          `UPDATE ${S}.tg_async_jobs
            SET status = $1,
                error = COALESCE($2, error),
                completed_at = CASE WHEN $1 = 'completed' THEN now() ELSE completed_at END,
@@ -1057,7 +1057,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async reschedule(id: string, runAfter: Date, error?: string): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_async_jobs
+          `UPDATE ${S}.tg_async_jobs
            SET status = 'pending',
                run_after = $1,
                locked_until = NULL,
@@ -1074,7 +1074,7 @@ export function buildTx(runner: QueryRunner): Tx {
     audit: {
       async insert(data: InsertAuditData): Promise<McpAuditEntry> {
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_mcp_audit
+          `INSERT INTO ${S}.tg_mcp_audit
             (tool_name, scope, caller, input_hash, result_summary)
            VALUES ($1, $2, $3, $4, $5)
            RETURNING *`,
@@ -1092,7 +1092,7 @@ export function buildTx(runner: QueryRunner): Tx {
         // For large-scale retention, prefer dropping partitions via the CLI.
         // This DELETE works across all partitions; Postgres prunes relevant ones.
         const rows = await runner.query(
-          `DELETE FROM ${S}.fg_decisions
+          `DELETE FROM ${S}.tg_decisions
            WHERE created_at < $1 AND app_id = $2
            RETURNING id`,
           [date, appId],
@@ -1102,7 +1102,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async getRetentionConfig(appId: string): Promise<RetentionConfig | null> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_retention_config WHERE app_id = $1`,
+          `SELECT * FROM ${S}.tg_retention_config WHERE app_id = $1`,
           [appId],
         )
         return rows[0] ? mapRetentionConfig(rows[0]) : null
@@ -1112,11 +1112,11 @@ export function buildTx(runner: QueryRunner): Tx {
         const expiresAt = new Date(Date.now() + durationMs)
         // Upsert the singleton row only if it's expired or doesn't exist.
         const rows = await runner.query(
-          `INSERT INTO ${S}.fg_sweep_lease (id, owner, started_at, expires_at)
+          `INSERT INTO ${S}.tg_sweep_lease (id, owner, started_at, expires_at)
            VALUES ('singleton', $1, now(), $2)
            ON CONFLICT (id) DO UPDATE
              SET owner = $1, started_at = now(), expires_at = $2
-             WHERE ${S}.fg_sweep_lease.expires_at < now()
+             WHERE ${S}.tg_sweep_lease.expires_at < now()
            RETURNING id`,
           [owner, expiresAt],
         )
@@ -1125,7 +1125,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async releaseSweepLease(owner: string): Promise<void> {
         await runner.query(
-          `DELETE FROM ${S}.fg_sweep_lease
+          `DELETE FROM ${S}.tg_sweep_lease
            WHERE id = 'singleton' AND owner = $1`,
           [owner],
         )
@@ -1133,7 +1133,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async getSweepLease(): Promise<SweepLease | null> {
         const rows = await runner.query(
-          `SELECT * FROM ${S}.fg_sweep_lease WHERE id = 'singleton'`,
+          `SELECT * FROM ${S}.tg_sweep_lease WHERE id = 'singleton'`,
           [],
         )
         return rows[0] ? mapSweepLease(rows[0]) : null
@@ -1141,7 +1141,7 @@ export function buildTx(runner: QueryRunner): Tx {
 
       async updateSweepCursor(cursor: Record<string, unknown>): Promise<void> {
         await runner.query(
-          `UPDATE ${S}.fg_sweep_lease
+          `UPDATE ${S}.tg_sweep_lease
            SET cursor_state = $1
            WHERE id = 'singleton'`,
           [JSON.stringify(cursor)],

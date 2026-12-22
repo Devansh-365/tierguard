@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 /**
- * fg add <component> - copy a registry component into your project.
+ * tg add <component> - copy a registry component into your project.
  *
  * Uses a shadcn-style pattern: copies a .tsx file from packages/cli/registry/
  * into the user's project. Refuses to overwrite without --force.
@@ -55,13 +55,13 @@ async function loadManifest(): Promise<Manifest> {
     // Fallback: try resolved path via require
     try {
       const req = createRequire(import.meta.url)
-      const pkg = req.resolve('@freemium-guard/cli/package.json')
+      const pkg = req.resolve('@tierguard/cli/package.json')
       const pkgDir = path.dirname(pkg)
       const raw = await readFile(path.join(pkgDir, 'registry', 'manifest.json'), 'utf8')
       return JSON.parse(raw) as Manifest
     } catch {
       throw new Error(
-        'Could not locate registry/manifest.json. Make sure @freemium-guard/cli is installed correctly.',
+        'Could not locate registry/manifest.json. Make sure @tierguard/cli is installed correctly.',
       )
     }
   }
@@ -80,7 +80,7 @@ export async function runAdd(opts: AddOptions): Promise<{ written: string }> {
   const ctx: OutputContext = { json: opts.json ?? false, yes: false }
   const cwd = opts.cwd ?? process.cwd()
 
-  if (!opts.json) header(ctx, `fg add ${opts.component}`)
+  if (!opts.json) header(ctx, `tg add ${opts.component}`)
 
   let manifest: Manifest
   try {

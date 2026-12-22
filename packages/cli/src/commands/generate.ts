@@ -1,5 +1,5 @@
 /**
- * fg generate - output migration SQL for ORM users (drizzle, prisma, kysely, raw sql).
+ * tg generate - output migration SQL for ORM users (drizzle, prisma, kysely, raw sql).
  */
 import type { OutputContext } from '../output.js'
 import { fail, header, info } from '../output.js'
@@ -19,10 +19,10 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
     return
   }
 
-  if (!opts.json) header(ctx, `freemium-guard generate (${adapter})`)
+  if (!opts.json) header(ctx, `tierguard generate (${adapter})`)
 
   try {
-    const { generateSql } = await import('@freemium-guard/db-postgres')
+    const { generateSql } = await import('@tierguard/db-postgres')
     const sql = generateSql()
 
     if (adapter === 'sql') {
@@ -43,7 +43,7 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
     if (opts.json) {
       console.log(JSON.stringify({ ok: true, data: { adapter, sql } }))
     } else {
-      console.log('\n-- freemium-guard schema migration\n')
+      console.log('\n-- tierguard schema migration\n')
       console.log(sql)
     }
   } catch (err) {

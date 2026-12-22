@@ -1,22 +1,22 @@
 {
-  "name": "@freemium-guard/adapter-stripe",
+  "name": "@tierguard/adapter-stripe",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Stripe payment adapter for freemium-guard",
+  "description": "Stripe payment adapter for tierguard",
   "keywords": [
     "freemium",
     "guard",
     "adapter",
     "stripe"
   ],
-  "homepage": "https://github.com/Devansh-365/freemium-guard/tree/main/packages/adapter-stripe#readme",
+  "homepage": "https://github.com/Devansh-365/tierguard/tree/main/packages/adapter-stripe#readme",
   "bugs": {
-    "url": "https://github.com/Devansh-365/freemium-guard/issues"
+    "url": "https://github.com/Devansh-365/tierguard/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Devansh-365/freemium-guard.git",
+    "url": "git+https://github.com/Devansh-365/tierguard.git",
     "directory": "packages/adapter-stripe"
   },
   "engines": {
@@ -43,7 +43,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@freemium-guard/shared": "workspace:*"
+    "@tierguard/shared": "workspace:*"
   },
   "peerDependencies": {
     "stripe": ">=14"

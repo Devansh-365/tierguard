@@ -25,7 +25,7 @@
  *   }
  *   const source = new RadarAccountEvaluationsSource(provider)
  */
-import type { RawSignalInput, SignalSourceContext, SignalSourcePort } from '@freemium-guard/shared'
+import type { RawSignalInput, SignalSourceContext, SignalSourcePort } from '@tierguard/shared'
 
 /**
  * Result of a Radar evaluation.

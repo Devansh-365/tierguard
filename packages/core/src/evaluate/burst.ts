@@ -1,5 +1,5 @@
-import type { DecisionReason, SignalType, Tx } from '@freemium-guard/shared'
-import { HARD_SIGNAL_TYPES, ReasonCode } from '@freemium-guard/shared'
+import type { DecisionReason, SignalType, Tx } from '@tierguard/shared'
+import { HARD_SIGNAL_TYPES, ReasonCode } from '@tierguard/shared'
 
 export interface HashedSignal {
   signalType: SignalType
