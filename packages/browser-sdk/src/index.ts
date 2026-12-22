@@ -66,10 +66,11 @@ export interface BrowserSdkConfig {
    */
   consent: boolean
   /**
-   * Server endpoint for challenge token requests.
+   * Server endpoint for challenge token requests. Pass `null` to skip the
+   * challenge entirely (the payload then carries `challengeToken: null`).
    * @default '/api/fg/challenge'
    */
-  challengeEndpoint?: string
+  challengeEndpoint?: string | null
 }
 
 // --- Module-level state ---
@@ -95,7 +96,10 @@ export async function init(config: BrowserSdkConfig): Promise<void> {
   if (!config.consent) return
 
   _fingerprintPromise = collectFingerprint()
-  _challengeTokenPromise = fetchChallengeToken(config.challengeEndpoint ?? '/api/fg/challenge')
+  _challengeTokenPromise =
+    config.challengeEndpoint === null
+      ? Promise.resolve(null)
+      : fetchChallengeToken(config.challengeEndpoint ?? '/api/fg/challenge')
 
   await Promise.allSettled([_fingerprintPromise, _challengeTokenPromise])
 }

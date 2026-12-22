@@ -28,3 +28,16 @@ describe('mapDecision reasons', () => {
     expect(mapDecision({ ...baseRow, reasons: 'not json' }).reasons).toEqual([])
   })
 })
+
+describe('PGlite end()', () => {
+  it('closes the database and can be called twice', async () => {
+    const { createPGliteDatabase } = await import('./pglite-factory.js')
+    const db = createPGliteDatabase()
+    await db.transaction((tx) => tx.accounts.getByExternalId('app', 'nobody'))
+    await db.end()
+    await db.end()
+    await expect(
+      db.transaction((tx) => tx.accounts.getByExternalId('app', 'nobody')),
+    ).rejects.toThrow()
+  })
+})

@@ -64,8 +64,10 @@ export class PGliteDatabasePort implements DatabasePort {
     }
   }
 
-  /** No-op: PGlite has no connection pool to drain. */
-  async end(): Promise<void> {}
+  /** Closes the in-process database and frees its memory. Safe to call twice. */
+  async end(): Promise<void> {
+    if (!this.pg.closed) await this.pg.close()
+  }
 
   /** Expose the underlying PGlite instance for advanced test use. */
   get raw(): PGlite {

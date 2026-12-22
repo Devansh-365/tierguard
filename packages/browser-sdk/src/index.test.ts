@@ -268,3 +268,15 @@ describe('graceful degradation', () => {
     expect(inputs.length).toBe(0)
   })
 })
+
+describe('challengeEndpoint: null', () => {
+  it('skips the challenge request and returns a payload without a token', async () => {
+    const mockFetch = vi.fn()
+    vi.stubGlobal('fetch', mockFetch)
+    await init({ consent: true, challengeEndpoint: null })
+    const payload = await getSignupPayload()
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(payload?.challengeToken).toBeNull()
+    expect(payload?.fingerprintHash).toMatch(/^[a-f0-9]{64}$/)
+  })
+})

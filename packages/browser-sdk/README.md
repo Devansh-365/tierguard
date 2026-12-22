@@ -85,7 +85,7 @@ Initialize the SDK. Resets all cached state on each call.
 | Field               | Type      | Default               | Description                             |
 | ------------------- | --------- | --------------------- | --------------------------------------- |
 | `consent`           | `boolean` | required              | Consent gate. No collection when false. |
-| `challengeEndpoint` | `string`  | `'/api/fg/challenge'` | POST endpoint for challenge tokens.     |
+| `challengeEndpoint` | `string \| null` | `'/api/fg/challenge'` | POST endpoint for challenge tokens. `null` skips the challenge. |
 
 ### `getFingerprint(): Promise<FingerprintResult | null>`
 
