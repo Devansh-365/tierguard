@@ -1,9 +1,28 @@
-import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/docs/page'
+import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/notebook/page'
 import { notFound } from 'next/navigation'
 import { source } from '../../../lib/source'
 import { getMDXComponents } from '../../../mdx-components'
 
 type PageProps = { params: Promise<{ slug?: string[] }> }
+
+// The small label above each page title, named after the sidebar group.
+const SECTION: Record<string, string> = {
+  quickstart: 'Quickstart',
+  concepts: 'Reference',
+  'guard-ai-routes': 'Reference',
+  'cli-reference': 'Reference',
+  'mcp-setup': 'Reference',
+  'skills-install': 'Reference',
+  privacy: 'Operations',
+  'self-hosting': 'Operations',
+  faq: 'Operations',
+}
+
+function sectionFor(slug?: string[]) {
+  const first = slug?.[0]
+  if (!first) return 'Get started'
+  return SECTION[first] ?? 'Docs'
+}
 
 export default async function Page({ params }: PageProps) {
   const { slug } = await params
@@ -18,6 +37,7 @@ export default async function Page({ params }: PageProps) {
 
   return (
     <DocsPage toc={loaded.toc} full={false}>
+      <p className="tg-kicker">{sectionFor(slug)}</p>
       <DocsTitle>{fm.title}</DocsTitle>
       <DocsDescription>{fm.description}</DocsDescription>
       <DocsBody>

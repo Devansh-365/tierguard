@@ -10,6 +10,7 @@ const withMDX = createMDX()
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  devIndicators: false,
   assetPrefix: '/docs-static',
   env: { SITE_URL },
   async redirects() {

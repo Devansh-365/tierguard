@@ -1,25 +1,30 @@
 /*
- * tierguard docs theme. Same tokens as the landing page (apps/web/app/globals.css):
- * warm off-white, white surfaces, hairline borders, dashed guide lines, one rose accent,
- * Geist for text and Geist Mono for labels and code.
+ * tierguard docs theme. Same tokens and pieces as the landing page
+ * (apps/web/app/globals.css): white paper on a faint dot field, hairline borders,
+ * one rose accent, Geist for text, Geist Mono for labels and code, Geist Pixel
+ * Square for page titles, raised buttons.
  */
 
 :root {
-  --bg: #f8f8f6;
+  --page: #f6f6f5;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --sunken: #f3f3f0;
-  --border: #e4e5e1;
-  --border-strong: #d4d5d0;
-  --guide: #d9dad5;
-  --ink: #141413;
-  --text: #484946;
-  --muted: #6b6c6a;
-  --faint: #a0a09c;
+  --sunken: #f5f5f4;
+  --hover: #f3f3f2;
+  --border: #e6e6e4;
+  --border-strong: #d4d4d2;
+  --control: #dcdcda;
+  --ink: #1d1d1c;
+  --strong: #333332;
+  --text: #5e5e5c;
+  --muted: #6c6c6a;
+  --faint: #a3a3a0;
   --accent: #d6345a;
-  --accent-hover: #bf2a4d;
+  --accent-hover: #c42b4f;
   --accent-ink: #b42347;
-  --accent-bg: #fdf1f4;
-  --accent-line: #f6c9d4;
+  --accent-bg: #fdf0f3;
+  --accent-line: #f5c6d2;
+  --accent-sky: #fdf3f6;
   --safe: #1f7a45;
 
   /* Fumadocs reads these. */
@@ -31,7 +36,7 @@
   --color-fd-card-foreground: var(--ink);
   --color-fd-popover: var(--surface);
   --color-fd-popover-foreground: var(--ink);
-  --color-fd-secondary: var(--surface);
+  --color-fd-secondary: var(--sunken);
   --color-fd-secondary-foreground: var(--ink);
   --color-fd-accent: var(--sunken);
   --color-fd-accent-foreground: var(--ink);
@@ -47,6 +52,7 @@
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-pixel: var(--font-geist-pixel-square), var(--font-geist-mono), ui-monospace, monospace;
   --default-font-family: var(--font-sans);
   --default-mono-font-family: var(--font-mono);
 }
@@ -62,67 +68,203 @@ html {
   background: var(--accent-line);
 }
 
-/* ---------- Header and wordmark ---------- */
+/* ---------- Header: the same bar as the landing page ---------- */
+
+#nd-subnav {
+  background: #ffffffe6;
+  backdrop-filter: saturate(1.4) blur(12px);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+}
+#nd-subnav [data-header-body] {
+  gap: 16px;
+  border-color: var(--border);
+}
 
 .tg-wordmark {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 
-#nd-nav,
-#nd-subnav {
-  background: rgba(248, 248, 246, 0.92);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
+/* The link track. */
+.tg-track {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 20px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+@media (min-width: 1100px) {
+  .tg-track {
+    display: inline-flex;
+  }
+}
+.tg-track-item {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.tg-track-item:hover {
+  color: var(--ink);
+  background: #ffffffa6;
+}
+.tg-track-item[aria-current="page"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px #1d1d1c14,
+    0 0 0 1px #1d1d1c0d;
 }
 
-/* ---------- Guide lines ---------- */
-
-/* The sidebar and the table of contents are bounded by dashed guides, like the landing page frame. */
-#nd-sidebar {
-  background: var(--bg);
-  border-right: 1px dashed var(--guide) !important;
+.tg-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--strong);
+  box-shadow: 0 1px 2px #1d1d1c0d;
+  transition: background-color 150ms ease;
+}
+.tg-icon-btn:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
 
-#nd-toc {
-  border-left: 1px dashed var(--guide);
+/* Raised buttons, copied from the landing page. */
+.tg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 11px;
+  border: 1px solid var(--control);
+  background: var(--surface);
+  color: var(--strong);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 2px 1px #ffffff66,
+    inset 0 -3px 1px #00000012,
+    0 0 0 4px #1d1d1c08,
+    0 2px 3px #1d1d1c1a,
+    0 5px 10px #1d1d1c0f;
+  transition:
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms ease;
+}
+.tg-btn:active {
+  transform: scale(0.97);
+}
+.tg-btn:focus-visible,
+.tg-icon-btn:focus-visible,
+.tg-track-item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.tg-btn svg {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.tg-btn:hover svg {
+  transform: translateX(2px);
+}
+.tg-btn-primary {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 80%, #000);
+  color: #fff;
+  box-shadow:
+    inset 0 2px 1px #ffffff40,
+    inset 0 -3px 1px #00000022,
+    0 0 0 4px #d6345a12,
+    0 2px 3px #5a10221f,
+    0 5px 10px #5a102214;
+}
+.tg-btn-primary:hover {
+  background: var(--accent-hover);
+}
+.tg-btn-sm {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  gap: 8px;
 }
 
 /* ---------- Sidebar ---------- */
 
-#nd-sidebar a,
-#nd-sidebar button {
+#nd-sidebar {
+  background-color: var(--page);
+  background-image: radial-gradient(#dededb 0.8px, transparent 0.8px);
+  background-size: 10px 10px;
+  border-color: var(--border);
+}
+
+#nd-sidebar a:not(.tg-btn, .tg-icon-btn),
+#nd-sidebar button,
+#nd-sidebar-mobile a:not(.tg-btn, .tg-icon-btn),
+#nd-sidebar-mobile button {
   font-size: 14px;
   color: var(--text);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
-#nd-sidebar a:hover,
-#nd-sidebar button:hover {
+#nd-sidebar a:not(.tg-btn, .tg-icon-btn):hover,
+#nd-sidebar button:hover,
+#nd-sidebar-mobile a:not(.tg-btn, .tg-icon-btn):hover,
+#nd-sidebar-mobile button:hover {
   color: var(--ink);
-  background: var(--sunken);
+  background: #ffffffb3;
 }
 
-/* Active page: rose text on a pale rose wash, the landing page's accent treatment. */
-#nd-sidebar a[data-active="true"] {
-  color: var(--accent-ink);
-  background: var(--accent-bg);
+/* Active page: a raised white tab, like the selected item in the header track. */
+#nd-sidebar a[data-active="true"],
+#nd-sidebar-mobile a[data-active="true"] {
+  color: var(--ink);
+  background: var(--surface);
   font-weight: 500;
+  box-shadow:
+    0 1px 2px #1d1d1c14,
+    0 0 0 1px #1d1d1c0d;
+}
+#nd-sidebar a[data-active="true"]::before,
+#nd-sidebar-mobile a[data-active="true"]::before {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  background: var(--accent);
 }
 
-/* Section separators read as small uppercase mono labels. */
-#nd-sidebar p {
+/* Group labels: mono caps, like the landing kickers. */
+#nd-sidebar p,
+#nd-sidebar-mobile p {
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 16px;
   font-weight: 400;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -133,17 +275,13 @@ html {
 #nd-toc-title {
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
 #toc-title svg {
   display: none;
-}
-
-#toc-title {
-  padding-left: 12px;
 }
 
 #nd-toc a {
@@ -156,11 +294,30 @@ html {
 
 /* ---------- Page body ---------- */
 
+.tg-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tg-kicker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+}
+
 #nd-page h1 {
-  font-size: clamp(30px, 4vw, 40px);
-  line-height: 1.1;
+  font-family: var(--font-pixel);
+  font-size: clamp(30px, 3.6vw, 44px);
+  line-height: 1.06;
   font-weight: 500;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -173,7 +330,7 @@ html {
   --tw-prose-th-borders: var(--border-strong);
   --tw-prose-td-borders: var(--border);
   font-size: 16px;
-  line-height: 1.65;
+  line-height: 1.7;
 }
 
 #nd-page .prose :where(p, li) {
@@ -182,14 +339,14 @@ html {
 
 #nd-page .prose :where(h2, h3, h4) {
   font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
 }
 
 #nd-page .prose h2 {
-  font-size: 24px;
-  padding-top: 28px;
-  border-top: 1px dashed var(--guide);
+  font-size: 26px;
+  padding-top: 32px;
+  border-top: 1px solid var(--border);
 }
 
 #nd-page .prose h3 {
@@ -210,40 +367,34 @@ html {
   text-decoration-color: var(--accent);
 }
 
-/* Heading self-links stay plain: no fill, no underline. */
-#nd-page .prose :is(h1, h2, h3, h4, h5, h6) a {
-  background: transparent !important;
-  color: inherit;
-  font-weight: inherit;
-  text-decoration: none;
-}
-
-/* Inline code: mono on the sunken tone, hairline border. */
+/* Inline code. */
 #nd-page .prose :not(pre) > code {
   font-family: var(--font-mono);
-  font-size: 0.875em;
-  padding: 0.1em 0.35em;
+  font-size: 0.86em;
+  padding: 0.12em 0.4em;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 5px;
   background: var(--sunken);
 }
 
-/* Code blocks: a white card with a hairline border, like the landing page code window. */
+/* Code blocks: the landing page code window. */
 #nd-page figure.shiki {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 1px 0 rgba(20, 20, 19, 0.03);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 4px #1d1d1c05,
+    0 1px 2px #1d1d1c0a;
 }
 
 #nd-page figure.shiki pre,
 #nd-page figure.shiki code {
   font-family: var(--font-mono);
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.75;
 }
 
-/* Tables: hairlines, mono uppercase headers. */
+/* Tables. */
 #nd-page .prose table {
   font-size: 14px;
 }
@@ -252,28 +403,58 @@ html {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
-/* Cards (quickstart grids). */
+/* Cards (quickstart grids): white tiles with a rose ring on hover. */
 #nd-page [data-card] {
   background: var(--surface);
   border-color: var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px #1d1d1c0a;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 #nd-page [data-card]:hover {
-  border-color: var(--border-strong);
+  border-color: var(--accent-line);
   background: var(--surface);
+  box-shadow:
+    0 0 0 4px #d6345a0d,
+    0 1px 2px #1d1d1c0a;
 }
 
-/* "Live demo" sits with the sidebar links and goes back to the landing page. */
-.tg-navlink {
+/* A divider right before a heading would draw two lines. Keep only the divider. */
+#nd-page .prose hr + h2 {
+  border-top: 0;
+  padding-top: 0;
+}
+
+#nd-sidebar-mobile {
+  background: var(--page);
+}
+
+/* One-click deploy buttons sit in one row at the same height. */
+#nd-page .prose .tg-deploy {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 8px;
-  font-size: 14px;
-  color: var(--text);
+  gap: 12px;
+  margin: 20px 0 24px;
+}
+#nd-page .prose .tg-deploy a {
+  display: inline-flex;
+  text-decoration: none;
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+#nd-page .prose .tg-deploy a:active {
+  transform: scale(0.97);
+}
+#nd-page .prose .tg-deploy img {
+  height: 40px;
+  width: auto;
+  margin: 0;
 }
