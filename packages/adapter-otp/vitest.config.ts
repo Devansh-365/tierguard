@@ -7,6 +7,8 @@ export default defineConfig({
       '@freemium-guard/shared/testing': new URL('../shared/src/testing.ts', import.meta.url)
         .pathname,
       '@freemium-guard/shared': new URL('../shared/src/index.ts', import.meta.url).pathname,
+      '@freemium-guard/credit-policy': new URL('../credit-policy/src/index.ts', import.meta.url)
+        .pathname,
     },
   },
 })
