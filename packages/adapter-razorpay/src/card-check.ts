@@ -16,9 +16,10 @@
  * Raw card_id is NEVER logged or stored; it is HMAC-hashed by the core via
  * the signal upsert path.
  */
-import { createHmac, randomUUID } from 'node:crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { completeVerification } from '@freemium-guard/credit-policy'
 import type { DatabasePort, HashingPort } from '@freemium-guard/shared'
+import { recordVerifiedSignals } from '@freemium-guard/shared'
 import type { RazorpayClient } from './razorpay-client.js'
 
 export interface RazorpayCardCheckOptions {
@@ -28,6 +29,12 @@ export interface RazorpayCardCheckOptions {
   db: DatabasePort
   hasher: HashingPort
   appId: string
+  /**
+   * Cluster member cap forwarded from FreemiumGuardConfig.scoring.clusterCap.
+   * When a verified card links two clusters above this cap the cluster is
+   * flagged and all grants are frozen. Default: 50.
+   */
+  clusterCap?: number
 }
 
 export interface CreateOrderResult {
@@ -92,7 +99,19 @@ export class RazorpayCardCheckFlow {
       .update(`${orderId}|${paymentId}`)
       .digest('hex')
 
-    if (expectedSignature !== signature) {
+    // Timing-safe comparison: convert hex strings to Buffers of equal length.
+    // If lengths differ, compare against a zeroed dummy so the timingSafeEqual
+    // still runs constant-time and length difference is not a timing oracle.
+    const expectedBuf = Buffer.from(expectedSignature, 'hex')
+    const submittedBuf = Buffer.from(
+      signature.length === expectedSignature.length
+        ? signature
+        : '0'.repeat(expectedSignature.length),
+      'hex',
+    )
+    const signaturesMatch =
+      timingSafeEqual(expectedBuf, submittedBuf) && signature.length === expectedSignature.length
+    if (!signaturesMatch) {
       return { verified: false, released: false, refunded: false, error: 'SIGNATURE_MISMATCH' }
     }
 
@@ -114,23 +133,25 @@ export class RazorpayCardCheckFlow {
       return { verified: true, released: false, refunded: false, error: 'NO_CARD_ID' }
     }
 
-    // Step 3: Store card_fingerprint signal and release grant in one transaction
+    // Step 3: Store card_fingerprint signal (hashed), merge clusters, enforce cap
     let released = false
     try {
       const hash = this.opts.hasher.hash(cardId, this.opts.hasher.activeKeyVersion)
-      await this.opts.db.transaction(async (tx) => {
-        await tx.signals.upsert({
-          appId: this.opts.appId,
-          accountId,
-          signalType: 'card_fingerprint',
-          valueHash: hash,
-          valueMeta: null,
-          confidence: 0.95,
-          linkTier: 'hard',
-          source: 'builtin',
-          linkable: true,
-          hmacKeyVersion: this.opts.hasher.activeKeyVersion,
-        })
+
+      await recordVerifiedSignals({
+        appId: this.opts.appId,
+        accountId,
+        signals: [
+          {
+            signalType: 'card_fingerprint',
+            valueHash: hash,
+            confidence: 0.95,
+            hmacKeyVersion: this.opts.hasher.activeKeyVersion,
+            linkable: true,
+          },
+        ],
+        clusterCap: this.opts.clusterCap ?? 50,
+        db: this.opts.db,
       })
 
       const result = await completeVerification({ db: this.opts.db, grantId })

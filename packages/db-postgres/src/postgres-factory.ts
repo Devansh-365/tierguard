@@ -41,7 +41,19 @@ export class PostgresDatabasePort implements DatabasePort {
     private readonly sql: postgres.Sql,
     options?: PostgresDatabaseOptions,
   ) {
-    this.statementTimeoutMs = options?.statementTimeoutMs ?? 200
+    const timeout = options?.statementTimeoutMs ?? 200
+    if (options?.statementTimeoutMs !== undefined) {
+      if (
+        !Number.isFinite(timeout) ||
+        !Number.isInteger(timeout) ||
+        (timeout !== 0 && (timeout < 1 || timeout > 60000))
+      ) {
+        throw new RangeError(
+          `statementTimeoutMs must be 0 (disabled) or an integer from 1 to 60000, got ${timeout}`,
+        )
+      }
+    }
+    this.statementTimeoutMs = timeout
   }
 
   async transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {

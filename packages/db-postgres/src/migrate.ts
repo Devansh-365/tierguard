@@ -53,6 +53,43 @@ export async function migrate(connectionString: string): Promise<void> {
 }
 
 /**
+ * Create a fresh test database, migrate it, and return the name and URL.
+ *
+ * The caller is responsible for calling dropTestDatabase() after the test
+ * run. Connects to the postgres maintenance database to issue CREATE DATABASE.
+ */
+export async function createTestDatabase(
+  baseUrl: string,
+): Promise<{ dbName: string; testUrl: string }> {
+  const dbName = `fgtest_${Date.now()}_${Math.floor(Math.random() * 10000)}`
+  // Replace the database segment in the URL with the postgres maintenance db.
+  const adminUrl = baseUrl.replace(/(\/\/[^/]+)\/[^?#]*/, '$1/postgres')
+  const admin = postgres(adminUrl, { prepare: false, max: 1 })
+  try {
+    await admin.unsafe(`CREATE DATABASE "${dbName}"`)
+  } finally {
+    await admin.end()
+  }
+  const testUrl = baseUrl.replace(/(\/\/[^/]+)\/[^?#]*/, `$1/${dbName}`)
+  await migrate(testUrl)
+  return { dbName, testUrl }
+}
+
+/**
+ * Drop a previously-created test database.
+ * Safe to call even if the database no longer exists (IF EXISTS).
+ */
+export async function dropTestDatabase(baseUrl: string, dbName: string): Promise<void> {
+  const adminUrl = baseUrl.replace(/(\/\/[^/]+)\/[^?#]*/, '$1/postgres')
+  const admin = postgres(adminUrl, { prepare: false, max: 1 })
+  try {
+    await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}"`)
+  } finally {
+    await admin.end()
+  }
+}
+
+/**
  * Returns the full migration SQL as a single string with statements
  * separated by semicolons. Suitable for pasting into an ORM migration file.
  *

@@ -217,7 +217,7 @@ export async function evaluateTwoPhase(
         stableId(a.signalType, a.valueHash).localeCompare(stableId(b.signalType, b.valueHash)),
       )
       for (const sig of sortedHard) {
-        await tx.locks.hardSignal(stableId(appId, sig.signalType, sig.valueHash))
+        await tx.locks.hardSignal(appId, stableId(sig.signalType, sig.valueHash))
       }
 
       // Upsert hard signals only

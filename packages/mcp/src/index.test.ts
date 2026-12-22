@@ -2,6 +2,7 @@ import { InMemoryDatabase } from '@freemium-guard/shared/testing'
 import { Client } from '@modelcontextprotocol/sdk/client'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
+import { ConfirmationStore } from './confirmation.js'
 import { createMcpServer } from './server.js'
 
 // ---------------------------------------------------------------------------
@@ -167,13 +168,19 @@ describe('read tools', () => {
     expect(data.database).toBe('ok')
   })
 
-  it('shadow_report returns gap notice', async () => {
+  it('shadow_report returns decision summary', async () => {
     const { client } = await createTestPair(['read'])
     const result = await callTool(client, 'shadow_report', {
       since: '2024-01-01T00:00:00Z',
     })
-    const data = parseText(result) as { _gap: string }
-    expect(data._gap).toMatch(/listByMode/)
+    const data = parseText(result) as {
+      total: number
+      byTier: Record<string, number>
+      rows: unknown[]
+    }
+    expect(typeof data.total).toBe('number')
+    expect(data.byTier).toBeDefined()
+    expect(Array.isArray(data.rows)).toBe(true)
   })
 })
 
@@ -417,5 +424,93 @@ describe('audit log', () => {
     expect(last?.scope).toBe('read')
     expect(last?.inputHash).toBeTruthy()
     expect(last?.caller).toBe('vitest')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Shared ConfirmationStore across two server instances (simulates HTTP requests)
+// ---------------------------------------------------------------------------
+
+describe('ConfirmationStore shared across server instances', () => {
+  /**
+   * Simulates the HTTP handler pattern: each HTTP request creates a fresh McpServer
+   * but all share one ConfirmationStore. A token proposed in request 1 must be
+   * confirmable in request 2.
+   */
+  async function createTestPairWithStore(
+    db: InMemoryDatabase,
+    sharedStore: ConfirmationStore,
+    scopes: string[],
+  ) {
+    const server = createMcpServer({
+      db,
+      scopes,
+      appId: 'test-app',
+      caller: 'vitest',
+      confirmationStore: sharedStore,
+    })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: 'test-client', version: '0.0.1' }, { capabilities: {} })
+    await server.connect(serverTransport)
+    await client.connect(clientTransport)
+    return client
+  }
+
+  it('propose on server instance 1 can be confirmed on server instance 2', async () => {
+    const db = new InMemoryDatabase()
+    const { clusterId } = await seedDecision(db)
+    const sharedStore = new ConfirmationStore()
+    const scopes = ['read', 'write:credits']
+
+    // Simulate request 1: propose
+    const client1 = await createTestPairWithStore(db, sharedStore, scopes)
+    const phase1 = await callTool(client1, 'ban_cluster', {
+      clusterId,
+      reason: 'cross-request test',
+    })
+    expect(phase1.isError).toBeFalsy()
+    const { confirmationToken } = (phase1.content.find((c) => c.type === 'text') &&
+      JSON.parse(phase1.content.find((c) => c.type === 'text')!.text!)) as {
+      confirmationToken: string
+    }
+    expect(typeof confirmationToken).toBe('string')
+
+    // Simulate request 2: confirm on a fresh server instance sharing the same store
+    const client2 = await createTestPairWithStore(db, sharedStore, scopes)
+    const phase2 = await callTool(client2, 'ban_cluster', {
+      clusterId,
+      reason: 'cross-request test',
+      confirmationToken,
+    })
+    expect(phase2.isError).toBeFalsy()
+    const data = JSON.parse(phase2.content.find((c) => c.type === 'text')!.text!) as {
+      status: string
+    }
+    expect(data.status).toBe('banned')
+
+    const clusterAfter = await db.transaction((tx) => tx.clusters.getById(clusterId))
+    expect(clusterAfter?.status).toBe('banned')
+  })
+
+  it('without shared store a token from instance 1 cannot be used on instance 2', async () => {
+    const db = new InMemoryDatabase()
+    const { clusterId } = await seedDecision(db)
+    const scopes = ['read', 'write:credits']
+
+    // Instance 1: each gets its own store (simulates old per-request behavior)
+    const client1 = await createTestPairWithStore(db, new ConfirmationStore(), scopes)
+    const phase1 = await callTool(client1, 'ban_cluster', { clusterId, reason: 'isolation test' })
+    const { confirmationToken } = JSON.parse(
+      phase1.content.find((c) => c.type === 'text')!.text!,
+    ) as { confirmationToken: string }
+
+    // Instance 2: separate store: token is unknown
+    const client2 = await createTestPairWithStore(db, new ConfirmationStore(), scopes)
+    const phase2 = await callTool(client2, 'ban_cluster', {
+      clusterId,
+      reason: 'isolation test',
+      confirmationToken,
+    })
+    expect(phase2.isError).toBe(true)
   })
 })

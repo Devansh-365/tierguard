@@ -1,0 +1,63 @@
+/**
+ * Integration tests running against PGlite (always runs, no external dependencies).
+ */
+
+import { describe, it } from 'vitest'
+import { makePGliteDb } from './helpers.js'
+import {
+  scenarioBurstLimit,
+  scenarioConcurrency,
+  scenarioDailyCap,
+  scenarioFarmDetectedLate,
+  scenarioIdempotency,
+  scenarioRaceCondition,
+  scenarioSignupToSpend,
+  scenarioTwoPhase,
+} from './scenarios.js'
+
+describe('PGlite integration', () => {
+  it('scenario 1: signup to spend', async () => {
+    const db = makePGliteDb()
+    await scenarioSignupToSpend(db)
+  })
+
+  it('scenario 2: farm detected late', async () => {
+    const db = makePGliteDb()
+    await scenarioFarmDetectedLate(db)
+  })
+
+  // Note: PGlite is single-threaded so true parallel advisory lock races cannot
+  // occur. The scenario still verifies that two sequential evaluations with the
+  // same hard signal produce exactly one cluster and sane state.
+  it('scenario 3: race condition (sequential on PGlite)', async () => {
+    const db = makePGliteDb()
+    await scenarioRaceCondition(db)
+  })
+
+  // PGlite is single-threaded; Promise.all() is serialized, so the atomic
+  // decrement is exercised but true concurrency is not. The invariants still hold.
+  it('scenario 4: concurrency (serialized on PGlite)', async () => {
+    const db = makePGliteDb()
+    await scenarioConcurrency(db)
+  })
+
+  it('scenario 4b: daily cap under concurrency', async () => {
+    const db = makePGliteDb()
+    await scenarioDailyCap(db)
+  })
+
+  it('scenario 5: idempotency', async () => {
+    const db = makePGliteDb()
+    await scenarioIdempotency(db)
+  })
+
+  it('scenario 6: burst limit', async () => {
+    const db = makePGliteDb()
+    await scenarioBurstLimit(db)
+  })
+
+  it('scenario 7: two-phase', async () => {
+    const db = makePGliteDb()
+    await scenarioTwoPhase(db)
+  })
+})

@@ -33,6 +33,11 @@ export interface TxAccounts {
   updateCluster(accountId: string, clusterId: string | null): Promise<void>
   updateRiskScore(accountId: string, score: number, tier: DecisionTier): Promise<void>
   setStatus(accountId: string, status: AccountStatus): Promise<void>
+  /**
+   * Find all accounts sharing a given normalized email hash.
+   * Used by the MCP search_accounts tool and CLI account lookup.
+   */
+  listByEmailHash(appId: string, emailNormHash: string): Promise<Account[]>
 }
 
 /** Signal operations within a transaction. */
@@ -70,11 +75,13 @@ export interface TxSignals {
 /** Advisory lock helpers (transaction-scoped, pooler-safe). */
 export interface TxLocks {
   /**
-   * Acquire pg_advisory_xact_lock on the given hash.
+   * Acquire a two-slot advisory lock scoped to (appId, signalKey).
+   * Uses pg_advisory_xact_lock(hashtext(appId)::int, hashtext(signalKey)::int)
+   * so separate apps sharing a database never contend on the same lock slot.
    * The lock is automatically released when the transaction ends.
    * Never call pg_advisory_lock (session-scoped) - incompatible with PgBouncer.
    */
-  hardSignal(valueHash: string): Promise<void>
+  hardSignal(appId: string, signalKey: string): Promise<void>
 }
 
 /** Cluster operations within a transaction. */
@@ -93,6 +100,11 @@ export interface TxClusters {
     options?: { status?: ClusterStatus; limit?: number; offset?: number },
   ): Promise<Cluster[]>
   /**
+   * List all accounts that belong to a cluster.
+   * Used by MCP get_cluster, CLI cluster inspect, and server GET /v1/clusters/:id.
+   */
+  listMembers(clusterId: string): Promise<Account[]>
+  /**
    * Split accounts out of clusterId into a brand-new cluster.
    * Returns the newly created cluster.
    */
@@ -108,6 +120,27 @@ export interface TxMergeLog {
    */
   getPendingRecheck(appId: string, minutes?: number): Promise<MergeLogEntry[]>
   markRechecked(id: string): Promise<void>
+  /**
+   * Find all merge log entries that involved this cluster (as source or target).
+   * Used by the server GET /v1/clusters/:id/merges timeline endpoint.
+   */
+  listByCluster(clusterId: string): Promise<MergeLogEntry[]>
+}
+
+/** Parameters for decisions.list(). */
+export interface ListDecisionsParams {
+  appId: string
+  mode?: 'enforce' | 'shadow'
+  since: Date
+  until?: Date
+  limit?: number
+  cursor?: string
+}
+
+/** Result for decisions.list(). */
+export interface ListDecisionsResult {
+  decisions: Decision[]
+  nextCursor: string | null
 }
 
 /** Decision operations within a transaction. */
@@ -116,6 +149,11 @@ export interface TxDecisions {
   /** Idempotency: returns the existing decision if the key was already used. */
   findByIdempotencyKey(appId: string, key: string): Promise<Decision | null>
   getById(id: string): Promise<Decision | null>
+  /**
+   * List decisions with filtering and cursor-based pagination.
+   * Used by fg shadow-report and the MCP shadow_report tool.
+   */
+  list(params: ListDecisionsParams): Promise<ListDecisionsResult>
 }
 
 /** Grant (credit ledger) operations within a transaction. */
@@ -143,6 +181,11 @@ export interface TxGrants {
    * Sets status='frozen', frozen_at=now(). Returns the count of grants frozen.
    */
   freezeForCluster(clusterId: string, appId: string): Promise<number>
+  /**
+   * Unfreeze all frozen grants for accounts in a cluster (used by approve flow).
+   * Returns the count of grants unfrozen.
+   */
+  unfreezeForCluster(clusterId: string): Promise<number>
   unfreeze(grantId: string): Promise<void>
   setStatus(grantId: string, status: GrantStatus): Promise<void>
   getById(id: string): Promise<Grant | null>

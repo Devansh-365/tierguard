@@ -1,0 +1,576 @@
+/**
+ * Integration test scenarios (plan 9.2).
+ *
+ * Each scenario is an async function that takes a DatabasePort (PGlite or real
+ * Postgres) and runs a full end-to-end flow. Scenarios return void and use
+ * vitest's expect() directly - they are called from the test files.
+ */
+
+import { runPhase2 } from '@freemium-guard/core'
+import {
+  fileAppeal,
+  freezeClusterGrants,
+  guard,
+  recordSpend,
+  runClawbacks,
+} from '@freemium-guard/credit-policy'
+import type { DatabasePort } from '@freemium-guard/shared'
+import { expect } from 'vitest'
+import { makeConfig, makeGuard, makeQueue, makeTwoPhaseConfig, TEST_APP_ID } from './helpers.js'
+
+// ---------------------------------------------------------------------------
+// Scenario 1: Signup to spend
+// ---------------------------------------------------------------------------
+/**
+ * createFreemiumGuard with createCreditPolicy on db-postgres:
+ * evaluate -> grant released -> guard -> recordSpend down to zero -> guard refuses.
+ */
+export async function scenarioSignupToSpend(db: DatabasePort): Promise<void> {
+  const { fg, config } = makeGuard(db)
+
+  // evaluate: fresh account with no suspicious signals -> tier=allow
+  const decision = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'user-spend-1',
+    email: 'spend1@example.com',
+  })
+
+  expect(decision.tier).toBe('allow')
+  expect(decision.grant).not.toBeNull()
+  expect(decision.grant!.status).toBe('released')
+
+  const accountId = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'user-spend-1'))
+    .then((a) => {
+      expect(a).not.toBeNull()
+      return a!.id
+    })
+
+  // grant amount = defaultGrantAmount = 100
+  const amount = config.creditPolicy.defaultGrantAmount
+
+  // Guard should allow at this point
+  const guardResult = await guard({
+    db,
+    appId: TEST_APP_ID,
+    accountId,
+    benefitType: 'credits',
+    cost: 1,
+  })
+  expect(guardResult.allowed).toBe(true)
+
+  // recordSpend until zero
+  let remaining = amount
+  while (remaining > 0) {
+    const spend = Math.min(10, remaining)
+    const result = await recordSpend({
+      db,
+      appId: TEST_APP_ID,
+      accountId,
+      benefitType: 'credits',
+      amount: spend,
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) remaining = result.remaining
+  }
+  expect(remaining).toBe(0)
+
+  // Guard should now refuse - no credits left
+  const guardAfterSpend = await guard({
+    db,
+    appId: TEST_APP_ID,
+    accountId,
+    benefitType: 'credits',
+    cost: 1,
+  })
+  expect(guardAfterSpend.allowed).toBe(false)
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 2: Farm detected late
+// ---------------------------------------------------------------------------
+/**
+ * Two accounts share a card fingerprint after the first got credits:
+ * - account1 evaluates, grant released
+ * - account2 evaluates with same card fingerprint -> clusters merge, grants frozen
+ * - guard refuses for both accounts
+ * - clawback after 48h window (injected time)
+ * - spent credits untouched (clawback respects remaining > 0 only)
+ * - appeal pauses clawback
+ */
+export async function scenarioFarmDetectedLate(db: DatabasePort): Promise<void> {
+  const { fg, config } = makeGuard(db)
+  // Use a shared OAuth sub so both accounts produce the same oauth_sub hard signal
+  const sharedOAuth = 'farm-oauth-' + Date.now()
+
+  // Step 1: account1 evaluates - no suspicious signals, gets grant
+  const d1 = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'farm-user-1',
+    email: 'farm1@example.com',
+  })
+  expect(d1.tier).toBe('allow')
+  expect(d1.grant!.status).toBe('released')
+
+  const account1 = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'farm-user-1'))
+    .then((a) => a!)
+
+  // account1 spends some credits before detection
+  await recordSpend({
+    db,
+    appId: TEST_APP_ID,
+    accountId: account1.id,
+    benefitType: 'credits',
+    amount: 10,
+  })
+
+  // Step 2: account1 re-evaluates now linking to the shared OAuth sub
+  // (registers the oauth_sub signal; no co-sharers yet so no cluster formed)
+  await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'farm-user-1',
+    email: 'farm1@example.com',
+    provider: 'google',
+    providerSub: sharedOAuth,
+  })
+
+  // account2 evaluates with the same OAuth sub -> account1 IS a co-sharer -> cluster merge
+  await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'farm-user-2',
+    email: 'farm2@example.com',
+    provider: 'google',
+    providerSub: sharedOAuth,
+  })
+
+  const account2 = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'farm-user-2'))
+    .then((a) => a!)
+
+  // After merge both accounts share a cluster; freeze cluster grants
+  const freshAccount1 = await db
+    .transaction((tx) => tx.accounts.getById(account1.id))
+    .then((a) => a!)
+  const clusterId = freshAccount1.clusterId
+
+  if (clusterId) {
+    await freezeClusterGrants({ db, clusterId, appId: TEST_APP_ID })
+  }
+
+  // Guard should now refuse for account1 (grants frozen)
+  const g1 = await guard({
+    db,
+    appId: TEST_APP_ID,
+    accountId: account1.id,
+    benefitType: 'credits',
+    cost: 1,
+  })
+  expect(g1.allowed).toBe(false)
+
+  // Guard refuses for account2 (no released grants)
+  const g2 = await guard({
+    db,
+    appId: TEST_APP_ID,
+    accountId: account2.id,
+    benefitType: 'credits',
+    cost: 1,
+  })
+  expect(g2.allowed).toBe(false)
+
+  // Step 3: appeal pauses clawback for account1
+  const account1Grants = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account1.id),
+  )
+  const frozenGrant = account1Grants.find((g) => g.status === 'frozen')
+  expect(frozenGrant, 'account1 should have a frozen grant after the late merge').toBeDefined()
+  if (!frozenGrant) return
+  await fileAppeal({
+    db,
+    appId: TEST_APP_ID,
+    accountId: account1.id,
+    grantId: frozenGrant.id,
+    reason: 'Legitimate user, same device shared in household',
+  })
+
+  const account2FrozenBefore = (
+    await db.transaction((tx) => tx.grants.listForAccount(TEST_APP_ID, account2.id))
+  ).filter((g) => g.status === 'frozen')
+  expect(account2FrozenBefore.length, 'account2 should have frozen grants').toBeGreaterThan(0)
+
+  // Step 4a: one hour later nothing is clawed back yet
+  const oneHourLater = new Date(Date.now() + 3_600_000)
+  const early = await runClawbacks({ db, appId: TEST_APP_ID, now: oneHourLater })
+  expect(early.clawedBackCount).toBe(0)
+
+  // Step 4b: past the 48h window, unappealed grants are clawed back
+  const after48h = new Date(Date.now() + config.creditPolicy.clawbackHours * 3_600_000 + 60_000)
+  const late = await runClawbacks({ db, appId: TEST_APP_ID, now: after48h })
+  expect(late.clawedBackCount).toBe(account2FrozenBefore.length)
+
+  const account1GrantsAfter = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account1.id),
+  )
+  const account2GrantsAfter = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, account2.id),
+  )
+
+  // account1 appealed, so its grant stays frozen
+  const appealed = account1GrantsAfter.find((g) => g.id === frozenGrant.id)
+  expect(appealed?.status).toBe('frozen')
+  // spent credits are never charged back: remaining reflects the earlier spend only
+  expect(appealed?.remaining).toBe(frozenGrant.remaining)
+
+  // account2 had no appeal, so every previously frozen grant is clawed back
+  for (const before of account2FrozenBefore) {
+    const after = account2GrantsAfter.find((g) => g.id === before.id)
+    expect(after?.status).toBe('clawed_back')
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 3: Race (Postgres only - advisory locks)
+// ---------------------------------------------------------------------------
+/**
+ * Two parallel evaluate() calls with the same hard signal on real Postgres:
+ * should produce exactly one cluster and no double grant.
+ */
+export async function scenarioRaceCondition(db: DatabasePort): Promise<void> {
+  const { fg } = makeGuard(db)
+  // Use a unique shared OAuth sub so both accounts produce the same oauth_sub hard signal
+  const sharedOAuth = 'race-oauth-' + Date.now()
+
+  // On PGlite (single-threaded), Promise.all serializes the two transactions so the
+  // second evaluate sees the first account's committed signal and triggers a cluster merge.
+  const [d1, d2] = await Promise.all([
+    fg.evaluate({
+      appId: TEST_APP_ID,
+      externalId: 'race-user-1',
+      email: 'race1@example.com',
+      provider: 'google',
+      providerSub: sharedOAuth,
+    }),
+    fg.evaluate({
+      appId: TEST_APP_ID,
+      externalId: 'race-user-2',
+      email: 'race2@example.com',
+      provider: 'google',
+      providerSub: sharedOAuth,
+    }),
+  ])
+
+  // Both evaluations should complete without error
+  expect(d1.error).toBeNull()
+  expect(d2.error).toBeNull()
+
+  // Both accounts should end up in the same cluster (or one of them gets a cluster)
+  const a1 = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'race-user-1'))
+    .then((a) => a!)
+  const a2 = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'race-user-2'))
+    .then((a) => a!)
+
+  // Both should have a clusterId (they share a hard signal)
+  expect(a1.clusterId).not.toBeNull()
+  expect(a2.clusterId).not.toBeNull()
+  expect(a1.clusterId).toBe(a2.clusterId)
+
+  // Cluster member count should be 2
+  const cluster = await db.transaction((tx) => tx.clusters.getById(a1.clusterId!))
+  expect(cluster?.memberCount).toBe(2)
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 4: Concurrency
+// ---------------------------------------------------------------------------
+/**
+ * 100 parallel recordSpend calls on one grant on real Postgres:
+ * total spent never exceeds the balance, remaining never goes negative.
+ */
+export async function scenarioConcurrency(db: DatabasePort): Promise<void> {
+  const { fg, config } = makeGuard(db)
+
+  // Create account with a released grant
+  const d = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'concurrency-user-1',
+    email: 'conc@example.com',
+  })
+  expect(d.tier).toBe('allow')
+
+  const account = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'concurrency-user-1'))
+    .then((a) => a!)
+
+  const amount = config.creditPolicy.defaultGrantAmount // 100
+
+  // 100 parallel recordSpend(1) each - only 100 should succeed (amount=100)
+  const results = await Promise.all(
+    Array.from({ length: amount + 20 }, () =>
+      recordSpend({
+        db,
+        appId: TEST_APP_ID,
+        accountId: account.id,
+        benefitType: 'credits',
+        amount: 1,
+      }),
+    ),
+  )
+
+  const successes = results.filter((r) => r.ok)
+  const failures = results.filter((r) => !r.ok)
+
+  // Exactly `amount` successes (remaining >= cost check is atomic)
+  expect(successes.length).toBe(amount)
+  expect(failures.length).toBe(20)
+
+  // Final remaining must be exactly 0
+  // No active grants remain (remaining=0 so atomicDecrement won't match, but grant row still exists)
+  const allGrants = await db.transaction((tx) => tx.grants.listForAccount(TEST_APP_ID, account.id))
+  const totalRemaining = allGrants.reduce((s, g) => s + g.remaining, 0)
+  expect(totalRemaining).toBe(0)
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 4b: Daily cap under concurrency
+// ---------------------------------------------------------------------------
+/**
+ * recordSpend with a daily cap: concurrent calls never exceed dailyCap.
+ */
+export async function scenarioDailyCap(db: DatabasePort): Promise<void> {
+  const { hasher } = makeGuard(db)
+
+  // Insert a released grant directly with a daily cap of 10
+  const account = await db.transaction((tx) =>
+    tx.accounts.upsert({
+      appId: TEST_APP_ID,
+      externalId: 'dailycap-user-1',
+      emailNormHash: hasher.hash('dailycap@example.com', 1),
+      hmacKeyVersion: 1,
+    }),
+  )
+
+  const { grant } = await db.transaction((tx) =>
+    tx.grants.insert({
+      appId: TEST_APP_ID,
+      accountId: account.id,
+      benefitType: 'credits',
+      amount: 1000,
+      currency: 'credits',
+      dailyCap: 10,
+    }),
+  )
+  await db.transaction((tx) => tx.grants.setStatus(grant.id, 'released'))
+
+  // 20 parallel recordSpend(1) - only 10 should succeed due to daily cap
+  const results = await Promise.all(
+    Array.from({ length: 20 }, () =>
+      recordSpend({
+        db,
+        appId: TEST_APP_ID,
+        accountId: account.id,
+        benefitType: 'credits',
+        amount: 1,
+      }),
+    ),
+  )
+
+  const successes = results.filter((r) => r.ok)
+  expect(successes.length).toBeLessThanOrEqual(10)
+  if (successes.length > 0) {
+    // Spot check: dailyRemaining should never go negative
+    for (const r of successes) {
+      if (r.ok) {
+        expect(r.dailyRemaining).toBeGreaterThanOrEqual(0)
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 5: Idempotency
+// ---------------------------------------------------------------------------
+/**
+ * Repeated evaluate() with the same idempotency key returns the same decision
+ * and creates only one grant.
+ */
+export async function scenarioIdempotency(db: DatabasePort): Promise<void> {
+  const { fg } = makeGuard(db)
+  const idemKey = 'idem-key-' + Date.now()
+
+  const d1 = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'idem-user-1',
+    email: 'idem@example.com',
+    idempotencyKey: idemKey,
+  })
+
+  // Second call with same key should replay
+  const d2 = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'idem-user-1',
+    email: 'idem@example.com',
+    idempotencyKey: idemKey,
+  })
+
+  expect(d1.decisionId).toBe(d2.decisionId)
+  expect(d1.tier).toBe(d2.tier)
+
+  // Only one grant should exist
+  const account = await db
+    .transaction((tx) => tx.accounts.getByExternalId(TEST_APP_ID, 'idem-user-1'))
+    .then((a) => a!)
+  const grants = await db.transaction((tx) => tx.grants.listForAccount(TEST_APP_ID, account.id))
+  expect(grants.length).toBe(1)
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 6: Burst limit
+// ---------------------------------------------------------------------------
+/**
+ * 11 signups in a minute sharing one hard signal value: the 11th is held
+ * without taking the advisory lock or creating a double grant.
+ */
+export async function scenarioBurstLimit(db: DatabasePort): Promise<void> {
+  // Use a unique shared OAuth sub so all accounts produce the same oauth_sub hard signal.
+  // oauth_sub is a hard signal built from provider:providerSub.
+  const sharedOAuth = 'burst-oauth-' + Date.now()
+  const config = makeConfig()
+  const burstLimit = config.scoring.burstRateLimit // 10
+
+  const { fg } = makeGuard(db)
+
+  // burstLimit signups all sharing the same oauth_sub hard signal
+  for (let i = 0; i < burstLimit; i++) {
+    await fg.evaluate({
+      appId: TEST_APP_ID,
+      externalId: `burst-u-${i}`,
+      email: `burst${i}@example.com`,
+      provider: 'google',
+      providerSub: sharedOAuth,
+    })
+  }
+
+  // The (burstLimit+1)th signup over the same OAuth sub should be held (burst rate limit fired)
+  const d11 = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `burst-u-${burstLimit}`,
+    email: `burst${burstLimit}@example.com`,
+    provider: 'google',
+    providerSub: sharedOAuth,
+  })
+
+  expect(d11.tier).toBe('hold')
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 7: Two-phase
+// ---------------------------------------------------------------------------
+/**
+ * twoPhase:true enqueues a job; queue runOnce runs runPhase2 and updates score.
+ */
+export async function scenarioTwoPhase(db: DatabasePort): Promise<void> {
+  const config = makeTwoPhaseConfig()
+  const { fg } = makeGuard(db, config)
+
+  const d = await fg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: 'twophase-user-1',
+    email: 'twophase@example.com',
+  })
+
+  // With twoPhase, a phase2 job should be enqueued.
+  // Phase 1 returns immediately with phase='sync'; the async enrichment job
+  // is enqueued for phase 2 processing by the queue worker.
+  expect(d.phase).toBe('sync')
+
+  // Check that a job was enqueued
+  const jobs = await db.transaction((tx) =>
+    tx.asyncJobs.dequeue({ appId: TEST_APP_ID, batchSize: 10 }),
+  )
+  // At least one enrich_signals or update_cluster job
+  expect(jobs.length).toBeGreaterThan(0)
+  const jobTypes = jobs.map((j) => j.jobType)
+  expect(
+    jobTypes.some((t) => t === 'enrich_signals' || t === 'update_cluster' || t === 'rescore'),
+  ).toBe(true)
+
+  // Put jobs back as pending so runOnce can process them
+  for (const j of jobs) {
+    await db.transaction((tx) => tx.asyncJobs.updateStatus(j.id, 'pending'))
+  }
+
+  // Run phase 2 via the queue
+  const { createCreditPolicy } = await import('@freemium-guard/credit-policy')
+  const creditPolicy = createCreditPolicy(config.creditPolicy)
+
+  const queue = makeQueue(db, {
+    enrich_signals: async (job) => {
+      await runPhase2(job, { config, db, creditPolicy })
+    },
+    update_cluster: async () => {},
+    rescore: async () => {},
+  })
+
+  const processed = await queue.runOnce()
+  expect(processed).toBeGreaterThan(0)
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 8: Statement timeout (Postgres only)
+// ---------------------------------------------------------------------------
+/**
+ * A transaction exceeding the configured statement_timeout on real Postgres
+ * is aborted and its advisory lock is released (a second transaction can
+ * take it immediately after).
+ */
+export async function scenarioStatementTimeout(_db: DatabasePort): Promise<void> {
+  const { createPostgresDatabase } = await import('@freemium-guard/db-postgres')
+  const url = process.env.DATABASE_URL
+  if (!url) return
+
+  const appId = `timeout-${Date.now()}`
+  const lockKey = 'card_fingerprint:timeout-test'
+  // Holder uses a generous timeout; waiter uses 50ms so waiting on the lock gets killed.
+  const holderDb = createPostgresDatabase(url, { statementTimeoutMs: 5_000 })
+  const waiterDb = createPostgresDatabase(url, { statementTimeoutMs: 50 })
+
+  try {
+    let releaseHolder: () => void = () => {}
+    const holderReady = new Promise<void>((resolve) => {
+      const hold = new Promise<void>((r) => {
+        releaseHolder = r
+      })
+      void holderDb.transaction(async (tx) => {
+        await tx.locks.hardSignal(appId, lockKey)
+        resolve()
+        await hold
+      })
+    })
+    await holderReady
+
+    // While the lock is held, a second transaction waits on it and is aborted
+    // by statement_timeout instead of hanging.
+    const started = Date.now()
+    await expect(
+      waiterDb.transaction(async (tx) => {
+        await tx.locks.hardSignal(appId, lockKey)
+      }),
+    ).rejects.toThrow()
+    expect(Date.now() - started).toBeLessThan(2_000)
+
+    // After the holder commits, the lock is free again straight away.
+    releaseHolder()
+    await new Promise((r) => setTimeout(r, 20))
+    let acquired = false
+    await waiterDb.transaction(async (tx) => {
+      await tx.locks.hardSignal(appId, lockKey)
+      acquired = true
+    })
+    expect(acquired).toBe(true)
+  } finally {
+    await holderDb.end()
+    await waiterDb.end()
+  }
+}

@@ -134,6 +134,11 @@ function buildTx(store: InMemoryStore): Tx {
         const a = store.accounts.get(accountId)
         if (a) store.accounts.set(accountId, { ...a, status, updatedAt: now() })
       },
+      async listByEmailHash(appId: string, emailNormHash: string): Promise<Account[]> {
+        return Array.from(store.accounts.values()).filter(
+          (a) => a.appId === appId && a.emailNormHash === emailNormHash,
+        )
+      },
     },
 
     signals: {
@@ -203,7 +208,7 @@ function buildTx(store: InMemoryStore): Tx {
 
     locks: {
       // In-memory: no actual locking needed (single-threaded JS)
-      async hardSignal(_valueHash: string): Promise<void> {},
+      async hardSignal(_appId: string, _signalKey: string): Promise<void> {},
     },
 
     clusters: {
@@ -294,6 +299,9 @@ function buildTx(store: InMemoryStore): Tx {
         const limit = options?.limit ?? results.length
         return results.slice(offset, offset + limit)
       },
+      async listMembers(clusterId: string): Promise<Account[]> {
+        return Array.from(store.accounts.values()).filter((a) => a.clusterId === clusterId)
+      },
       async split(clusterId: string, accountIds: string[], appId: string): Promise<Cluster> {
         const original = store.clusters.get(clusterId)
         if (!original) throw new Error(`Cluster ${clusterId} not found`)
@@ -354,6 +362,11 @@ function buildTx(store: InMemoryStore): Tx {
         const e = store.mergeLog.get(id)
         if (e) store.mergeLog.set(id, { ...e, recheckedAt: now() })
       },
+      async listByCluster(clusterId: string): Promise<MergeLogEntry[]> {
+        return Array.from(store.mergeLog.values())
+          .filter((e) => e.clusterA === clusterId || e.clusterB === clusterId)
+          .sort((a, b) => a.mergedAt.getTime() - b.mergedAt.getTime())
+      },
     },
 
     decisions: {
@@ -388,6 +401,36 @@ function buildTx(store: InMemoryStore): Tx {
       },
       async getById(id: string): Promise<Decision | null> {
         return store.decisions.get(id) ?? null
+      },
+      async list(params: {
+        appId: string
+        mode?: string
+        since: Date
+        until?: Date
+        limit?: number
+        cursor?: string
+      }): Promise<{ decisions: Decision[]; nextCursor: string | null }> {
+        const until = params.until ?? new Date()
+        let results = Array.from(store.decisions.values()).filter(
+          (d) =>
+            d.appId === params.appId &&
+            d.createdAt >= params.since &&
+            d.createdAt <= until &&
+            (params.mode == null || d.mode === params.mode),
+        )
+        // Sort by createdAt asc, then by id for stable cursor
+        results.sort(
+          (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
+        )
+        // Cursor-based pagination: cursor is the last seen id
+        if (params.cursor) {
+          const idx = results.findIndex((d) => d.id === params.cursor)
+          if (idx !== -1) results = results.slice(idx + 1)
+        }
+        const limit = params.limit ?? 50
+        const page = results.slice(0, limit)
+        const nextCursor = results.length > limit ? (page[page.length - 1]?.id ?? null) : null
+        return { decisions: page, nextCursor }
       },
     },
 
@@ -492,6 +535,22 @@ function buildTx(store: InMemoryStore): Tx {
           // Also freeze pending grants
           if (g.appId === appId && clusterAccountIds.has(g.accountId) && g.status === 'pending') {
             store.grants.set(id, { ...g, status: 'frozen', frozenAt: now() })
+            count++
+          }
+        }
+        return count
+      },
+      async unfreezeForCluster(clusterId: string): Promise<number> {
+        // Find accounts in this cluster
+        const memberIds = new Set(
+          Array.from(store.accounts.values())
+            .filter((a) => a.clusterId === clusterId)
+            .map((a) => a.id),
+        )
+        let count = 0
+        for (const [id, g] of store.grants) {
+          if (memberIds.has(g.accountId) && g.status === 'frozen') {
+            store.grants.set(id, { ...g, status: 'released', frozenAt: null, releasedAt: now() })
             count++
           }
         }

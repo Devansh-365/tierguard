@@ -126,3 +126,12 @@ export type {
 export { createHasher, hmacHash, hmacVerify, NodeCryptoHasher } from './utils/hmac.js'
 // Utilities
 export { ipv6Prefix64, normalizeEmail, normalizePhone, stableId } from './utils/normalize.js'
+export type {
+  RecordVerifiedSignalsParams,
+  RecordVerifiedSignalsResult,
+  VerifiedSignalInput,
+} from './utils/record-verified-signals.js'
+export {
+  _recordVerifiedSignalsTx,
+  recordVerifiedSignals,
+} from './utils/record-verified-signals.js'

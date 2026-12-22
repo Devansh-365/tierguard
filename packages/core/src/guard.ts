@@ -1,5 +1,4 @@
 import type {
-  AsyncJob,
   CreditPolicyEngine,
   DatabasePort,
   DecisionResponse,
@@ -12,6 +11,11 @@ import type { VerifyChallengeResult } from './challenge/tokens.js'
 import { issueChallenge, verifyChallenge } from './challenge/tokens.js'
 import type { SplitClusterResult } from './cluster/index.js'
 import { recheckMerges, splitCluster } from './cluster/index.js'
+import type {
+  RecordVerifiedSignalsParams,
+  RecordVerifiedSignalsResult,
+} from './evaluate/record-verified-signals.js'
+import { recordVerifiedSignals as _recordVerifiedSignals } from './evaluate/record-verified-signals.js'
 import { evaluateSinglePhase } from './evaluate/single-phase.js'
 import { runPhase2 as _runPhase2, evaluateTwoPhase } from './evaluate/two-phase.js'
 
@@ -52,6 +56,19 @@ export interface FreemiumGuardInstance {
    * Returns the number of merge log entries processed.
    */
   recheckMerges(minutesThreshold?: number): Promise<number>
+
+  /**
+   * Record verified hard signals (phone, card fingerprint, OAuth sub) after
+   * a user completes a verification step.
+   *
+   * Runs advisory-locked signal upsert, cluster union-find merge, and
+   * cluster-cap enforcement in a single transaction. Use this from adapters
+   * (OTP, Razorpay, Stripe, Better Auth) instead of calling tx.signals.upsert
+   * directly, so that late-arriving hard signals correctly link farms.
+   */
+  recordVerifiedSignals(
+    params: Omit<RecordVerifiedSignalsParams, 'clusterCap' | 'db'>,
+  ): Promise<RecordVerifiedSignalsResult>
 }
 
 export interface CreateFreemiumGuardOptions {
@@ -100,6 +117,16 @@ export function createFreemiumGuard(options: CreateFreemiumGuardOptions): Freemi
 
     async recheckMerges(minutesThreshold?: number): Promise<number> {
       return recheckMerges({ config, db, minutesThreshold })
+    },
+
+    async recordVerifiedSignals(
+      params: Omit<RecordVerifiedSignalsParams, 'clusterCap' | 'db'>,
+    ): Promise<RecordVerifiedSignalsResult> {
+      return _recordVerifiedSignals({
+        ...params,
+        clusterCap: config.scoring.clusterCap,
+        db,
+      })
     },
   }
 }

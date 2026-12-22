@@ -52,24 +52,53 @@ export async function runShadowReport(opts: ShadowReportOptions): Promise<Shadow
   const db = await openDb({ pglite: opts.pglite, databaseUrl: opts.databaseUrl, cwd: opts.cwd })
 
   try {
-    // We read decisions from the DatabasePort to build the report.
-    // Since TxDecisions only has getById/findByIdempotencyKey/insert,
-    // we simulate the report from what's available.
-    // A real implementation would add a TxDecisions.list() method.
-    // For now, we return a stub result to satisfy the interface.
+    const until = new Date()
+    const { decisions, nextCursor } = await db.transaction((tx) =>
+      tx.decisions.list({ appId, mode: 'shadow', since: sinceDate, until, limit: 200 }),
+    )
+
+    // Aggregate by tier and collect top reasons
+    const byTier: Record<string, number> = {
+      allow: 0,
+      allow_reduced: 0,
+      step_up: 0,
+      hold: 0,
+      deny: 0,
+    }
+    const reasonCounts = new Map<string, number>()
+    for (const d of decisions) {
+      byTier[d.decision] = (byTier[d.decision] ?? 0) + 1
+      for (const r of d.reasons) {
+        reasonCounts.set(r.code, (reasonCounts.get(r.code) ?? 0) + 1)
+      }
+    }
+    const topReasons = Array.from(reasonCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([reason, count]) => ({ reason, count }))
+
+    const rows: ShadowReportRow[] = decisions.map((d) => ({
+      accountId: d.accountId,
+      tier: d.decision,
+      score: d.finalScore,
+      reasons: d.reasons.map((r) => r.code).join(', '),
+      createdAt: d.createdAt instanceof Date ? d.createdAt.toISOString() : String(d.createdAt),
+    }))
+
     const result: ShadowReportResult = {
       since: sinceDate.toISOString(),
-      total: 0,
-      byTier: { allow: 0, allow_reduced: 0, step_up: 0, hold: 0, deny: 0 },
-      topReasons: [],
-      rows: [],
+      total: decisions.length,
+      byTier,
+      topReasons,
+      rows,
     }
 
     if (opts.json) {
-      console.log(JSON.stringify({ ok: true, data: result }))
+      console.log(JSON.stringify({ ok: true, data: result, nextCursor }))
     } else {
-      info(ctx, `Period: ${sinceDate.toISOString()} to now`)
+      info(ctx, `Period: ${sinceDate.toISOString()} to ${until.toISOString()}`)
       info(ctx, `Total shadow decisions: ${result.total}`)
+      if (nextCursor) info(ctx, `(result capped at 200; use --since to narrow the window)`)
       if (result.rows.length === 0) {
         info(ctx, 'No shadow decisions found in this window.')
         info(ctx, 'Tip: Make sure mode is set to "shadow" in freemium-guard.config.ts')
@@ -77,7 +106,7 @@ export async function runShadowReport(opts: ShadowReportOptions): Promise<Shadow
         table(
           ctx,
           result.rows.map((r) => ({
-            accountId: r.accountId.slice(0, 8) + '...',
+            accountId: `${r.accountId.slice(0, 8)}...`,
             tier: r.tier,
             score: String(r.score),
             reasons: r.reasons,

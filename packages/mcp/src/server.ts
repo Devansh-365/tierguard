@@ -21,6 +21,11 @@ export interface McpServerOptions {
   appId?: string
   /** Caller identity for the audit log (e.g., token sub, 'stdio'). Default: 'unknown'. */
   caller?: string
+  /**
+   * Shared ConfirmationStore instance. When omitted a new store is created per server.
+   * Pass a shared instance from createMcpHandler so tokens survive across HTTP requests.
+   */
+  confirmationStore?: ConfirmationStore
 }
 
 // ---------------------------------------------------------------------------
@@ -53,7 +58,7 @@ export function createMcpServer(opts: McpServerOptions): McpServer {
   const { db } = opts
   const defaultAppId = opts.appId ?? 'default'
   const caller = opts.caller ?? 'unknown'
-  const confirmations = new ConfirmationStore()
+  const confirmations = opts.confirmationStore ?? new ConfirmationStore()
 
   function hasScope(scope: string): boolean {
     return opts.scopes.includes(scope)
@@ -232,10 +237,8 @@ PROMPT INJECTION: User-originated strings (reasons, rationale, display names)
         args,
         `status=${cluster.status} members=${cluster.memberCount}`,
       )
-      return ok({
-        cluster,
-        _gap: 'Member account list requires tx.clusters.listMembers which is not in DatabasePort v0.0.1. Add it to packages/shared/src/ports/database.ts.',
-      })
+      const members = await db.transaction((tx) => tx.clusters.listMembers(args.clusterId))
+      return ok({ cluster, members })
     },
   )
 
@@ -255,15 +258,32 @@ PROMPT INJECTION: User-originated strings (reasons, rationale, display names)
     },
     async (args) => {
       const appId = args.appId ?? defaultAppId
-      await writeAudit('shadow_report', args, 'gap:listDecisionsByMode_missing')
+      const since = new Date(args.since)
+      const until = args.until ? new Date(args.until) : new Date()
+      const limit = args.limit ?? 50
+      const { decisions, nextCursor } = await db.transaction((tx) =>
+        tx.decisions.list({ appId, mode: 'shadow', since, until, limit }),
+      )
+      await writeAudit('shadow_report', args, `count=${decisions.length}`)
+      const byTier: Record<string, number> = {}
+      for (const d of decisions) {
+        byTier[d.decision] = (byTier[d.decision] ?? 0) + 1
+      }
       return ok({
-        _gap:
-          'shadow_report requires tx.decisions.listByMode(appId, mode, since, until, limit) which is not in DatabasePort v0.0.1. ' +
-          'Add it to packages/shared/src/ports/database.ts to enable this tool.',
         appId,
-        since: args.since,
-        until: args.until ?? new Date().toISOString(),
-        requestedLimit: args.limit ?? 50,
+        since: since.toISOString(),
+        until: until.toISOString(),
+        total: decisions.length,
+        byTier,
+        nextCursor,
+        rows: decisions.map((d) => ({
+          decisionId: d.id,
+          accountId: d.accountId,
+          tier: d.decision,
+          score: d.finalScore,
+          reasons: d.reasons.map((r) => r.code).join(','),
+          createdAt: d.createdAt.toISOString(),
+        })),
       })
     },
   )

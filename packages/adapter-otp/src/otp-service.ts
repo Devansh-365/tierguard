@@ -13,8 +13,8 @@
  */
 
 import { completeVerification } from '@freemium-guard/credit-policy'
-import type { DatabasePort, HashingPort, OtpProvider, OtpSendResult } from '@freemium-guard/shared'
-import { normalizePhone } from '@freemium-guard/shared'
+import type { DatabasePort, HashingPort, OtpProvider } from '@freemium-guard/shared'
+import { normalizePhone, recordVerifiedSignals } from '@freemium-guard/shared'
 import type { OtpRateLimiter } from './rate-limiter.js'
 import { InMemoryOtpRateLimiter } from './rate-limiter.js'
 
@@ -32,6 +32,12 @@ export interface OtpVerificationServiceOptions {
    * Custom rate limiter. Defaults to in-memory sliding window (3 sends/hour).
    */
   rateLimiter?: OtpRateLimiter
+  /**
+   * Cluster member cap forwarded from FreemiumGuardConfig.scoring.clusterCap.
+   * When a verified phone links two clusters above this cap the cluster is
+   * flagged and all grants are frozen. Default: 50.
+   */
+  clusterCap?: number
 }
 
 export interface SendOtpResult {
@@ -118,23 +124,24 @@ export class OtpVerificationService {
       }
     }
 
-    // Step 2: Store phone hard signal (hashed) and release grant
+    // Step 2: Store phone hard signal (hashed), merge clusters, enforce cap
     try {
       const phoneHash = this.opts.hasher.hash(normalizedPhone, this.opts.hasher.activeKeyVersion)
 
-      await this.opts.db.transaction(async (tx) => {
-        await tx.signals.upsert({
-          appId: this.opts.appId,
-          accountId,
-          signalType: 'phone',
-          valueHash: phoneHash,
-          valueMeta: null,
-          confidence: 0.85,
-          linkTier: 'hard',
-          source: 'builtin',
-          linkable: true,
-          hmacKeyVersion: this.opts.hasher.activeKeyVersion,
-        })
+      await recordVerifiedSignals({
+        appId: this.opts.appId,
+        accountId,
+        signals: [
+          {
+            signalType: 'phone',
+            valueHash: phoneHash,
+            confidence: 0.85,
+            hmacKeyVersion: this.opts.hasher.activeKeyVersion,
+            linkable: true,
+          },
+        ],
+        clusterCap: this.opts.clusterCap ?? 50,
+        db: this.opts.db,
       })
 
       const releaseResult = await completeVerification({ db: this.opts.db, grantId })

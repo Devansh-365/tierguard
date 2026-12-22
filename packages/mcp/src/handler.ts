@@ -1,5 +1,6 @@
 import type { DatabasePort } from '@freemium-guard/shared'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { ConfirmationStore } from './confirmation.js'
 import { createMcpServer } from './server.js'
 
 export interface McpHandlerOptions {
@@ -37,6 +38,10 @@ export interface McpHandlerOptions {
  *   app.all('/api/fg/mcp', (c) => handler(c.req.raw))
  */
 export function createMcpHandler(options: McpHandlerOptions): (req: Request) => Promise<Response> {
+  // Create one shared store so tokens issued in one HTTP request can be consumed
+  // in a subsequent request (e.g., propose on request 1, confirm on request 2).
+  const sharedConfirmationStore = new ConfirmationStore()
+
   return async (req: Request): Promise<Response> => {
     // Extract bearer token
     const authHeader = req.headers.get('authorization') ?? ''
@@ -53,12 +58,14 @@ export function createMcpHandler(options: McpHandlerOptions): (req: Request) => 
 
     const caller = rawToken ? `token:${rawToken.slice(0, 8)}` : 'anonymous'
 
-    // Create a fresh McpServer per request (stateless mode)
+    // Create a fresh McpServer per request (stateless mode).
+    // Pass the shared ConfirmationStore so tokens survive across requests.
     const mcpServer = createMcpServer({
       db: options.db,
       scopes,
       appId: options.appId,
       caller,
+      confirmationStore: sharedConfirmationStore,
     })
 
     const transport = new WebStandardStreamableHTTPServerTransport({

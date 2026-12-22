@@ -61,7 +61,7 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
   const { db } = options
 
   const configInput: FreemiumGuardConfigInput = {
-    hmacSecret: process.env['FG_HMAC_SECRET'] ?? randomBytes(32).toString('hex'),
+    hmacSecret: process.env.FG_HMAC_SECRET ?? randomBytes(32).toString('hex'),
     appId: 'default',
     mode: 'shadow',
     ...options.config,
@@ -79,6 +79,14 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
    */
   const pendingDecisions = new Map<string, DecisionResponse>()
 
+  /**
+   * Hash an OAuth provider sub (e.g. Google sub) for use as an oauth_sub signal.
+   * We prefix with provider to avoid cross-provider hash collisions.
+   */
+  function oauthSubHash(provider: string, sub: string): string {
+    return hasher.hash(`${provider}:${sub}`, hasher.activeKeyVersion)
+  }
+
   return {
     id: 'freemiumGuard',
 
@@ -92,8 +100,8 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
                   user: Record<string, unknown>,
                   context: { request?: Request; path?: string } | null,
                 ) {
-                  const externalId = user['id'] as string
-                  const email = (user['email'] as string | null | undefined) ?? null
+                  const externalId = user.id as string
+                  const email = (user.email as string | null | undefined) ?? null
                   const request = context?.request ?? null
 
                   const ipAddress = request != null ? extractIp(request) : null
@@ -152,6 +160,50 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
                   }
 
                   return { data: user }
+                },
+              },
+            },
+            account: {
+              create: {
+                /**
+                 * After Better Auth creates an OAuth account row (provider + providerAccountId),
+                 * record the provider sub as an oauth_sub hard signal so that the same Google/
+                 * GitHub account linking two sign-ups merges their clusters correctly.
+                 */
+                async after(account: Record<string, unknown>) {
+                  const provider = account.provider as string | undefined
+                  const providerAccountId = account.providerAccountId as string | undefined
+                  const userId = account.userId as string | undefined
+
+                  // Only process OAuth providers with a stable sub
+                  if (!provider || !providerAccountId || !userId) return
+                  if (provider === 'credential' || provider === 'email-otp') return
+
+                  const subHash = oauthSubHash(provider, providerAccountId)
+
+                  // If the user row already has a freemium-guard account, record the signal
+                  try {
+                    const fgAccount = await db.transaction((tx) =>
+                      tx.accounts.getByExternalId(config.appId, userId),
+                    )
+                    if (!fgAccount) return
+
+                    await fg.recordVerifiedSignals({
+                      appId: config.appId,
+                      accountId: fgAccount.id,
+                      signals: [
+                        {
+                          signalType: 'oauth_sub',
+                          valueHash: subHash,
+                          confidence: 0.95,
+                          hmacKeyVersion: hasher.activeKeyVersion,
+                          linkable: true,
+                        },
+                      ],
+                    })
+                  } catch {
+                    // Best-effort: do not fail account creation if signal recording fails
+                  }
                 },
               },
             },
@@ -234,7 +286,7 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
  */
 export function createBetterAuthAdapter(options: FreemiumGuardPluginOptions): AuthAdapterContract {
   const configInput: FreemiumGuardConfigInput = {
-    hmacSecret: process.env['FG_HMAC_SECRET'] ?? randomBytes(32).toString('hex'),
+    hmacSecret: process.env.FG_HMAC_SECRET ?? randomBytes(32).toString('hex'),
     appId: 'default',
     mode: 'shadow',
     ...options.config,

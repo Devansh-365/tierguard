@@ -133,6 +133,16 @@ describe('Authentication', () => {
     expect(status).toBe(403)
     expect(body.error.code).toBe('FORBIDDEN')
   })
+
+  it('returns 403 when a read key is used on POST /v1/record-spend', async () => {
+    const app = makeApp()
+    const { status, body } = await req(app, 'POST', '/v1/record-spend', {
+      headers: readHeaders(),
+      body: { externalId: 'user-123', benefitType: 'trial', amount: 1 },
+    })
+    expect(status).toBe(403)
+    expect(body.error.code).toBe('FORBIDDEN')
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -167,7 +177,7 @@ describe('Validation errors', () => {
   it('returns 422 when record-spend amount is zero', async () => {
     const app = makeApp()
     const { status } = await req(app, 'POST', '/v1/record-spend', {
-      headers: readHeaders(),
+      headers: writeHeaders(),
       body: {
         accountId: '00000000-0000-0000-0000-000000000001',
         benefitType: 'credits',
@@ -244,7 +254,7 @@ describe('evaluate -> guard -> record-spend flow', () => {
     const accountId = evalRes.body?.grant?.accountId as string | undefined
     if (accountId && evalRes.body?.tier === 'allow') {
       const spendRes = await req(app, 'POST', '/v1/record-spend', {
-        headers: readHeaders(),
+        headers: writeHeaders(),
         body: { appId: 'test', accountId, benefitType: 'credits', amount: 10 },
       })
       // ok=true means credits were deducted; ok=false means insufficient

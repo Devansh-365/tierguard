@@ -54,6 +54,107 @@ export function registerClustersRoutes(
     }
   })
 
+  // GET /v1/clusters/:id/members  (read key)
+  app.get('/v1/clusters/:id/members', readAuth, async (c) => {
+    const clusterId = c.req.param('id')
+    try {
+      const cluster = await db.transaction((tx) => tx.clusters.getById(clusterId))
+      if (!cluster) return notFoundError(c, 'Cluster')
+      const members = await db.transaction((tx) => tx.clusters.listMembers(clusterId))
+      return c.json({ clusterId, members })
+    } catch (err) {
+      return internalError(c, err)
+    }
+  })
+
+  // GET /v1/clusters/:id/signals  (read key): shared hard clues, hashes redacted
+  app.get('/v1/clusters/:id/signals', readAuth, async (c) => {
+    const clusterId = c.req.param('id')
+    try {
+      const cluster = await db.transaction((tx) => tx.clusters.getById(clusterId))
+      if (!cluster) return notFoundError(c, 'Cluster')
+
+      // Fetch signals for every member and aggregate by signalType + linkTier
+      const members = await db.transaction((tx) => tx.clusters.listMembers(clusterId))
+      const sigMap = new Map<
+        string,
+        { signalType: string; linkTier: string; accountCount: number; lastSeen: Date }
+      >()
+
+      for (const member of members) {
+        const sigs = await db.transaction((tx) => tx.signals.getByAccount(member.id))
+        for (const s of sigs) {
+          const key = `${s.signalType}::${s.linkTier}`
+          const existing = sigMap.get(key)
+          if (existing) {
+            existing.accountCount++
+            if (s.lastSeen > existing.lastSeen) existing.lastSeen = s.lastSeen
+          } else {
+            sigMap.set(key, {
+              signalType: s.signalType,
+              linkTier: s.linkTier,
+              accountCount: 1,
+              lastSeen: s.lastSeen,
+            })
+          }
+        }
+      }
+
+      const signals = Array.from(sigMap.values()).sort((a, b) => b.accountCount - a.accountCount)
+      return c.json({ clusterId, memberCount: members.length, signals })
+    } catch (err) {
+      return internalError(c, err)
+    }
+  })
+
+  // GET /v1/clusters/:id/merges  (read key): merge_log timeline
+  app.get('/v1/clusters/:id/merges', readAuth, async (c) => {
+    const clusterId = c.req.param('id')
+    try {
+      const cluster = await db.transaction((tx) => tx.clusters.getById(clusterId))
+      if (!cluster) return notFoundError(c, 'Cluster')
+      const merges = await db.transaction((tx) => tx.mergeLog.listByCluster(clusterId))
+      return c.json({ clusterId, merges })
+    } catch (err) {
+      return internalError(c, err)
+    }
+  })
+
+  // POST /v1/clusters/:id/approve  (write key required)
+  app.post('/v1/clusters/:id/approve', writeAuth, async (c) => {
+    const clusterId = c.req.param('id')
+    try {
+      const cluster = await db.transaction((tx) => tx.clusters.getById(clusterId))
+      if (!cluster) return notFoundError(c, 'Cluster')
+      await db.transaction(async (tx) => {
+        await tx.clusters.updateStatus(clusterId, 'approved')
+        // Unfreeze grants for accounts in this cluster
+        await tx.grants.unfreezeForCluster(clusterId)
+      })
+      return c.json({ approved: true, clusterId })
+    } catch (err) {
+      return internalError(c, err)
+    }
+  })
+
+  // POST /v1/clusters/:id/ban  (write key required)
+  app.post('/v1/clusters/:id/ban', writeAuth, async (c) => {
+    const clusterId = c.req.param('id')
+    try {
+      const cluster = await db.transaction((tx) => tx.clusters.getById(clusterId))
+      if (!cluster) return notFoundError(c, 'Cluster')
+      await db.transaction(async (tx) => {
+        await tx.clusters.updateStatus(clusterId, 'banned')
+        // Freeze all grants for this cluster
+        const appId = cluster.appId
+        await tx.grants.freezeForCluster(clusterId, appId)
+      })
+      return c.json({ banned: true, clusterId })
+    } catch (err) {
+      return internalError(c, err)
+    }
+  })
+
   // POST /v1/clusters/:id/split  (write key required)
   app.post('/v1/clusters/:id/split', writeAuth, async (c) => {
     const clusterId = c.req.param('id')

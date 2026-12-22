@@ -3,7 +3,16 @@ import type { DatabasePort, GuardResult } from '@freemium-guard/shared'
 export interface GuardParams {
   db: DatabasePort
   appId: string
-  accountId: string
+  /**
+   * Internal UUID of the account. Provide this OR externalId: if both are
+   * given, accountId takes precedence.
+   */
+  accountId?: string
+  /**
+   * The app's own user id (externalId). When supplied without accountId the
+   * guard resolves the internal UUID via accounts.getByExternalId first.
+   */
+  externalId?: string
   benefitType: string
   cost: number
 }
@@ -26,9 +35,20 @@ function todayString(): string {
  * grant when spend is permitted.
  */
 export async function guard(params: GuardParams): Promise<GuardResult> {
-  const { db, appId, accountId, benefitType, cost } = params
+  const { db, appId, benefitType, cost } = params
 
   return db.transaction(async (tx) => {
+    // Resolve accountId from externalId if needed
+    let accountId = params.accountId
+    if (!accountId) {
+      if (!params.externalId) {
+        return denied('NO_GRANT', FALLBACK_MODEL_TIER)
+      }
+      const acct = await tx.accounts.getByExternalId(appId, params.externalId)
+      if (!acct) return denied('NO_GRANT', FALLBACK_MODEL_TIER)
+      accountId = acct.id
+    }
+
     // 1. Cluster ban check
     const cluster = await tx.clusters.getForAccount(accountId)
     if (cluster?.status === 'banned') {

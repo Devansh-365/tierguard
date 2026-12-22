@@ -21,7 +21,7 @@
  *     Return the full migration SQL as a string for ORM users.
  */
 
-export { generateSql, migrate } from './migrate.js'
+export { createTestDatabase, dropTestDatabase, generateSql, migrate } from './migrate.js'
 export { createPGliteDatabase, PGliteDatabasePort } from './pglite-factory.js'
 export {
   createPostgresDatabase,

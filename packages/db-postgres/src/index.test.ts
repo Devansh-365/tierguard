@@ -121,10 +121,58 @@ describe('locks.hardSignal', () => {
     const db = createPGliteDatabase()
     await expect(
       db.transaction(async (tx) => {
-        await tx.locks.hardSignal('test-lock-value-hash')
+        await tx.locks.hardSignal('test-app', 'test-lock-signal-key')
         // Lock is released automatically when transaction ends
       }),
     ).resolves.toBeUndefined()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// PostgresDatabasePort statementTimeoutMs validation
+// ---------------------------------------------------------------------------
+
+describe('createPostgresDatabase statementTimeoutMs validation', () => {
+  it('accepts 0 (disable timeout)', () => {
+    expect(() =>
+      createPostgresDatabase('postgres://localhost/unused', { statementTimeoutMs: 0 }),
+    ).not.toThrow()
+  })
+
+  it('accepts 1 (minimum valid value)', () => {
+    expect(() =>
+      createPostgresDatabase('postgres://localhost/unused', { statementTimeoutMs: 1 }),
+    ).not.toThrow()
+  })
+
+  it('accepts 60000 (maximum valid value)', () => {
+    expect(() =>
+      createPostgresDatabase('postgres://localhost/unused', { statementTimeoutMs: 60000 }),
+    ).not.toThrow()
+  })
+
+  it('throws for negative values', () => {
+    expect(() =>
+      createPostgresDatabase('postgres://localhost/unused', { statementTimeoutMs: -1 }),
+    ).toThrow(RangeError)
+  })
+
+  it('throws for values above 60000', () => {
+    expect(() =>
+      createPostgresDatabase('postgres://localhost/unused', { statementTimeoutMs: 60001 }),
+    ).toThrow(RangeError)
+  })
+
+  it('throws for non-integer values', () => {
+    expect(() =>
+      createPostgresDatabase('postgres://localhost/unused', { statementTimeoutMs: 1.5 }),
+    ).toThrow(RangeError)
+  })
+
+  it('throws for Infinity', () => {
+    expect(() =>
+      createPostgresDatabase('postgres://localhost/unused', { statementTimeoutMs: Infinity }),
+    ).toThrow(RangeError)
   })
 })
 

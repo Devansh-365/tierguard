@@ -137,6 +137,14 @@ export function buildTx(runner: QueryRunner): Tx {
           [status, accountId],
         )
       },
+
+      async listByEmailHash(appId: string, emailNormHash: string): Promise<Account[]> {
+        const rows = await runner.query(
+          `SELECT * FROM ${S}.fg_accounts WHERE app_id = $1 AND email_norm_hash = $2`,
+          [appId, emailNormHash],
+        )
+        return rows.map(mapAccount)
+      },
     },
 
     // -------------------------------------------------------------------------
@@ -219,10 +227,13 @@ export function buildTx(runner: QueryRunner): Tx {
     // Advisory locks (transaction-scoped, pooler-safe)
     // -------------------------------------------------------------------------
     locks: {
-      async hardSignal(valueHash: string): Promise<void> {
-        // pg_advisory_xact_lock is automatically released at transaction end.
-        // hashtext() returns int4; cast to bigint fits in the lock slot.
-        await runner.query(`SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`, [valueHash])
+      async hardSignal(appId: string, signalKey: string): Promise<void> {
+        // Two-slot form: app-scoped lock prevents cross-app contention on shared databases.
+        // hashtext() returns int4; both slots fit the int4 form of pg_advisory_xact_lock.
+        await runner.query(`SELECT pg_advisory_xact_lock(hashtext($1)::int, hashtext($2)::int)`, [
+          appId,
+          signalKey,
+        ])
       },
     },
 
@@ -326,6 +337,14 @@ export function buildTx(runner: QueryRunner): Tx {
         return rows.map(mapCluster)
       },
 
+      async listMembers(clusterId: string): Promise<Account[]> {
+        const rows = await runner.query(
+          `SELECT * FROM ${S}.fg_accounts WHERE cluster_id = $1 ORDER BY created_at`,
+          [clusterId],
+        )
+        return rows.map(mapAccount)
+      },
+
       async split(clusterId: string, accountIds: string[], appId: string): Promise<Cluster> {
         // Create new cluster
         const newRows = await runner.query(
@@ -391,6 +410,16 @@ export function buildTx(runner: QueryRunner): Tx {
       async markRechecked(id: string): Promise<void> {
         await runner.query(`UPDATE ${S}.fg_merge_log SET rechecked_at = now() WHERE id = $1`, [id])
       },
+
+      async listByCluster(clusterId: string): Promise<MergeLogEntry[]> {
+        const rows = await runner.query(
+          `SELECT * FROM ${S}.fg_merge_log
+           WHERE cluster_a = $1 OR cluster_b = $1
+           ORDER BY merged_at ASC`,
+          [clusterId],
+        )
+        return rows.map(mapMergeLog)
+      },
     },
 
     // -------------------------------------------------------------------------
@@ -438,6 +467,51 @@ export function buildTx(runner: QueryRunner): Tx {
       async getById(id: string): Promise<Decision | null> {
         const rows = await runner.query(`SELECT * FROM ${S}.fg_decisions WHERE id = $1`, [id])
         return rows[0] ? mapDecision(rows[0]) : null
+      },
+
+      async list(params: {
+        appId: string
+        mode?: string
+        since: Date
+        until?: Date
+        limit?: number
+        cursor?: string
+      }): Promise<{ decisions: Decision[]; nextCursor: string | null }> {
+        const until = params.until ?? new Date()
+        const limit = params.limit ?? 50
+        const extraParams: unknown[] = [params.appId, params.since, until, limit + 1]
+
+        let modeClause = ''
+        if (params.mode) {
+          extraParams.push(params.mode)
+          modeClause = `AND mode = $${extraParams.length}`
+        }
+
+        let cursorClause = ''
+        if (params.cursor) {
+          extraParams.push(params.cursor)
+          cursorClause = `AND (created_at, id) > (
+            SELECT created_at, id FROM ${S}.fg_decisions WHERE id = $${extraParams.length}
+          )`
+        }
+
+        const rows = await runner.query(
+          `SELECT * FROM ${S}.fg_decisions
+           WHERE app_id = $1
+             AND created_at >= $2
+             AND created_at <= $3
+             ${modeClause}
+             ${cursorClause}
+           ORDER BY created_at ASC, id ASC
+           LIMIT $4`,
+          extraParams,
+        )
+
+        const all = rows.map(mapDecision)
+        const hasMore = all.length > limit
+        const page = hasMore ? all.slice(0, limit) : all
+        const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null
+        return { decisions: page, nextCursor }
       },
     },
 
@@ -551,6 +625,20 @@ export function buildTx(runner: QueryRunner): Tx {
              AND (g.status = 'pending' OR g.remaining > 0)
            RETURNING g.id`,
           [clusterId, appId],
+        )
+        return rows.length
+      },
+
+      async unfreezeForCluster(clusterId: string): Promise<number> {
+        const rows = await runner.query(
+          `UPDATE ${S}.fg_grants g
+           SET status = 'released', frozen_at = NULL, released_at = now()
+           FROM ${S}.fg_accounts a
+           WHERE g.account_id = a.id
+             AND a.cluster_id = $1
+             AND g.status = 'frozen'
+           RETURNING g.id`,
+          [clusterId],
         )
         return rows.length
       },

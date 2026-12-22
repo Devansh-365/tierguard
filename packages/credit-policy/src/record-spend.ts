@@ -3,7 +3,16 @@ import type { DatabasePort } from '@freemium-guard/shared'
 export interface RecordSpendParams {
   db: DatabasePort
   appId: string
-  accountId: string
+  /**
+   * Internal UUID of the account. Provide this OR externalId: if both are
+   * given, accountId takes precedence.
+   */
+  accountId?: string
+  /**
+   * The app's own user id. When supplied without accountId the function
+   * resolves the internal UUID via accounts.getByExternalId first.
+   */
+  externalId?: string
   benefitType: string
   amount: number
 }
@@ -32,9 +41,20 @@ export type RecordSpendResult = RecordSpendSuccess | RecordSpendFailure
  * Returns remaining and dailyRemaining on success, or a typed failure.
  */
 export async function recordSpend(params: RecordSpendParams): Promise<RecordSpendResult> {
-  const { db, appId, accountId, benefitType, amount } = params
+  const { db, appId, benefitType, amount } = params
 
   return db.transaction(async (tx) => {
+    // Resolve accountId from externalId if needed
+    let accountId = params.accountId
+    if (!accountId) {
+      if (!params.externalId) {
+        return { ok: false, reason: 'NO_GRANT' }
+      }
+      const acct = await tx.accounts.getByExternalId(appId, params.externalId)
+      if (!acct) return { ok: false, reason: 'NO_GRANT' }
+      accountId = acct.id
+    }
+
     const result = await tx.grants.atomicDecrement({
       appId,
       accountId,

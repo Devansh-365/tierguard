@@ -325,7 +325,7 @@ export async function evaluateSinglePhase(
         stableId(a.signalType, a.valueHash).localeCompare(stableId(b.signalType, b.valueHash)),
       )
       for (const sig of hardSorted) {
-        await tx.locks.hardSignal(stableId(appId, sig.signalType, sig.valueHash))
+        await tx.locks.hardSignal(appId, stableId(sig.signalType, sig.valueHash))
       }
 
       // Step 4: upsert all signals and collect co-sharing counts
@@ -521,34 +521,62 @@ export async function evaluateSinglePhase(
       }
       const decision = await tx.decisions.insert(decisionData)
 
-      // Step 9: insert grant if plan says to
+      // Step 9: insert grant if plan says to.
+      //
+      // Rule (plan 3.7 CR4): one signup grant per (appId, accountId, benefitType, grantPeriod).
+      // Re-evaluating an existing account must NOT mint additional free credits for the same
+      // benefit period. Promo stacking is only possible with an explicit grant key (future).
+      //
+      // Check whether a non-terminal grant already exists for this period BEFORE inserting.
+      // Terminal statuses that allow a fresh grant: clawed_back, consumed, expired.
       let grantSummary: GrantSummary | null = null
       if (grantPlan.status !== 'none' && grantPlan.amount > 0) {
-        const grantData: InsertGrantData = {
-          appId,
-          accountId: account.id,
-          benefitType: grantPlan.benefitType,
-          grantPeriod: grantPlan.grantPeriod ?? undefined,
-          amount: grantPlan.amount,
-          currency: config.creditPolicy.currency,
-          dailyCap: grantPlan.dailyCap ?? undefined,
-          modelTier: grantPlan.modelTier,
-          expiresAt: grantPlan.expiresAt ?? undefined,
-          decisionId: decision.id,
-          releaseAt: grantPlan.releaseAt ?? undefined,
-        }
-        const { grant, isNew } = await tx.grants.insert(grantData)
+        const allAccountGrants = await tx.grants.listForAccount(appId, account.id)
+        const existingForPeriod = allAccountGrants.find(
+          (g) =>
+            g.benefitType === grantPlan.benefitType &&
+            g.grantPeriod === (grantPlan.grantPeriod ?? null) &&
+            g.status !== 'clawed_back' &&
+            g.status !== 'consumed' &&
+            g.status !== 'expired',
+        )
 
-        if (grantPlan.status === 'released' && isNew) {
-          await tx.grants.setStatus(grant.id, 'released')
-        }
+        if (existingForPeriod) {
+          // Return existing grant summary; do not mint a second grant.
+          grantSummary = {
+            grantId: existingForPeriod.id,
+            amount: existingForPeriod.amount,
+            benefitType: existingForPeriod.benefitType,
+            status: existingForPeriod.status,
+            isNew: false,
+          }
+        } else {
+          const grantData: InsertGrantData = {
+            appId,
+            accountId: account.id,
+            benefitType: grantPlan.benefitType,
+            grantPeriod: grantPlan.grantPeriod ?? undefined,
+            amount: grantPlan.amount,
+            currency: config.creditPolicy.currency,
+            dailyCap: grantPlan.dailyCap ?? undefined,
+            modelTier: grantPlan.modelTier,
+            expiresAt: grantPlan.expiresAt ?? undefined,
+            decisionId: decision.id,
+            releaseAt: grantPlan.releaseAt ?? undefined,
+          }
+          const { grant, isNew } = await tx.grants.insert(grantData)
 
-        grantSummary = {
-          grantId: grant.id,
-          amount: grant.amount,
-          benefitType: grant.benefitType,
-          status: grantPlan.status === 'released' ? 'released' : grant.status,
-          isNew,
+          if (grantPlan.status === 'released' && isNew) {
+            await tx.grants.setStatus(grant.id, 'released')
+          }
+
+          grantSummary = {
+            grantId: grant.id,
+            amount: grant.amount,
+            benefitType: grant.benefitType,
+            status: grantPlan.status === 'released' ? 'released' : grant.status,
+            isNew,
+          }
         }
       }
 

@@ -2,7 +2,7 @@
  * createServer: factory for the freemium-guard Hono HTTP API.
  *
  * Returns a Hono app with all routes registered.
- * No HTTP server is started — the caller chooses the runtime
+ * No HTTP server is started: the caller chooses the runtime
  * (Node.js via @hono/node-server, Bun, Deno, or any WHATWG Fetch runtime).
  *
  * Usage:
@@ -50,7 +50,7 @@ export interface ServerOptions {
  *   POST /v1/evaluate              (read key)
  *   POST /v1/challenge             (read key)
  *   POST /v1/guard                 (read key)
- *   POST /v1/record-spend          (read key)
+ *   POST /v1/record-spend          (write key)
  *   GET  /v1/accounts/:id          (read key, PII redacted)
  *   GET  /v1/clusters              (read key)
  *   GET  /v1/clusters/:id          (read key)
@@ -79,12 +79,26 @@ export function createServer(options: ServerOptions): Hono {
   registerEvaluateRoute(app, fg, readAuth)
   registerChallengeRoute(app, fg, readAuth)
   registerGuardRoute(app, db, readAuth)
-  registerRecordSpendRoute(app, db, readAuth)
+  registerRecordSpendRoute(app, db, writeAuth)
   registerAccountsRoute(app, db, readAuth)
   registerClustersRoutes(app, db, fg, readAuth, writeAuth)
 
+  // GET /v1/config: read-only resolved config (secrets redacted)
+  app.get('/v1/config', readAuth, (c) => {
+    // Strip HMAC secret and key material before returning
+    const {
+      hmacSecret: _secret,
+      hmacKeys: _keys,
+      ...safeConfig
+    } = config as typeof config & {
+      hmacSecret?: unknown
+      hmacKeys?: unknown
+    }
+    return c.json(safeConfig)
+  })
+
   // Write routes
-  registerGrantsRoutes(app, db, writeAuth)
+  registerGrantsRoutes(app, db, readAuth, writeAuth)
   registerAppealsRoutes(app, db, writeAuth)
   registerSweepRoute(app, db, creditPolicy, fg, writeAuth)
 

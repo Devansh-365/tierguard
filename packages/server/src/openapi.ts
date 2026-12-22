@@ -297,14 +297,15 @@ export function generateOpenApiSpec(): Record<string, unknown> {
         post: {
           summary: 'Record actual spend with atomic decrement',
           description:
-            'Atomically deducts credits. Credits can never go negative. Call after a guarded action completes.',
+            'Atomically deducts credits. Credits can never go negative. Call after a guarded action completes. Requires write key.',
           operationId: 'recordSpend',
           tags: ['Credits'],
-          security: READ_SECURITY,
+          security: WRITE_SECURITY,
           requestBody: requestBody(RecordSpendBodySchema),
           responses: {
             '200': jsonResponse('RecordSpendResult', 'Spend result.'),
             '401': errorResponse('Missing or invalid API key.'),
+            '403': errorResponse('Read key used; write key required.'),
             '422': errorResponse('Validation error.'),
           },
         },
@@ -421,6 +422,164 @@ export function generateOpenApiSpec(): Record<string, unknown> {
             '401': errorResponse('Missing or invalid API key.'),
             '403': errorResponse('Write key required.'),
             '422': errorResponse('Validation error.'),
+          },
+        },
+      },
+
+      '/v1/clusters/{id}/members': {
+        get: {
+          summary: 'List cluster members',
+          description: 'Returns all accounts that belong to the cluster.',
+          operationId: 'listClusterMembers',
+          tags: ['Clusters'],
+          security: READ_SECURITY,
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Member list.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+            '401': errorResponse('Missing or invalid API key.'),
+            '404': errorResponse('Cluster not found.'),
+          },
+        },
+      },
+
+      '/v1/clusters/{id}/signals': {
+        get: {
+          summary: 'Cluster shared signal clues',
+          description:
+            'Returns aggregated signal types shared among cluster members (hashes redacted).',
+          operationId: 'listClusterSignals',
+          tags: ['Clusters'],
+          security: READ_SECURITY,
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Signal summary.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+            '401': errorResponse('Missing or invalid API key.'),
+            '404': errorResponse('Cluster not found.'),
+          },
+        },
+      },
+
+      '/v1/clusters/{id}/merges': {
+        get: {
+          summary: 'Cluster merge log timeline',
+          description: 'Returns all merge_log entries that involved this cluster.',
+          operationId: 'listClusterMerges',
+          tags: ['Clusters'],
+          security: READ_SECURITY,
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Merge timeline.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+            '401': errorResponse('Missing or invalid API key.'),
+            '404': errorResponse('Cluster not found.'),
+          },
+        },
+      },
+
+      '/v1/clusters/{id}/approve': {
+        post: {
+          summary: 'Approve a cluster',
+          description:
+            'Marks the cluster as reviewed/approved and unfreezes all its grants. Requires a write key.',
+          operationId: 'approveCluster',
+          tags: ['Clusters'],
+          security: WRITE_SECURITY,
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Cluster approved.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+            '401': errorResponse('Missing or invalid API key.'),
+            '403': errorResponse('Write key required.'),
+            '404': errorResponse('Cluster not found.'),
+          },
+        },
+      },
+
+      '/v1/clusters/{id}/ban': {
+        post: {
+          summary: 'Ban a cluster',
+          description:
+            'Marks the cluster as permanently banned and freezes all its grants. Requires a write key.',
+          operationId: 'banCluster',
+          tags: ['Clusters'],
+          security: WRITE_SECURITY,
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Cluster banned.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+            '401': errorResponse('Missing or invalid API key.'),
+            '403': errorResponse('Write key required.'),
+            '404': errorResponse('Cluster not found.'),
+          },
+        },
+      },
+
+      '/v1/grants': {
+        get: {
+          summary: 'List grants for an account',
+          description:
+            'Returns all grants for a given account. Accepts internal UUID or app external id.',
+          operationId: 'listGrants',
+          tags: ['Grants'],
+          security: READ_SECURITY,
+          parameters: [
+            {
+              name: 'accountId',
+              in: 'query',
+              required: true,
+              schema: { type: 'string' },
+              description: 'Internal UUID or app external user id.',
+            },
+            { name: 'appId', in: 'query', required: false, schema: { type: 'string' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Grant list.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+            '400': errorResponse('Missing accountId parameter.'),
+            '401': errorResponse('Missing or invalid API key.'),
+            '404': errorResponse('Account not found.'),
+          },
+        },
+      },
+
+      '/v1/config': {
+        get: {
+          summary: 'Get resolved config',
+          description:
+            'Returns the current resolved freemium-guard configuration (HMAC secret and keys are redacted).',
+          operationId: 'getConfig',
+          tags: ['System'],
+          security: READ_SECURITY,
+          responses: {
+            '200': {
+              description: 'Resolved config.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+            '401': errorResponse('Missing or invalid API key.'),
           },
         },
       },

@@ -162,6 +162,22 @@ describe('RazorpayCardCheckFlow', () => {
     expect(result.error).toBe('SIGNATURE_MISMATCH')
   })
 
+  it('verifyAndRelease rejects wrong signature of same length (timing-safe path)', async () => {
+    const { flow } = makeFlow()
+    // A correct Razorpay signature is a 64-char lowercase hex string (SHA-256).
+    // Submitting a different 64-char hex value must still be rejected.
+    const wrongButSameLength = '0'.repeat(64)
+    const result = await flow.verifyAndRelease({
+      orderId: 'order_test123',
+      paymentId: 'pay_test456',
+      signature: wrongButSameLength,
+      grantId: 'grant_1',
+      accountId: 'acct_1',
+    })
+    expect(result.verified).toBe(false)
+    expect(result.error).toBe('SIGNATURE_MISMATCH')
+  })
+
   it('verifyAndRelease with correct signature stores card signal (hashed) and releases grant', async () => {
     const orderId = 'order_test123'
     const paymentId = 'pay_test456'
