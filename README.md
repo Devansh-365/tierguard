@@ -135,6 +135,15 @@ Using something other than Better Auth? There is a quickstart for each:
 [Express and Fastify](https://tierguard.vercel.app/docs/quickstart/express) ·
 [any language over HTTP](https://tierguard.vercel.app/docs/quickstart/http-api)
 
+### Not on TypeScript? Run the HTTP API
+
+Python, Go, Rails and Laravel apps call tierguard over HTTP. One click deploys the server with its own Postgres:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Devansh-365/tierguard)
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/Devansh-365/tierguard/tree/main)
+
+Or on any machine with Docker: copy `.env.example` to `.env`, fill in the secrets and run `docker compose up -d`. Details in the [HTTP API guide](https://tierguard.vercel.app/docs/quickstart/http-api).
+
 ## Start in shadow mode
 
 You don't have to trust a fraud score on day one. In shadow mode tierguard scores and records every sign-up but changes nothing for your users. After a week, ask it what it would have done:

@@ -1,0 +1,33 @@
+# Render Blueprint: one click creates the tierguard HTTP server and a Postgres database.
+# Deploy button: https://render.com/deploy?repo=https://github.com/Devansh-365/tierguard
+# The three secrets are generated for you. Copy the two API keys from the service's
+# Environment tab when it is live.
+
+services:
+  - type: web
+    name: tierguard-server
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /v1/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tierguard-db
+          property: connectionString
+      - key: TIERGUARD_HMAC_SECRET
+        generateValue: true
+      - key: TIERGUARD_READ_KEY
+        generateValue: true
+      - key: TIERGUARD_WRITE_KEY
+        generateValue: true
+      - key: TIERGUARD_MODE
+        value: shadow
+      - key: TIERGUARD_APP_ID
+        value: default
+
+databases:
+  - name: tierguard-db
+    databaseName: tierguard
+    user: tierguard
+    plan: basic-256mb

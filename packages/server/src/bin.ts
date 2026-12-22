@@ -5,7 +5,10 @@
  *   DATABASE_URL          (required) Postgres connection string.
  *   TIERGUARD_HMAC_SECRET (required) HMAC secret for PII hashing. Generate with:
  *                                    openssl rand -hex 32
- *   TIERGUARD_API_KEYS    (required) JSON: {"read":["key1"],"write":["key2"]}
+ *   TIERGUARD_API_KEYS    JSON: {"read":["key1"],"write":["key2"]}
+ *   TIERGUARD_READ_KEY    One read key. Use with TIERGUARD_WRITE_KEY instead of
+ *   TIERGUARD_WRITE_KEY   TIERGUARD_API_KEYS (one-click deploys generate these two).
+ *                         Set TIERGUARD_API_KEYS, or both single keys, or all three.
  *   TIERGUARD_APP_ID      (optional) App identifier. Default: 'default'
  *   TIERGUARD_MODE        (optional) 'shadow' | 'enforce'. Default: 'shadow'
  *   PORT                  (optional) HTTP port. Default: 3000
@@ -20,6 +23,7 @@ import { serve } from '@hono/node-server'
 import { createCreditPolicy } from '@tierguard/credit-policy'
 import { createPostgresDatabase, migrate } from '@tierguard/db-postgres'
 import { resolveConfig } from '@tierguard/shared'
+import { resolveApiKeys } from './env.js'
 import { createServer } from './server.js'
 
 function requireEnv(key: string): string {
@@ -31,35 +35,14 @@ function requireEnv(key: string): string {
   return val
 }
 
-function parseApiKeys(raw: string): { read: string[]; write: string[] } {
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      'read' in parsed &&
-      'write' in parsed &&
-      Array.isArray((parsed as Record<string, unknown>)['read']) &&
-      Array.isArray((parsed as Record<string, unknown>)['write'])
-    ) {
-      return parsed as { read: string[]; write: string[] }
-    }
-  } catch {
-    // fall through to error
-  }
-  console.error('Error: TIERGUARD_API_KEYS must be JSON: {"read":["key1"],"write":["key2"]}')
-  process.exit(1)
-}
-
 async function main(): Promise<void> {
   const databaseUrl = requireEnv('DATABASE_URL')
   const hmacSecret = requireEnv('TIERGUARD_HMAC_SECRET')
-  const apiKeysRaw = requireEnv('TIERGUARD_API_KEYS')
   const appId = process.env['TIERGUARD_APP_ID'] ?? 'default'
   const mode = (process.env['TIERGUARD_MODE'] ?? 'shadow') as 'shadow' | 'enforce'
   const port = parseInt(process.env['PORT'] ?? '3000', 10)
 
-  const apiKeys = parseApiKeys(apiKeysRaw)
+  const apiKeys = resolveApiKeys(process.env)
 
   // Run migrations before starting
   try {

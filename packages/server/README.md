@@ -39,7 +39,8 @@ Comparison is constant-time (`timingSafeEqual`) to prevent timing attacks.
 ```bash
 DATABASE_URL=postgres://user:pass@localhost:5432/mydb \
 TIERGUARD_HMAC_SECRET=$(openssl rand -hex 32) \
-TIERGUARD_API_KEYS='{"read":["rk_my_read_key"],"write":["wk_my_write_key"]}' \
+TIERGUARD_READ_KEY=rk_my_read_key_at_least_16_chars \
+TIERGUARD_WRITE_KEY=wk_my_write_key_at_least_16_chars \
   npx @tierguard/server
 ```
 
@@ -49,7 +50,9 @@ Environment variables:
 |----------|----------|---------|-------------|
 | `DATABASE_URL` | yes | - | Postgres connection string |
 | `TIERGUARD_HMAC_SECRET` | yes | - | HMAC secret for PII hashing. Run `openssl rand -hex 32` to generate |
-| `TIERGUARD_API_KEYS` | yes | - | JSON: `{"read":["key1"],"write":["key2"]}` |
+| `TIERGUARD_READ_KEY` | one key form | - | A read-only bearer key, 16+ characters |
+| `TIERGUARD_WRITE_KEY` | one key form | - | A read and write bearer key, 16+ characters |
+| `TIERGUARD_API_KEYS` | one key form | - | JSON with several keys: `{"read":["key1"],"write":["key2"]}`. Merged with the single keys if both are set. |
 | `TIERGUARD_APP_ID` | no | `default` | App identifier |
 | `TIERGUARD_MODE` | no | `shadow` | `shadow` or `enforce` |
 | `PORT` | no | `3000` | HTTP port |

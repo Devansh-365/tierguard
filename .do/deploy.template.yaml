@@ -1,0 +1,41 @@
+# "Deploy to DigitalOcean" button template (App Platform).
+# Button: https://cloud.digitalocean.com/apps/new?repo=https://github.com/Devansh-365/tierguard/tree/main
+# App Platform asks for the three secrets during setup. Generate each with
+# `openssl rand -hex 32`.
+
+spec:
+  name: tierguard
+  services:
+    - name: server
+      dockerfile_path: Dockerfile
+      git:
+        repo_clone_url: https://github.com/Devansh-365/tierguard.git
+        branch: main
+      http_port: 3000
+      instance_count: 1
+      instance_size_slug: apps-s-1vcpu-0.5gb
+      health_check:
+        http_path: /v1/health
+      envs:
+        - key: DATABASE_URL
+          scope: RUN_TIME
+          value: ${db.DATABASE_URL}
+        - key: TIERGUARD_HMAC_SECRET
+          scope: RUN_TIME
+          type: SECRET
+          value: ""
+        - key: TIERGUARD_READ_KEY
+          scope: RUN_TIME
+          type: SECRET
+          value: ""
+        - key: TIERGUARD_WRITE_KEY
+          scope: RUN_TIME
+          type: SECRET
+          value: ""
+        - key: TIERGUARD_MODE
+          scope: RUN_TIME
+          value: shadow
+  databases:
+    - name: db
+      engine: PG
+      production: false

@@ -1,0 +1,41 @@
+# Self-host the tierguard HTTP server with its own Postgres on any machine with Docker.
+#
+#   cp .env.example .env   # then fill in the secrets
+#   docker compose up -d
+#
+# The API listens on http://localhost:3000. Check it with GET /v1/health.
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tierguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: tierguard
+    volumes:
+      - tierguard-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tierguard -d tierguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://tierguard:${POSTGRES_PASSWORD}@db:5432/tierguard
+      TIERGUARD_HMAC_SECRET: ${TIERGUARD_HMAC_SECRET:?set TIERGUARD_HMAC_SECRET in .env}
+      TIERGUARD_READ_KEY: ${TIERGUARD_READ_KEY:?set TIERGUARD_READ_KEY in .env}
+      TIERGUARD_WRITE_KEY: ${TIERGUARD_WRITE_KEY:?set TIERGUARD_WRITE_KEY in .env}
+      TIERGUARD_APP_ID: ${TIERGUARD_APP_ID:-default}
+      TIERGUARD_MODE: ${TIERGUARD_MODE:-shadow}
+
+volumes:
+  tierguard-db:

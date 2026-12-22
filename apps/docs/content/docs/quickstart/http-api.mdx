@@ -6,12 +6,48 @@ description: Use the tierguard HTTP server from Python, Go, Rails, Laravel, or a
 The optional `@tierguard/server` package exposes a Hono HTTP API with an OpenAPI 3.1 spec.
 Run it as a sidecar next to your app server.
 
-## Start the server
+## Deploy in one click
+
+Each button creates the server and a Postgres database for it. Migrations run on the first start.
+
+<div className="tg-deploy">
+  <a href="https://render.com/deploy?repo=https://github.com/Devansh-365/tierguard">
+    <img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" />
+  </a>
+  <a href="https://cloud.digitalocean.com/apps/new?repo=https://github.com/Devansh-365/tierguard/tree/main">
+    <img src="https://www.deploytodo.com/do-btn-blue.svg" alt="Deploy to DigitalOcean" />
+  </a>
+</div>
+
+| Platform | What you get | Secrets |
+| --- | --- | --- |
+| Render | Web service and Postgres, from `render.yaml` | Generated for you. Copy the two API keys from the service's Environment tab. |
+| DigitalOcean | App Platform service and a dev database, from `.do/deploy.template.yaml` | You paste them during setup. Generate each with `openssl rand -hex 32`. |
+
+Change the plans in the platform's dashboard before you go live. The Render blueprint starts on the Starter web plan and the smallest paid Postgres, so the server never sleeps during a sign-up.
+
+### On your own server with Docker
+
+```bash
+git clone https://github.com/Devansh-365/tierguard
+cd tierguard
+cp .env.example .env   # fill in the secrets
+docker compose up -d
+```
+
+This runs the server and its own Postgres. The API listens on port 3000.
+
+### API keys
+
+The server takes two bearer keys, `TIERGUARD_READ_KEY` and `TIERGUARD_WRITE_KEY`. The read key can only look things up. Use the write key from your backend for evaluate and spend calls. If you need several keys, set `TIERGUARD_API_KEYS` to `{"read":["..."],"write":["..."]}` instead, or as well.
+
+## Start the server with npx
 
 ```bash
 DATABASE_URL=postgres://... \
 TIERGUARD_HMAC_SECRET=... \
-TIERGUARD_API_KEYS='{"read":["rk_your_read_key"],"write":["wk_your_write_key"]}' \
+TIERGUARD_READ_KEY=rk_your_read_key_at_least_16_chars \
+TIERGUARD_WRITE_KEY=wk_your_write_key_at_least_16_chars \
 npx tierguard-server
 ```
 
