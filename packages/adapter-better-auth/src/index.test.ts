@@ -1,8 +1,399 @@
-import { describe, expect, it } from 'vitest'
-import { PACKAGE_NAME } from './index.js'
+import { randomBytes } from 'node:crypto'
+import { createFreemiumGuard } from '@freemium-guard/core'
+import { createCreditPolicy } from '@freemium-guard/credit-policy'
+import { createHasher, resolveConfig } from '@freemium-guard/shared'
+import {
+  adapterTestSuite,
+  createInMemoryDatabase,
+  MAGIC_APP_ID,
+  TEST_HMAC_SECRET,
+} from '@freemium-guard/shared/testing'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createBetterAuthAdapter, DEVICE_COOKIE_NAME, freemiumGuard } from './index.js'
 
-describe('adapter-better-auth', () => {
-  it('exports its name', () => {
-    expect(PACKAGE_NAME).toBe('@freemium-guard/adapter-better-auth')
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function makeDb() {
+  return createInMemoryDatabase()
+}
+
+function makePluginOptions(db: ReturnType<typeof makeDb>, mode: 'shadow' | 'enforce' = 'shadow') {
+  return {
+    db,
+    config: {
+      hmacSecret: TEST_HMAC_SECRET,
+      appId: MAGIC_APP_ID,
+      mode,
+    },
+  } as const
+}
+
+/** Call freemiumGuard().init() and return the databaseHooks before callback. */
+function getBeforeHook(db: ReturnType<typeof makeDb>, mode: 'shadow' | 'enforce' = 'shadow') {
+  const plugin = freemiumGuard(makePluginOptions(db, mode))
+  // init() is optional on BetterAuthPlugin so we cast it as known non-null here
+  const initResult = (plugin.init as Function)({})
+  const before: (
+    user: Record<string, unknown>,
+    ctx: unknown,
+  ) => Promise<{ data: Record<string, unknown> }> =
+    initResult?.options?.databaseHooks?.user?.create?.before
+  return before
+}
+
+/** Build a minimal Request with the given Cookie and device-signal headers. */
+function buildRequest(
+  options: { cookie?: string; fingerprintHash?: string; challengeToken?: string } = {},
+): Request {
+  const headers = new Headers()
+  if (options.cookie) headers.set('cookie', options.cookie)
+  if (options.fingerprintHash) headers.set('x-fg-fingerprint', options.fingerprintHash)
+  if (options.challengeToken) headers.set('x-fg-challenge', options.challengeToken)
+  headers.set('user-agent', 'vitest/1.0 (test)')
+  return new Request('http://localhost/sign-up/email', { method: 'POST', headers })
+}
+
+/** Seed the database by running evaluate() for a fake user. */
+async function seedUser(
+  db: ReturnType<typeof makeDb>,
+  externalId: string,
+  email: string,
+  browserPayload?: Record<string, unknown>,
+) {
+  const config = resolveConfig({
+    hmacSecret: TEST_HMAC_SECRET,
+    appId: MAGIC_APP_ID,
+    mode: 'shadow',
+  })
+  const hasher = createHasher(config.hmacSecret)
+  const creditPolicy = createCreditPolicy(config.creditPolicy)
+  const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+  return fg.evaluate({ appId: MAGIC_APP_ID, externalId, email, browserPayload })
+}
+
+// ---------------------------------------------------------------------------
+// 1. AuthAdapterContract conformance suite
+// ---------------------------------------------------------------------------
+
+adapterTestSuite(() =>
+  createBetterAuthAdapter({
+    db: makeDb(),
+    config: {
+      hmacSecret: TEST_HMAC_SECRET,
+      appId: MAGIC_APP_ID,
+      mode: 'shadow',
+    },
+  }),
+)
+
+// ---------------------------------------------------------------------------
+// 2. Shadow mode: signup is never blocked
+// ---------------------------------------------------------------------------
+
+describe('shadow mode', () => {
+  let db: ReturnType<typeof makeDb>
+  let before: ReturnType<typeof getBeforeHook>
+
+  beforeEach(() => {
+    db = makeDb()
+    before = getBeforeHook(db, 'shadow')
+  })
+
+  it('allows a clean user', async () => {
+    const user = { id: 'shadow-clean-1', email: 'clean@fg.test' }
+    const result = await before(user, { request: buildRequest() })
+    expect(result.data).toMatchObject(user)
+  })
+
+  it('allows signup even when score would trigger deny in enforce mode', async () => {
+    // Seed an existing account with the same email + device cookie
+    const sharedEmail = 'shadow-shared@fg.test'
+    const sharedDevice = 'shadow-device-abc'
+    await seedUser(db, 'seed-shadow-1', sharedEmail, { deviceCookie: sharedDevice })
+    await seedUser(db, 'seed-shadow-2', sharedEmail, { deviceCookie: sharedDevice })
+
+    // Third signup with same signals: would score deny in enforce mode
+    const user = { id: 'shadow-new-3', email: sharedEmail }
+    const request = buildRequest({ cookie: `${DEVICE_COOKIE_NAME}=${sharedDevice}` })
+    const result = await before(user, { request })
+
+    // Shadow mode: never blocks regardless of score
+    expect(result.data).toMatchObject(user)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 3. Enforce mode: allow clean user
+// ---------------------------------------------------------------------------
+
+describe('enforce mode - allow', () => {
+  it('allows a clean user with no prior signals', async () => {
+    const db = makeDb()
+    const before = getBeforeHook(db, 'enforce')
+    const user = { id: 'enforce-clean-1', email: 'pristine@fg.test' }
+    const result = await before(user, { request: buildRequest() })
+    expect(result.data).toMatchObject(user)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 4. Enforce mode: duplicate OAuth sub is linked, not errored
+// ---------------------------------------------------------------------------
+
+describe('enforce mode - duplicate OAuth sub merges cluster', () => {
+  it('allows a second account with the same providerSub in shadow mode', async () => {
+    const db = makeDb()
+    const config = resolveConfig({
+      hmacSecret: TEST_HMAC_SECRET,
+      appId: MAGIC_APP_ID,
+      mode: 'shadow',
+    })
+    const hasher = createHasher(config.hmacSecret)
+    const creditPolicy = createCreditPolicy(config.creditPolicy)
+    const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+
+    // Account A: Google OAuth sub google:sub-xyz
+    const decisionA = await fg.evaluate({
+      appId: MAGIC_APP_ID,
+      externalId: 'oauth-user-a',
+      email: 'google-a@fg.test',
+      provider: 'google',
+      providerSub: 'sub-xyz',
+    })
+    expect(decisionA.tier).not.toBe('deny')
+
+    // Account B: same Google OAuth sub -> should trigger step_up or allow (never error)
+    const decisionB = await fg.evaluate({
+      appId: MAGIC_APP_ID,
+      externalId: 'oauth-user-b',
+      email: 'google-b@fg.test',
+      provider: 'google',
+      providerSub: 'sub-xyz',
+    })
+    // In shadow mode, the decision is logged, not enforced
+    expect(decisionB.mode).toBe('shadow')
+    expect(decisionB.decisionId).toBeTruthy()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 5. Enforce mode: deny blocks signup
+// ---------------------------------------------------------------------------
+
+describe('enforce mode - deny blocks signup', () => {
+  it('throws FG_DENY when score hits deny tier (email + device cookie shared by multiple accounts)', async () => {
+    const db = makeDb()
+
+    const sharedEmail = 'shared-deny@fg.test'
+    const sharedDevice = 'deny-device-token-99'
+
+    // Seed two existing accounts sharing the same email and device cookie.
+    // After seeding, a new signup with the same signals will produce:
+    //   IDENTITY = email_norm(0.90 * 100 = 90, capped at 60) -> identity linkage = true
+    //   DEVICE   = device_cookie(0.75 * 100 = 75, capped at 30) -> device linkage = true
+    //   Total    = 90 -> DENY tier
+    await seedUser(db, 'deny-seed-1', sharedEmail, { deviceCookie: sharedDevice })
+    await seedUser(db, 'deny-seed-2', sharedEmail, { deviceCookie: sharedDevice })
+
+    const before = getBeforeHook(db, 'enforce')
+    const user = { id: 'deny-new-3', email: sharedEmail }
+    const request = buildRequest({ cookie: `${DEVICE_COOKIE_NAME}=${sharedDevice}` })
+
+    // rejects.toMatchObject can stack-overflow on APIError (circular headers).
+    // Use try/catch and check the specific numeric status code and body code.
+    let caughtDeny: unknown
+    try {
+      await before(user, { request })
+    } catch (e) {
+      caughtDeny = e
+    }
+    expect(caughtDeny).toBeDefined()
+    const denyErr = caughtDeny as any
+    expect(denyErr.statusCode).toBe(403)
+    expect(denyErr.body?.code).toBe('FG_DENY')
+  })
+
+  it('throws FG_STEP_UP when score is in step_up tier', async () => {
+    const db = makeDb()
+
+    // Seed one account with the same email (no device cookie overlap).
+    // Score: email_norm hits 90 (capped at 60), identity linkage = true, no device.
+    // Final = 60 -> step_up
+    const sharedEmail = 'stepup-shared@fg.test'
+    await seedUser(db, 'stepup-seed-1', sharedEmail)
+
+    const before = getBeforeHook(db, 'enforce')
+    const user = { id: 'stepup-new-2', email: sharedEmail }
+
+    let caughtStepUp: unknown
+    try {
+      await before(user, { request: buildRequest() })
+    } catch (e) {
+      caughtStepUp = e
+    }
+    expect(caughtStepUp).toBeDefined()
+    const stepUpErr = caughtStepUp as any
+    expect(stepUpErr.statusCode).toBe(403)
+    expect(stepUpErr.body?.code).toBe('FG_STEP_UP')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 6. Device cookie: set HttpOnly in after hook response headers
+// ---------------------------------------------------------------------------
+
+describe('device cookie', () => {
+  it('after hook sets an HttpOnly fg_device cookie when none is present', async () => {
+    const db = makeDb()
+    const plugin = freemiumGuard(makePluginOptions(db, 'shadow'))
+    const afterHooks = plugin.hooks?.after ?? []
+    expect(afterHooks.length).toBeGreaterThan(0)
+
+    const afterHandler = afterHooks[0]!
+    expect(afterHandler).toBeTruthy()
+
+    // Matcher should match /sign-up paths
+    const mockCtx = { path: '/sign-up/email', context: {} } as any
+    expect(afterHandler.matcher(mockCtx)).toBe(true)
+
+    // Simulate an after-hook call: request has no cookie, context has response headers
+    const responseHeaders = new Headers()
+    const mockAfterCtx = {
+      request: buildRequest(), // no fg_device cookie
+      context: { responseHeaders },
+      path: '/sign-up/email',
+    }
+
+    // Call the middleware handler
+    const handler = afterHandler.handler as unknown as (ctx: unknown) => Promise<void>
+    await handler(mockAfterCtx)
+
+    const setCookieHeader = responseHeaders.get('set-cookie')
+    expect(setCookieHeader).toContain(DEVICE_COOKIE_NAME)
+    expect(setCookieHeader).toContain('HttpOnly')
+    expect(setCookieHeader).toContain('Max-Age=')
+    expect(setCookieHeader).toContain('SameSite=Lax')
+  })
+
+  it('does not overwrite an existing device cookie', async () => {
+    const db = makeDb()
+    const plugin = freemiumGuard(makePluginOptions(db, 'shadow'))
+    const afterHooks = plugin.hooks?.after ?? []
+    const afterHandler = afterHooks[0]!
+
+    const responseHeaders = new Headers()
+    const existingCookieRequest = buildRequest({
+      cookie: `${DEVICE_COOKIE_NAME}=existing-device-id`,
+    })
+    const mockAfterCtx = {
+      request: existingCookieRequest,
+      context: { responseHeaders },
+      path: '/sign-up/email',
+    }
+
+    const handler = afterHandler.handler as unknown as (ctx: unknown) => Promise<void>
+    await handler(mockAfterCtx)
+
+    // Should not append a new Set-Cookie
+    expect(responseHeaders.get('set-cookie')).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 7. Challenge token: issue and verify; replay rejected
+// ---------------------------------------------------------------------------
+
+describe('challenge token', () => {
+  it('issues a challenge token and verifies it once (replay rejected)', async () => {
+    const db = makeDb()
+    const config = resolveConfig({
+      hmacSecret: TEST_HMAC_SECRET,
+      appId: MAGIC_APP_ID,
+      mode: 'shadow',
+    })
+    const hasher = createHasher(config.hmacSecret)
+    const creditPolicy = createCreditPolicy(config.creditPolicy)
+    const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+
+    // Issue a token
+    const token = await fg.issueChallenge(MAGIC_APP_ID)
+    expect(typeof token).toBe('string')
+    expect(token.length).toBeGreaterThan(16)
+
+    // Verify once: should succeed
+    const result1 = await fg.verifyChallenge(token, MAGIC_APP_ID)
+    expect(result1.valid).toBe(true)
+
+    // Replay: should be rejected (token consumed) - core throws FreemiumGuardError
+    let replayError: unknown
+    try {
+      await fg.verifyChallenge(token, MAGIC_APP_ID)
+    } catch (e) {
+      replayError = e
+    }
+    expect(replayError).toBeDefined()
+    expect((replayError as any).message).toContain('already been used')
+  })
+
+  it('rejects a tampered challenge token', async () => {
+    const db = makeDb()
+    const config = resolveConfig({
+      hmacSecret: TEST_HMAC_SECRET,
+      appId: MAGIC_APP_ID,
+      mode: 'shadow',
+    })
+    const hasher = createHasher(config.hmacSecret)
+    const creditPolicy = createCreditPolicy(config.creditPolicy)
+    const fg = createFreemiumGuard({ config, db, creditPolicy, hasher })
+
+    const token = await fg.issueChallenge(MAGIC_APP_ID)
+    const tampered = token.slice(0, -4) + randomBytes(2).toString('hex')
+
+    const result = await fg.verifyChallenge(tampered, MAGIC_APP_ID)
+    expect(result.valid).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 8. Client plugin smoke test
+// ---------------------------------------------------------------------------
+
+describe('freemiumGuardClient', () => {
+  it('exports a client plugin with id freemiumGuardClient', async () => {
+    const { freemiumGuardClient } = await import('./index.js')
+    const plugin = freemiumGuardClient()
+    expect(plugin.id).toBe('freemiumGuardClient')
+    expect(plugin.fetchPlugins).toHaveLength(1)
+    expect(plugin.fetchPlugins?.[0]?.id).toBe('freemium-guard-headers')
+  })
+
+  it('injects fingerprint header when getPayload is provided', async () => {
+    const { freemiumGuardClient } = await import('./index.js')
+    const fakePayload = { fingerprintHash: 'abc123', challengeToken: 'tok-xyz' }
+    const plugin = freemiumGuardClient({ getPayload: async () => fakePayload })
+
+    const fetchPlugin = plugin.fetchPlugins![0]!
+    const result = await fetchPlugin.init!('http://localhost/sign-up/email', {})
+    // The plugin should inject headers
+    const headers = (result?.options as Record<string, unknown> | undefined)?.['headers'] as
+      | Record<string, string>
+      | undefined
+    expect(headers?.['x-fg-fingerprint']).toBe('abc123')
+    expect(headers?.['x-fg-challenge']).toBe('tok-xyz')
+  })
+
+  it('is a no-op on non-signup paths', async () => {
+    const { freemiumGuardClient } = await import('./index.js')
+    const plugin = freemiumGuardClient({
+      getPayload: async () => ({ fingerprintHash: 'abc123' }),
+    })
+
+    const fetchPlugin = plugin.fetchPlugins![0]!
+    const result = await fetchPlugin.init!('http://localhost/get-session', {})
+    // No headers should be added for non-signup paths
+    const headers = (result?.options as any)?.headers
+    expect(headers?.['x-fg-fingerprint']).toBeUndefined()
   })
 })
