@@ -14,7 +14,8 @@
       "!**/.changeset",
       "!**/*.d.ts",
       "!docs",
-      "!**/*.md"
+      "!**/*.md",
+      "!**/openapi.json"
     ]
   },
   "linter": {
