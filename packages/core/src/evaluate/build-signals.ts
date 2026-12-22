@@ -57,8 +57,10 @@ export function buildBuiltinSignals(input: EvaluateInput): RawSignalInput[] {
     if (typeof p['deviceCookie'] === 'string' && p['deviceCookie']) {
       signals.push(catalogueEntry('device_cookie', p['deviceCookie']))
     }
-    if (typeof p['fingerprint'] === 'string' && p['fingerprint']) {
-      signals.push(catalogueEntry('fingerprint', p['fingerprint']))
+    // The browser SDK and the auth adapters send `fingerprintHash`; older callers send `fingerprint`.
+    const fingerprint = p['fingerprintHash'] ?? p['fingerprint']
+    if (typeof fingerprint === 'string' && fingerprint) {
+      signals.push(catalogueEntry('fingerprint', fingerprint))
     }
   }
 

@@ -35,6 +35,7 @@ import {
   SCORING_MODEL_VERSION,
   SIGNAL_CATALOGUE_MAP,
   stableId,
+  TIER_THRESHOLDS,
 } from '@freemium-guard/shared'
 import type { SignalScore } from '../scoring/scorer.js'
 import { computeScore } from '../scoring/scorer.js'
@@ -245,12 +246,20 @@ export async function _recordVerifiedSignalsTx(
         for (const grant of justFrozen) {
           frozenGrantIds.push(grant.id)
         }
+        // Credits still waiting to release (allow_reduced delay, step_up verification)
+        // would otherwise release later and pay out the farm. Freeze them too.
+        for (const grant of memberGrants) {
+          if (grant.status === 'pending') {
+            await tx.grants.setStatus(grant.id, 'frozen')
+            frozenGrantIds.push(grant.id)
+          }
+        }
       }
     }
 
     forcedTier = 'hold'
     forcedReasons.push({
-      code: ReasonCode.CLUSTER_OVERSIZED,
+      code: ReasonCode.CLUSTER_ABUSE,
       category: 'IDENTITY',
       points: 0,
       description: 'Account joined a flagged farm cluster via a verified hard signal',
@@ -275,6 +284,13 @@ export async function _recordVerifiedSignalsTx(
       mode,
       durationMs,
     })
+
+    // Keep the account row in step with the decision so dashboards and guard() see the hold.
+    await tx.accounts.updateRiskScore(
+      accountId,
+      Math.max(scorerOutput.finalScore, TIER_THRESHOLDS.HOLD_MIN),
+      decisionTier,
+    )
   }
 
   // Step 5: cluster cap rule (on top of the farm rule)

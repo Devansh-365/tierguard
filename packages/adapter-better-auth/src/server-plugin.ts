@@ -250,7 +250,7 @@ export function freemiumGuard(options: FreemiumGuardPluginOptions): BetterAuthPl
        * Issues a server-signed single-use challenge token for the browser SDK.
        * The browser SDK embeds this in the signup payload via the x-fg-challenge header.
        */
-      fgChallenge: createAuthEndpoint('/fg/challenge', { method: 'GET' }, async (ctx) => {
+      fgChallenge: createAuthEndpoint('/fg/challenge', { method: ['GET', 'POST'] }, async (ctx) => {
         const token = await fg.issueChallenge(config.appId)
         return ctx.json({ token })
       }),

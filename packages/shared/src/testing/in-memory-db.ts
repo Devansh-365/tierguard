@@ -643,7 +643,7 @@ function buildTx(store: InMemoryStore): Tx {
       },
       async setStatus(grantId: string, status: GrantStatus): Promise<void> {
         const g = store.grants.get(grantId)
-        if (g) store.grants.set(grantId, { ...g, status })
+        if (g) store.grants.set(grantId, { ...g, status, ...(status === 'frozen' ? { frozenAt: now() } : {}) })
       },
       async getById(id: string): Promise<Grant | null> {
         return store.grants.get(id) ?? null

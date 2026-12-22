@@ -52,7 +52,7 @@ const SIGNAL_REASON: Partial<Record<SignalType, ReasonCode>> = {
   billing_name_postal: ReasonCode.BILLING_ADDRESS_MATCH,
   email_stem: ReasonCode.EMAIL_STEM_SIMILARITY,
   radar_multi_account: ReasonCode.RADAR_MULTI_ACCOUNT,
-  ua_hash: ReasonCode.IP_MATCH, // ua_hash borrows IP_MATCH reason; not ideal but no specific code
+  ua_hash: ReasonCode.USER_AGENT_MATCH,
 }
 
 function describe(code: ReasonCode, n: number): string {
@@ -80,6 +80,8 @@ function describe(code: ReasonCode, n: number): string {
       return `IPv6 /64 prefix shared by ${n} account(s)`
     case ReasonCode.ASN_DATACENTER:
       return 'Datacenter or VPN ASN'
+    case ReasonCode.USER_AGENT_MATCH:
+      return `Browser user agent shared by ${n} account(s)`
     case ReasonCode.CARD_BIN_MATCH:
       return `BIN/last4/expiry shared by ${n} account(s)`
     case ReasonCode.BILLING_ADDRESS_MATCH:

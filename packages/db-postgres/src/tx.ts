@@ -765,7 +765,14 @@ export function buildTx(runner: QueryRunner): Tx {
       },
 
       async setStatus(grantId: string, status: GrantStatus): Promise<void> {
-        await runner.query(`UPDATE ${S}.fg_grants SET status = $1 WHERE id = $2`, [status, grantId])
+        // Set frozen_at when freezing so the 48h clawback clock starts.
+        await runner.query(
+          `UPDATE ${S}.fg_grants
+              SET status = $1,
+                  frozen_at = CASE WHEN $1 = 'frozen' THEN now() ELSE frozen_at END
+            WHERE id = $2`,
+          [status, grantId],
+        )
       },
 
       async getById(id: string): Promise<Grant | null> {
