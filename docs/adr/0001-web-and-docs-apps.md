@@ -25,3 +25,7 @@ Status: accepted, 2026-12-22
 - Each click costs about 0.5 s of server time to start PGlite and replay up to three steps. Memory is released after each request.
 - Results are deterministic for a given fingerprint, so the demo can be screenshot-tested.
 - A runnable sign-up integration for developers is no longer in this app. If one is needed, add it under `examples/` rather than in the landing page.
+
+## Update, 22 December 2026
+
+The demo moved to its own page, `/demo`, and became a farm simulator. The visitor builds up to six sign-ups and picks how each one hides (inbox, browser, network, phone, card). The endpoint is now `POST /api/demo/farm`. It takes that list of sign-ups and the device fingerprint, and it is still stateless: every request replays the whole list on a fresh in-memory database. The browser keeps the list in `sessionStorage`. The demo runs in enforce mode so the visitor sees credits frozen, not only scored.
