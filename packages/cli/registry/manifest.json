@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "name": "review-queue",
+      "file": "review-queue.tsx",
+      "description": "Admin review queue for flagged/frozen clusters. Shows pending human reviews.",
+      "destination": "components/freemium-guard/ReviewQueue.tsx"
+    },
+    {
+      "name": "cluster-viewer",
+      "file": "cluster-viewer.tsx",
+      "description": "Detailed cluster viewer showing members, signals, and timeline.",
+      "destination": "components/freemium-guard/ClusterViewer.tsx"
+    },
+    {
+      "name": "credit-ledger",
+      "file": "credit-ledger.tsx",
+      "description": "Credit ledger showing grant history and spend for an account.",
+      "destination": "components/freemium-guard/CreditLedger.tsx"
+    },
+    {
+      "name": "settings-panel",
+      "file": "settings-panel.tsx",
+      "description": "Settings panel for configuring freemium-guard credit policy.",
+      "destination": "components/freemium-guard/SettingsPanel.tsx"
+    }
+  ]
+}
