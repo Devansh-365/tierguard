@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="freemium-guard: find the one person behind your free accounts. Four Gmail sign-ups are linked to one person: two reuse the first inbox with extra dots or a +tag, and one shares its card. The first account keeps its 1,000 credits and the other three have theirs frozen." width="100%">
+  <img src="docs/assets/banner.png" alt="freemium-guard: find the one person behind your free accounts. Plugs into the sign-up you already run. Works with Better Auth, Auth.js, Supabase, Clerk, Express, Fastify, Stripe, Razorpay, Claude Code, Codex, Cursor and Gemini CLI." width="100%">
 </p>
 
 <h3 align="center">Stop paying for the same person's free tier four times.</h3>
