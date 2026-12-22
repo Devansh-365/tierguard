@@ -98,10 +98,35 @@ body {
 /* ---------- Type ---------- */
 
 .kicker {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11.5px;
   line-height: 16px;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--muted);
+}
+.kicker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+}
+.kicker:has(.kicker-num)::before {
+  display: none;
+}
+.kicker-num {
+  display: inline-grid;
+  place-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
 /* Kept for the demo panel, which still uses it. */
@@ -782,4 +807,259 @@ body {
 .support-pop__close:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* ---------- Header ---------- */
+
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid transparent;
+  background: #ffffff00;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.site-head[data-scrolled="true"] {
+  background: #ffffffe6;
+  border-bottom-color: var(--border);
+  box-shadow: 0 8px 24px -18px #1d1d1c40;
+  backdrop-filter: saturate(1.4) blur(12px);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+}
+.site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.nav-track {
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.nav-item:hover {
+  color: var(--ink);
+  background: #ffffffa6;
+}
+.nav-item[aria-current="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px #1d1d1c14,
+    0 0 0 1px #1d1d1c0d;
+}
+.nav-item:focus-visible,
+.icon-btn:focus-visible,
+.mobile-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.icon-btn {
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--strong);
+  cursor: pointer;
+  box-shadow: 0 1px 2px #1d1d1c0d;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.icon-btn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.mobile-menu {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.mobile-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  border-bottom: 1px solid var(--border);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* ---------- Stack strip under the hero ---------- */
+
+.stack-strip {
+  display: grid;
+  border-top: 1px solid var(--border);
+  background: var(--sunken);
+}
+@media (min-width: 1024px) {
+  .stack-strip {
+    grid-template-columns: 1.35fr 1fr 1.15fr;
+  }
+}
+.stack-group {
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+@media (min-width: 640px) {
+  .stack-group {
+    padding: 22px 44px;
+  }
+}
+@media (min-width: 1024px) {
+  .stack-group {
+    border-bottom: 0;
+    padding: 22px 28px;
+  }
+  .stack-group:first-child {
+    padding-left: 44px;
+  }
+  .stack-group + .stack-group {
+    border-left: 1px solid var(--border);
+  }
+}
+.stack-label {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stack-logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-top: 12px;
+}
+.stack-logos li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--strong);
+}
+.stack-logos img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+/* ---------- Clue cards ---------- */
+
+.clue-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: 0 1px 2px #1d1d1c0a;
+}
+.clue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--sunken);
+}
+.clue-strong .clue-head {
+  background: var(--accent-sky);
+  border-bottom-color: var(--accent-line);
+}
+.clue-strong {
+  border-color: var(--accent-line);
+}
+.clue-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+}
+.clue-row + .clue-row {
+  border-top: 1px solid var(--border);
+}
+.clue-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--strong);
+}
+.clue-strong .clue-icon {
+  border-color: var(--accent-line);
+  background: var(--accent-bg);
+  color: var(--accent-ink);
+}
+
+/* ---------- Credit flow ---------- */
+
+.flow {
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 768px) {
+  .flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+  }
+  .flow-step {
+    padding-right: 28px;
+  }
+  .flow-step + .flow-step {
+    padding-left: 28px;
+    border-left: 1px dashed var(--border-strong);
+  }
+}
+.flow-num {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-line);
+  color: var(--accent-ink);
+  font-size: 18px;
+}
+
+.closing-title {
+  font-size: clamp(30px, 3.4vw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--ink);
 }

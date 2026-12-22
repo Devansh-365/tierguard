@@ -1,22 +1,24 @@
-import { ArrowRight, ArrowUpRight, Globe } from '@phosphor-icons/react/dist/ssr'
+import type { Icon } from '@phosphor-icons/react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Browser,
+  CreditCard,
+  Database,
+  EnvelopeSimple,
+  Eye,
+  GoogleLogo,
+  LockKey,
+  Phone,
+  Robot,
+  WifiHigh,
+} from '@phosphor-icons/react/dist/ssr'
 import type { ReactNode } from 'react'
-import { AgentSetup } from '../components/AgentSetup'
+import { AgentSetup, CopyButton } from '../components/AgentSetup'
 import { ConnectAgentButton } from '../components/ConnectAgentButton'
 import { HeroArt } from '../components/HeroArt'
 
 const DOCS = '/docs'
-
-const HARD = [
-  ['Google or GitHub login', 'Same OAuth account ID'],
-  ['Payment card', 'Same Stripe or Razorpay card fingerprint'],
-  ['Email inbox', 'Same address once dots and +tags are removed'],
-  ['Phone number', 'Same number after an OTP check'],
-]
-const SOFT = [
-  ['Device', 'Same browser fingerprint or device cookie'],
-  ['Network', 'Same IP or home network'],
-  ['Behaviour', 'Bursts of sign-ups, automated browsers'],
-]
 
 const SERVER = `import { betterAuth } from 'better-auth'
 import { tierguard } from '@tierguard/adapter-better-auth'
@@ -49,29 +51,76 @@ await recordSpend({
   db, appId, accountId, benefitType: 'credits', amount: 1,
 })`
 
-type Named = { name: string; logos: string[] }
+type Named = { name: string; logo?: string }
 
-const ADAPTERS: Named[] = [
-  { name: 'Better Auth', logos: ['betterauth.svg'] },
-  { name: 'Auth.js', logos: ['authjs.png'] },
-  { name: 'Supabase Auth', logos: ['supabase.svg'] },
-  { name: 'Clerk', logos: ['clerk.svg'] },
-  { name: 'Express', logos: ['express.svg'] },
-  { name: 'Fastify', logos: ['fastify.svg'] },
-  { name: 'Any stack over HTTP', logos: [] },
+const STACK: { title: string; names: Named[] }[] = [
+  {
+    title: 'Auth',
+    names: [
+      { name: 'Better Auth', logo: 'betterauth.svg' },
+      { name: 'Auth.js', logo: 'authjs.png' },
+      { name: 'Supabase', logo: 'supabase.svg' },
+      { name: 'Clerk', logo: 'clerk.svg' },
+      { name: 'Express', logo: 'express.svg' },
+      { name: 'Fastify', logo: 'fastify.svg' },
+    ],
+  },
+  {
+    title: 'Card and phone checks',
+    names: [
+      { name: 'Stripe', logo: 'stripe.svg' },
+      { name: 'Razorpay', logo: 'razorpay.svg' },
+      { name: 'Twilio', logo: 'twilio.svg' },
+      { name: 'MSG91', logo: 'msg91.svg' },
+    ],
+  },
+  {
+    title: 'Coding agents',
+    names: [
+      { name: 'Claude Code', logo: 'claudecode.svg' },
+      { name: 'Codex', logo: 'codex.svg' },
+      { name: 'Cursor', logo: 'cursor.svg' },
+      { name: 'Gemini CLI', logo: 'geminicli.svg' },
+    ],
+  },
 ]
-const CHECKS: Named[] = [
-  { name: 'Stripe', logos: ['stripe.svg'] },
-  { name: 'Razorpay', logos: ['razorpay.svg'] },
-  { name: 'Twilio OTP', logos: ['twilio.svg'] },
-  { name: 'MSG91 OTP', logos: ['msg91.svg'] },
+
+const STRONG = [
+  { icon: GoogleLogo, name: 'Google or GitHub login', detail: 'Same OAuth account ID' },
+  { icon: CreditCard, name: 'Payment card', detail: 'Same Stripe or Razorpay card fingerprint' },
+  {
+    icon: EnvelopeSimple,
+    name: 'Email inbox',
+    detail: 'Same address once dots and +tags are gone',
+  },
+  { icon: Phone, name: 'Phone number', detail: 'Same number after an OTP check' },
 ]
-const AGENTS: Named[] = [
-  { name: 'Claude Code', logos: ['claudecode.svg'] },
-  { name: 'Codex', logos: ['codex.svg'] },
-  { name: 'Cursor', logos: ['cursor.svg'] },
-  { name: 'Gemini CLI', logos: ['geminicli.svg'] },
+const WEAK = [
+  { icon: Browser, name: 'Device', detail: 'Same browser fingerprint or device cookie' },
+  { icon: WifiHigh, name: 'Network', detail: 'Same IP or home network' },
+  { icon: Robot, name: 'Behaviour', detail: 'Bursts of sign-ups, automated browsers' },
 ]
+
+const FLOW = [
+  {
+    title: 'Every sign-up is scored',
+    body: 'Inside your sign-up flow, in a few milliseconds. The score runs from 0 to 100.',
+  },
+  {
+    title: 'Copies join a group',
+    body: 'A strong clue puts the new account in the same group as the earlier ones.',
+  },
+  {
+    title: 'The first one keeps its credits',
+    body: 'The oldest account in the group keeps its free tier. The copies get theirs frozen.',
+  },
+  {
+    title: '48 hours to appeal',
+    body: 'Frozen credits that were not spent go away unless an appeal is pending. Spent credits are never charged back.',
+  },
+]
+
+const INSTALL = 'pnpm add @tierguard/adapter-better-auth @tierguard/credit-policy'
 
 function Code({ label, file, code }: { label: string; file: string; code: string }) {
   return (
@@ -106,45 +155,63 @@ function Code({ label, file, code }: { label: string; file: string; code: string
   )
 }
 
-function NameList({ title, names }: { title: string; names: Named[] }) {
-  return (
-    <div className="border-t pt-6" style={{ borderColor: 'var(--border)' }}>
-      <h3 className="text-[17px] font-medium tracking-[-0.02em]">{title}</h3>
-      <ul className="mt-4 flex flex-wrap gap-2">
-        {names.map((n) => (
-          <li key={n.name} className="logo-chip">
-            {n.logos.length > 0 ? (
-              n.logos.map((l) => (
-                // biome-ignore lint/performance/noImgElement: tiny static logos
-                <img key={l} src={`/logos/${l}`} alt="" width={16} height={16} />
-              ))
-            ) : (
-              <Globe size={16} style={{ color: 'var(--muted)' }} />
-            )}
-            {n.name}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 function SectionHead({
+  num,
   kicker,
   title,
   children,
 }: {
+  num: string
   kicker: string
-  title: string
+  title: ReactNode
   children?: ReactNode
 }) {
   return (
-    <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-14 gap-y-5 items-start">
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-14 gap-y-5 items-end">
       <div>
-        <p className="kicker">{kicker}</p>
-        <h2 className="display mt-4 text-[30px] sm:text-[36px] max-w-[18ch]">{title}</h2>
+        <p className="kicker">
+          <span className="kicker-num">{num}</span>
+          {kicker}
+        </p>
+        <h2 className="display mt-5 text-[32px] sm:text-[40px] max-w-[17ch]">{title}</h2>
       </div>
-      {children && <div className="lede text-[16px] lg:pt-8">{children}</div>}
+      {children && <div className="lede text-[16px] max-w-[52ch] lg:pb-1.5">{children}</div>}
+    </div>
+  )
+}
+
+function ClueList({
+  tone,
+  title,
+  note,
+  items,
+}: {
+  tone: 'strong' | 'weak'
+  title: string
+  note: string
+  items: { icon: Icon; name: string; detail: string }[]
+}) {
+  return (
+    <div className={`clue-card clue-${tone}`}>
+      <div className="clue-head">
+        <p className="text-[15px] font-medium tracking-[-0.01em]">{title}</p>
+        <span className={`chip ${tone === 'strong' ? 'chip-risk' : ''}`}>{note}</span>
+      </div>
+      <ul>
+        {items.map(({ icon: I, name, detail }) => (
+          <li key={name} className="clue-row">
+            <span className="clue-icon" aria-hidden="true">
+              <I size={17} weight="duotone" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-medium">{name}</span>
+              <span className="block text-[13px]" style={{ color: 'var(--muted)' }}>
+                {detail}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -153,8 +220,8 @@ export default function LandingPage() {
   return (
     <>
       {/* Hero */}
-      <section className="pad pt-14 sm:pt-20 pb-14 sm:pb-16">
-        <div className="grid lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] gap-10 lg:gap-10 items-center">
+      <section className="pad pt-12 sm:pt-16 pb-12">
+        <div className="grid lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] gap-10 items-center">
           <div>
             <p className="kicker rise">Open source · TypeScript · your own Postgres</p>
             <h1 className="font-pixel hero-title rise mt-6" style={{ ['--i' as string]: 1 }}>
@@ -180,59 +247,62 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* How linking works */}
-      <section id="how" className="sect pad py-14 sm:py-16">
-        <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-10 lg:gap-14">
-          <div>
-            <p className="kicker">How accounts get linked</p>
-            <h2 className="display mt-4 text-[30px] sm:text-[36px]">
-              Strong clues link. Weak clues only add points.
-            </h2>
-            <p className="lede mt-5 max-w-[46ch] text-[15.5px]">
-              A shared card or Google login puts two accounts in the same group. A shared Wi-Fi
-              network never does on its own, because whole offices and colleges share one. It only
-              raises the score.
-            </p>
-            <p className="lede mt-4 max-w-[46ch] text-[15.5px]">
-              When a card check a week later shows that five accounts are one person, the oldest
-              keeps its credits. The others lose what they have not spent, after 48 hours unless
-              they appeal. Credits already spent are never charged back.
-            </p>
+      {/* Stack strip */}
+      <section aria-label="Works with" className="stack-strip">
+        {STACK.map((group) => (
+          <div key={group.title} className="stack-group">
+            <p className="stack-label">{group.title}</p>
+            <ul className="stack-logos">
+              {group.names.map((n) => (
+                <li key={n.name}>
+                  {/* biome-ignore lint/performance/noImgElement: tiny static logos */}
+                  <img src={`/logos/${n.logo}`} alt="" width={18} height={18} />
+                  {n.name}
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="panel self-start">
-            <div
-              className="grid grid-cols-[minmax(0,1fr)_auto] cell-label px-4 py-3 border-b"
-              style={{ borderColor: 'var(--border)', background: 'var(--sunken)' }}
-            >
-              <span>Clue</span>
-              <span>Effect</span>
-            </div>
-            {[...HARD.map((h) => [...h, 'hard']), ...SOFT.map((s) => [...s, 'soft'])].map(
-              ([name, detail, kind], i, all) => (
-                <div
-                  key={name}
-                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 ${i < all.length - 1 ? 'border-b' : ''}`}
-                  style={{ borderColor: 'var(--border)' }}
-                >
-                  <div>
-                    <p className="text-[14px] font-medium">{name}</p>
-                    <p className="text-[13px]" style={{ color: 'var(--muted)' }}>
-                      {detail}
-                    </p>
-                  </div>
-                  <span className={`chip ${kind === 'hard' ? 'chip-risk' : ''}`}>
-                    {kind === 'hard' ? 'Links accounts' : 'Adds points'}
-                  </span>
-                </div>
-              ),
-            )}
-          </div>
+        ))}
+      </section>
+
+      {/* 01 How linking works */}
+      <section id="how" className="sect pad py-16 sm:py-20">
+        <SectionHead
+          num="01"
+          kicker="How accounts get linked"
+          title="Strong clues link. Weak clues only add points."
+        >
+          A shared card or Google login puts two accounts in the same group. A shared Wi-Fi network
+          never does on its own, because whole offices and colleges share one.
+        </SectionHead>
+
+        <div className="mt-12 grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-start">
+          <ClueList tone="strong" title="Strong clues" note="Links accounts" items={STRONG} />
+          <ClueList tone="weak" title="Weak clues" note="Adds points" items={WEAK} />
+        </div>
+
+        <div className="mt-14">
+          <p className="text-[15px] font-medium tracking-[-0.01em]">
+            What happens to the free credits
+          </p>
+          <ol className="flow mt-6">
+            {FLOW.map((f, i) => (
+              <li key={f.title} className="flow-step">
+                <span className="flow-num font-pixel">{String(i + 1).padStart(2, '0')}</span>
+                <p className="mt-4 text-[15px] font-medium tracking-[-0.01em]">{f.title}</p>
+                <p className="mt-1.5 text-[14px] leading-[1.55]" style={{ color: 'var(--text)' }}>
+                  {f.body}
+                </p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      {/* AI agents */}
-      <section id="agents" className="sect pad py-14 sm:py-16">
+      {/* 02 AI agents */}
+      <section id="agents" className="sect pad py-16 sm:py-20">
         <SectionHead
+          num="02"
           kicker="MCP server and skills"
           title="Ask your coding agent who is farming you"
         >
@@ -244,25 +314,65 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Integrate */}
-      <section id="integrate" className="sect pad py-14 sm:py-16">
+      {/* 03 Integrate */}
+      <section id="integrate" className="sect pad py-16 sm:py-20">
         <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-10 lg:gap-14 items-start">
-          <div>
-            <p className="kicker">Add it to your app</p>
-            <h2 className="display mt-4 text-[30px] sm:text-[36px]">
+          <div className="min-w-0 lg:sticky lg:top-[96px]">
+            <p className="kicker">
+              <span className="kicker-num">03</span>
+              Add it to your app
+            </p>
+            <h2 className="display mt-5 text-[32px] sm:text-[40px]">
               One plugin at sign-up. Two calls around each paid action.
             </h2>
-            <p className="lede mt-5 max-w-[46ch] text-[15.5px]">
-              Start in shadow mode. Every sign-up is scored and recorded, nothing is blocked, and
-              after a week you can see exactly who it would have stopped. Switch to enforce when the
-              numbers look right.
-            </p>
-            <p className="lede mt-4 max-w-[46ch] text-[15.5px]">
-              Raw emails, IPs and card numbers never reach the database. Every clue is stored as a
-              keyed hash.
-            </p>
-            <a href={`${DOCS}/quickstart/better-auth`} className="text-link mt-6">
-              Quickstart <ArrowUpRight size={13} weight="bold" />
+
+            <div className="term mt-7">
+              <div className="flex items-center gap-3 pl-4 pr-1.5 py-1.5">
+                <code className="flex-1 min-w-0 truncate font-mono text-[13px]">
+                  <span className="tok-cmd">pnpm</span> add @tierguard/adapter-better-auth
+                  @tierguard/credit-policy
+                </code>
+                <CopyButton text={INSTALL} />
+              </div>
+            </div>
+
+            <ul className="mt-7 space-y-4">
+              {[
+                {
+                  icon: Eye,
+                  title: 'Starts in shadow mode',
+                  body: 'Every sign-up is scored and nothing is blocked. After a week you see who it would have stopped.',
+                },
+                {
+                  icon: LockKey,
+                  title: 'Hashes, not raw data',
+                  body: 'Emails, IPs and card numbers are stored as keyed hashes, never in plain text.',
+                },
+                {
+                  icon: Database,
+                  title: 'Your Postgres',
+                  body: 'It runs inside your app. No third-party service sees your users.',
+                },
+              ].map(({ icon: I, title, body }) => (
+                <li key={title} className="flex gap-3.5">
+                  <span className="clue-icon shrink-0" aria-hidden="true">
+                    <I size={17} weight="duotone" />
+                  </span>
+                  <span>
+                    <span className="block text-[14.5px] font-medium">{title}</span>
+                    <span
+                      className="block text-[14px] leading-[1.55]"
+                      style={{ color: 'var(--text)' }}
+                    >
+                      {body}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <a href={`${DOCS}/quickstart/better-auth`} className="text-link mt-7">
+              Read the quickstart <ArrowUpRight size={13} weight="bold" />
             </a>
           </div>
           <div className="flex flex-col gap-4 min-w-0">
@@ -272,35 +382,24 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Works with */}
-      <section className="sect pad py-14 sm:py-16">
-        <p className="kicker">Works with</p>
-        <h2 className="display mt-4 text-[30px] sm:text-[36px]">Fits the stack you already run</h2>
-        <div className="mt-10 grid md:grid-cols-3 gap-8">
-          <NameList title="Auth" names={ADAPTERS} />
-          <NameList title="Card and phone checks" names={CHECKS} />
-          <NameList title="AI agents" names={AGENTS} />
-        </div>
-      </section>
-
       {/* Closing */}
-      <section className="sect pad py-14 sm:py-16">
-        <div className="halftone">
-          <div className="panel grid md:grid-cols-[minmax(0,1fr)_auto] items-center gap-6 px-6 sm:px-10 py-10">
+      <section className="sect pad py-16 sm:py-20">
+        <div className="halftone halftone-wide">
+          <div className="panel grid lg:grid-cols-[minmax(0,1fr)_auto] items-center gap-8 px-6 sm:px-10 py-10 sm:py-12">
             <div>
-              <h2 className="display text-[30px] sm:text-[36px]">
-                Stop paying for the same person twice
+              <h2 className="font-pixel closing-title">
+                Stop paying for the <span className="mark">same person</span> twice.
               </h2>
-              <p className="lede mt-3 text-[15.5px]">
-                MIT licensed. Runs inside your app, on your database.
+              <p className="lede mt-4 text-[16px] max-w-[48ch]">
+                Try to farm the demo yourself, then add it to your app in shadow mode. MIT licensed.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <a href="/demo" className="btn btn-secondary">
-                Try the live demo
+              <a href="/demo" className="btn btn-primary">
+                Try the demo <ArrowRight size={14} weight="bold" />
               </a>
-              <a href={DOCS} className="btn btn-primary">
-                Read the docs <ArrowRight size={14} weight="bold" />
+              <a href={DOCS} className="btn btn-secondary">
+                Read the docs
               </a>
             </div>
           </div>

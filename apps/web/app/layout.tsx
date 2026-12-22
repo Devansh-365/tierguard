@@ -1,10 +1,9 @@
-import { ArrowRight } from '@phosphor-icons/react/dist/ssr'
 import { GeistMono } from 'geist/font/mono'
 import { GeistPixelSquare } from 'geist/font/pixel'
 import { GeistSans } from 'geist/font/sans'
 import type { ReactNode } from 'react'
+import { SiteHeader } from '../components/SiteHeader'
 import { SupportPopup } from '../components/SupportPopup'
-import { Mark } from '../components/ui'
 import './globals.css'
 
 export const metadata = {
@@ -12,14 +11,6 @@ export const metadata = {
   description:
     'Open-source TypeScript library that links free sign-ups sharing a card, Google login, phone or inbox, and freezes the free credits on the copies.',
 }
-
-const DOCS = '/docs'
-const NAV = [
-  { href: '/demo', label: 'Live demo' },
-  { href: '/#how', label: 'How it works' },
-  { href: '/#agents', label: 'AI agents' },
-  { href: '/#integrate', label: 'Integrate' },
-]
 
 const FOOTER = [
   {
@@ -48,35 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body>
         <div className="shell">
-          <header
-            className="sticky top-0 z-20 border-b"
-            style={{
-              borderColor: 'var(--border)',
-              background: 'rgba(255,255,255,0.88)',
-              backdropFilter: 'blur(10px)',
-            }}
-          >
-            <nav className="pad flex h-[68px] items-center gap-6">
-              <a
-                href="/"
-                className="flex items-center gap-2.5 shrink-0"
-                aria-label="tierguard home"
-              >
-                <Mark size={22} />
-                <span className="text-[18px] font-semibold tracking-[-0.03em]">tierguard</span>
-              </a>
-              <div className="hidden md:flex flex-1 justify-center gap-8">
-                {NAV.map((n) => (
-                  <a key={n.href} href={n.href} className="nav-link">
-                    {n.label}
-                  </a>
-                ))}
-              </div>
-              <a href={DOCS} className="btn btn-primary btn-sm ml-auto md:ml-0">
-                Read the docs <ArrowRight size={13} weight="bold" />
-              </a>
-            </nav>
-          </header>
+          <SiteHeader />
 
           <main className="flex-1">{children}</main>
 
