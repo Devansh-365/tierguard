@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="freemium-guard: find the one person behind your free accounts. Plugs into the sign-up you already run. Works with Better Auth, Auth.js, Supabase, Clerk, Express, Fastify, Stripe, Razorpay, Claude Code, Codex, Cursor and Gemini CLI." width="100%">
+  <img src="docs/assets/banner.png" alt="freemium-guard: find the one person behind your free accounts. Plugs into the sign-up you already run. The first account keeps its free credits and the copies lose theirs. Sign-up: Better Auth, Auth.js, Supabase, Clerk, Express, Fastify. Card checks: Stripe, Razorpay. Agents: Claude Code, Codex, Cursor, Gemini CLI." width="100%">
 </p>
 
 <h3 align="center">Stop paying for the same person's free tier four times.</h3>
