@@ -9,15 +9,13 @@ import { Gauge } from './ui'
 type Row = {
   id: string
   email: string
-  createdAt: string
   tier: string
   score: number
-  clusterId: string | null
+  linked: boolean
   reasons: Array<{ code: string; points: number }>
   credits: number
   granted: number
   grantStatus: string
-  frozen: boolean
 }
 
 type Device = {
@@ -48,23 +46,18 @@ function browserName(ua: string): string {
   return m ? `${m[0]} ${m[1]}` : 'Unknown'
 }
 
-function newSession(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(8))
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 function Skeleton({ w = 80 }: { w?: number }) {
   return <span className="skeleton" style={{ width: w }} />
 }
 
 function caption(rows: Row[]): string {
   if (rows.length === 0)
-    return 'Play someone farming your free credits. Every step runs the real engine on this machine.'
+    return 'Play someone farming your free credits. Every step runs the real engine.'
   const first = rows[0] as Row
   const copy = rows[1] as Row
   if (rows.length === 1)
     return `First account: score ${first.score}, ${tierInfo(first.tier).label.toLowerCase()}, ${first.granted.toLocaleString('en-US')} free credits.`
-  if (!copy.clusterId)
+  if (!copy.linked)
     return `Same device and network add points, but weak clues never link accounts on their own. The copy scores ${copy.score} and gets ${copy.granted.toLocaleString('en-US')} credits${copy.grantStatus === 'pending' ? ' that wait 24 hours' : ''}.`
   return `The card links both accounts. The copy's ${copy.granted.toLocaleString('en-US')} credits are frozen and go back in 48 hours unless it appeals. Maya keeps her ${first.credits.toLocaleString('en-US')}.`
 }
@@ -74,22 +67,29 @@ export function DemoPanel() {
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState<number | null>(null)
   const [error, setError] = useState('')
-  const session = useRef<string>('')
+  const [done, setDone] = useState(0)
+  const hash = useRef<string | null>(null)
 
-  useEffect(() => {
-    session.current = sessionStorage.getItem('fg-demo') ?? newSession()
-    sessionStorage.setItem('fg-demo', session.current)
-    fetch('/api/demo/run', {
+  async function load(steps: number) {
+    const res = await fetch('/api/demo/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'state', session: session.current }),
+      body: JSON.stringify({ steps, fingerprintHash: hash.current ?? undefined }),
     })
-      .then((r) => (r.ok ? r.json() : { accounts: [] }))
-      .then((b) => setRows(b.accounts ?? []))
-      .catch(() => {})
+    const body = await res.json()
+    if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
+    setRows(body.accounts)
+    setDone(steps)
+    sessionStorage.setItem('fg-demo-steps', String(steps))
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once on mount
+  useEffect(() => {
     ;(async () => {
-      await init({ consent: true }).catch(() => {})
+      // The demo never verifies a challenge token, so skip requesting one.
+      await init({ consent: true, challengeEndpoint: null }).catch(() => {})
       const fp = await getFingerprint().catch(() => null)
+      hash.current = fp?.hash ?? null
       setDevice({
         id: fp ? `fp_${fp.hash.slice(0, 14)}` : 'unavailable',
         hash: fp?.hash ?? null,
@@ -98,29 +98,17 @@ export function DemoPanel() {
         screen: `${window.screen.width} × ${window.screen.height}`,
         automated: navigator.webdriver === true,
       })
+      // Restore where the visitor left off; the server replays the steps.
+      const saved = Number(sessionStorage.getItem('fg-demo-steps') ?? 0)
+      if (saved > 0 && saved <= 3) load(saved).catch(() => {})
     })()
   }, [])
-
-  async function call(action: string) {
-    const res = await fetch('/api/demo/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action,
-        session: session.current,
-        fingerprintHash: device?.hash ?? undefined,
-      }),
-    })
-    const body = await res.json()
-    if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
-    setRows(body.accounts)
-  }
 
   async function run(step: number) {
     setError('')
     setBusy(step)
     try {
-      await call(step === 2 ? 'card' : 'signup')
+      await load(step + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong')
     } finally {
@@ -128,12 +116,13 @@ export function DemoPanel() {
     }
   }
 
-  async function reset() {
+  function reset() {
     setError('')
-    await call('reset').catch(() => {})
+    setRows([])
+    setDone(0)
+    sessionStorage.removeItem('fg-demo-steps')
   }
 
-  const done = rows.length === 0 ? 0 : rows.length === 1 ? 1 : rows[1]?.clusterId ? 3 : 2
   const latest = rows.length ? (done === 3 ? rows[1] : rows[rows.length - 1]) : null
   const risky = latest ? isRisky(latest.tier) : false
 
@@ -260,7 +249,7 @@ export function DemoPanel() {
                       <p className="font-mono text-[13px] truncate">{r.email}</p>
                       <p className="text-[12px]" style={{ color: 'var(--muted)' }}>
                         {i === 0 ? 'Oldest account' : 'Signed up later'}
-                        {r.clusterId && <span className="text-risk"> · linked</span>}
+                        {r.linked && <span className="text-risk"> · linked</span>}
                       </p>
                     </div>
                     <span className={`font-mono text-[14px] ${isRisky(r.tier) ? 'text-risk' : ''}`}>
@@ -286,7 +275,7 @@ export function DemoPanel() {
                           : r.grantStatus === 'pending'
                             ? 'waits 24h'
                             : r.grantStatus === 'released'
-                              ? r.clusterId
+                              ? r.linked
                                 ? 'kept'
                                 : 'ready'
                               : r.grantStatus}
@@ -369,7 +358,7 @@ export function DemoPanel() {
           className="font-mono text-[10.5px] uppercase tracking-[0.06em]"
           style={{ color: 'var(--faint)' }}
         >
-          Demo · real engine · data in memory
+          Demo · real engine · nothing stored
         </p>
         <button
           type="button"

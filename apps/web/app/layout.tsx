@@ -73,7 +73,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               className="font-mono text-[11px] uppercase tracking-[0.06em]"
               style={{ color: 'var(--faint)' }}
             >
-              This page runs the real engine on your machine
+              The demo runs the real engine and stores nothing
             </p>
           </div>
         </footer>

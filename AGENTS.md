@@ -22,7 +22,7 @@ agent/                  # Gemini and Cursor configs, install guide, manifest val
 .agents/plugins/        # Codex marketplace (repo root is the plugin)
 mcp.json                # MCP config for the Codex plugin
 apps/docs/              # Fumadocs documentation site
-apps/demo/              # Demo Next.js app
+apps/web/               # Landing page with the live farm demo (stateless)
 templates/              # Legal and email templates
 ```
 

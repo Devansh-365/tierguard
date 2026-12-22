@@ -1,5 +1,5 @@
 {
-  "name": "@freemium-guard/demo",
+  "name": "@freemium-guard/web",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -11,16 +11,13 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
-    "@freemium-guard/adapter-better-auth": "workspace:*",
     "@freemium-guard/browser-sdk": "workspace:*",
     "@freemium-guard/core": "workspace:*",
     "@freemium-guard/credit-policy": "workspace:*",
     "@freemium-guard/db-postgres": "workspace:*",
     "@freemium-guard/shared": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
-    "better-auth": "^1.7.31",
     "geist": "^1.10.0",
-    "motion": "^15.0.3",
     "next": "16.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

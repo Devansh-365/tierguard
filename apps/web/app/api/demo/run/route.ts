@@ -1,117 +1,127 @@
-import { createHasher } from '@freemium-guard/shared'
-import { authReady } from '../../../../lib/auth'
-import { db } from '../../../../lib/db'
-import { getFg } from '../../../../lib/fg'
+import { randomBytes } from 'node:crypto'
+import { createFreemiumGuard } from '@freemium-guard/core'
+import { createCreditPolicy } from '@freemium-guard/credit-policy'
+import { createPGliteDatabase } from '@freemium-guard/db-postgres'
+import { createHasher, resolveConfig } from '@freemium-guard/shared'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * One-screen demo: each visitor gets a session id (kept in localStorage) and can
- *   signup  -> create a synthetic account scored by the real engine
- *   card    -> attach the same card fingerprint to every account in the session
- *   state   -> read back accounts, scores, links and credits
- * Data lives in memory only.
+ * Stateless farm demo.
+ *
+ * The browser sends how many steps to run (1 to 3) and its device fingerprint.
+ * Each request builds a fresh in-memory database, replays the steps with the
+ * real engine, returns the result and throws the database away. Nothing is
+ * stored between requests, so any server instance can answer any click.
+ *
+ *   step 1  Maya signs up
+ *   step 2  she signs up again with a new inbox, same device and network
+ *   step 3  both accounts verify the same card (a late hard signal)
  */
 
-type DemoAccount = { externalId: string; email: string; accountId: string; createdAt: string }
-const sessions = new Map<string, DemoAccount[]>()
-const INBOXES = ['maya.okafor', 'mokafor.dev', 'maya.trials', 'm.okafor.work']
-
-function clientIp(h: Headers): string | null {
-  return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || '127.0.0.1'
-}
-
-async function state(session: string) {
-  const list = sessions.get(session) ?? []
-  const rows = await db.transaction(async (tx) => {
-    const out = []
-    for (const a of list) {
-      const account = await tx.accounts.getById(a.accountId)
-      const grants = (await tx.grants.listForAccount('demo', a.accountId)).filter(
-        (g) => g.benefitType === 'credits',
-      )
-      const page = await tx.decisions.list({ appId: 'demo', since: new Date(0), limit: 500 })
-      const latest = page.decisions
-        .filter((d) => d.accountId === a.accountId)
-        .sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())[0]
-      out.push({
-        id: a.accountId,
-        email: a.email,
-        createdAt: a.createdAt,
-        tier: account?.riskTier ?? 'allow',
-        score: account?.riskScore ?? 0,
-        clusterId: account?.clusterId ?? null,
-        reasons: (latest?.reasons ?? [])
-          .filter((r) => r.points > 0)
-          .map((r) => ({ code: r.code, points: r.points })),
-        credits: grants.reduce((s, g) => s + g.remaining, 0),
-        granted: grants.reduce((s, g) => s + g.amount, 0),
-        grantStatus: grants[0]?.status ?? 'none',
-        frozen: grants.some((g) => g.status === 'frozen'),
-      })
-    }
-    return out
-  })
-  return { accounts: rows }
-}
+const APP = 'demo'
+const EMAILS = ['maya.okafor@gmail.com', 'mokafor.dev@gmail.com']
+// The demo replays two sign-ups from one visitor; this placeholder IP stands in for theirs.
+const DEMO_IP = '203.0.113.24'
 
 export async function POST(request: Request) {
-  await authReady
-  let body: { action?: string; session?: string; fingerprintHash?: string }
+  let body: { steps?: unknown; fingerprintHash?: unknown }
   try {
     body = await request.json()
   } catch {
     return Response.json({ error: 'Invalid JSON' }, { status: 400 })
   }
-  const session = body.session ?? ''
-  if (!/^[a-z0-9]{8,32}$/.test(session))
-    return Response.json({ error: 'Bad session' }, { status: 400 })
-  const fg = getFg()
-  const list = sessions.get(session) ?? []
-
-  if (body.action === 'reset') {
-    sessions.delete(session)
-    return Response.json({ accounts: [] })
+  const steps = Number(body.steps)
+  if (!Number.isInteger(steps) || steps < 0 || steps > 3) {
+    return Response.json({ error: 'steps must be 0, 1, 2 or 3' }, { status: 400 })
   }
+  if (steps === 0) return Response.json({ accounts: [] })
 
-  if (body.action === 'signup') {
-    if (list.length >= INBOXES.length)
-      return Response.json({ error: 'Demo limit reached. Reset to start again.' }, { status: 400 })
-    const fp =
-      typeof body.fingerprintHash === 'string' && /^[a-f0-9]{16,128}$/i.test(body.fingerprintHash)
-        ? body.fingerprintHash
-        : null
-    const externalId = `demo-${session}-${list.length + 1}`
-    const email = `${INBOXES[list.length]}.${session.slice(0, 4)}@gmail.com`
-    const decision = await fg.evaluate({
-      appId: 'demo',
-      externalId,
-      email,
-      ipAddress: clientIp(request.headers),
-      userAgent: request.headers.get('user-agent'),
-      browserPayload: fp ? { fingerprintHash: fp } : null,
-    })
-    const account = await db.transaction((tx) => tx.accounts.getByExternalId('demo', externalId))
-    if (!account) return Response.json({ error: 'Account was not created' }, { status: 500 })
-    list.push({ externalId, email, accountId: account.id, createdAt: new Date().toISOString() })
-    sessions.set(session, list)
-    return Response.json({ ...(await state(session)), lastTier: decision.tier })
-  }
+  const fp =
+    typeof body.fingerprintHash === 'string' && /^[a-f0-9]{16,128}$/i.test(body.fingerprintHash)
+      ? body.fingerprintHash
+      : null
+  const userAgent = request.headers.get('user-agent')
 
-  if (body.action === 'card') {
-    if (list.length < 2)
-      return Response.json({ error: 'Create two accounts first.' }, { status: 400 })
-    const secret = process.env.FG_HMAC_SECRET ?? ''
-    const cardHash = createHasher(secret).hash(`demo-card-${session}`, 1)
-    for (const a of list) {
-      await fg.recordVerifiedSignals({
-        appId: 'demo',
-        accountId: a.accountId,
-        signals: [{ signalType: 'card_fingerprint', valueHash: cardHash, hmacKeyVersion: 1 }],
+  const secret = randomBytes(32).toString('hex')
+  const hasher = createHasher(secret)
+  const config = resolveConfig({ hmacSecret: secret, appId: APP, mode: 'shadow' })
+  const db = createPGliteDatabase()
+  const fg = createFreemiumGuard({
+    config,
+    db,
+    hasher,
+    creditPolicy: createCreditPolicy(config.creditPolicy),
+  })
+
+  try {
+    const signups = Math.min(steps, 2)
+    for (let i = 0; i < signups; i++) {
+      await fg.evaluate({
+        appId: APP,
+        externalId: `user-${i + 1}`,
+        email: EMAILS[i] ?? null,
+        ipAddress: DEMO_IP,
+        userAgent,
+        browserPayload: fp ? { fingerprintHash: fp } : null,
       })
+      // Keep sign-up times distinct so "oldest account" is well defined.
+      await new Promise((r) => setTimeout(r, 5))
     }
-    return Response.json(await state(session))
-  }
 
-  return Response.json(await state(session))
+    const ids = await db.transaction(async (tx) => {
+      const out: string[] = []
+      for (let i = 0; i < signups; i++) {
+        const a = await tx.accounts.getByExternalId(APP, `user-${i + 1}`)
+        if (a) out.push(a.id)
+      }
+      return out
+    })
+
+    if (steps === 3) {
+      const card = hasher.hash('card-4242-shared', 1)
+      for (const accountId of ids) {
+        await fg.recordVerifiedSignals({
+          appId: APP,
+          accountId,
+          signals: [{ signalType: 'card_fingerprint', valueHash: card, hmacKeyVersion: 1 }],
+        })
+      }
+    }
+
+    const accounts = await db.transaction(async (tx) => {
+      const { decisions } = await tx.decisions.list({ appId: APP, since: new Date(0), limit: 50 })
+      const out = []
+      for (const [i, id] of ids.entries()) {
+        const account = await tx.accounts.getById(id)
+        const grants = (await tx.grants.listForAccount(APP, id)).filter(
+          (g) => g.benefitType === 'credits',
+        )
+        const latest = decisions
+          .filter((d) => d.accountId === id)
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+        out.push({
+          id,
+          email: EMAILS[i],
+          tier: account?.riskTier ?? 'allow',
+          score: account?.riskScore ?? 0,
+          linked: Boolean(account?.clusterId),
+          reasons: (latest?.reasons ?? [])
+            .filter((r) => r.points > 0)
+            .map((r) => ({ code: r.code, points: r.points })),
+          credits: grants.reduce((s, g) => s + g.remaining, 0),
+          granted: grants.reduce((s, g) => s + g.amount, 0),
+          grantStatus: grants[0]?.status ?? 'none',
+        })
+      }
+      return out
+    })
+
+    return Response.json({ accounts })
+  } catch (err) {
+    console.error('[demo] run failed', err)
+    return Response.json({ error: 'The demo engine failed. Try again.' }, { status: 500 })
+  } finally {
+    await db.end()
+  }
 }
