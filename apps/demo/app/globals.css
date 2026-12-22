@@ -1,0 +1,351 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f8f8f6;
+  --surface: #ffffff;
+  --sunken: #f3f3f0;
+  --border: #e4e5e1;
+  --border-strong: #d4d5d0;
+  --guide: #d9dad5;
+  --ink: #141413;
+  --text: #484946;
+  --muted: #6b6c6a;
+  --faint: #a0a09c;
+  --accent: #d6345a;
+  --accent-hover: #bf2a4d;
+  --accent-ink: #b42347;
+  --accent-bg: #fdf1f4;
+  --accent-line: #f6c9d4;
+  --safe: #1f7a45;
+  --safe-bg: #eff8f1;
+  --safe-line: #cfe8d7;
+  --radius: 6px;
+}
+
+html {
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+::selection {
+  background: var(--accent-line);
+}
+
+/* ---------- Blueprint frame ---------- */
+
+/* A full-width band. The dashed rule spans the whole viewport, like a guide line. */
+.band {
+  position: relative;
+  border-bottom: 1px dashed var(--guide);
+}
+
+/* The content column, bounded by dashed guide lines on both sides. */
+.frame {
+  position: relative;
+  max-width: 1152px;
+  margin: 0 auto;
+  border-left: 1px dashed var(--guide);
+  border-right: 1px dashed var(--guide);
+}
+
+@media (max-width: 1199px) {
+  .frame {
+    border-left: 0;
+    border-right: 0;
+  }
+}
+
+/* Small plus marks where guide lines cross, top left and top right of a band. */
+.cross::before,
+.cross::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  background:
+    linear-gradient(var(--border-strong), var(--border-strong)) center / 9px 1px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) center / 1px 9px no-repeat;
+  z-index: 1;
+}
+.cross::before {
+  left: -5px;
+}
+.cross::after {
+  right: -5px;
+}
+
+@media (max-width: 1199px) {
+  .cross::before,
+  .cross::after {
+    display: none;
+  }
+}
+
+/* ---------- Type ---------- */
+
+.eyebrow {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.display {
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+  color: var(--ink);
+}
+
+.lede {
+  color: var(--text);
+  line-height: 1.6;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+  cursor: pointer;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+}
+.btn-secondary:hover {
+  border-color: var(--faint);
+}
+
+.nav-link {
+  font-size: 14px;
+  color: var(--text);
+  transition: color 160ms ease;
+}
+.nav-link:hover,
+.nav-link:focus-visible {
+  color: var(--ink);
+}
+
+.link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+.link:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* ---------- Panels and cells ---------- */
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow:
+    0 1px 0 rgba(20, 20, 19, 0.02),
+    0 12px 32px -18px rgba(60, 50, 40, 0.18);
+  overflow: hidden;
+}
+
+.panel-shell {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.cell {
+  padding: 14px 16px;
+}
+.cell-label {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cell-value {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.tint-safe {
+  background: var(--safe-bg);
+}
+.tint-risk {
+  background: var(--accent-bg);
+}
+
+/* ---------- Chips ---------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--text);
+}
+.chip-safe {
+  border-color: var(--safe-line);
+  background: var(--safe-bg);
+  color: var(--safe);
+}
+.chip-risk {
+  border-color: var(--accent-line);
+  background: var(--accent-bg);
+  color: var(--accent-ink);
+}
+
+.text-safe {
+  color: var(--safe);
+}
+.text-risk {
+  color: var(--accent-ink);
+}
+
+/* ---------- Forms ---------- */
+
+.input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.input::placeholder {
+  color: var(--faint);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--safe);
+  animation: pulse-dot 2.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: 200px 0;
+  }
+}
+.skeleton {
+  display: inline-block;
+  height: 12px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, var(--sunken) 0, #ecece8 50%, var(--sunken) 100%) 0 0 / 400px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
