@@ -9,7 +9,7 @@ import {
 } from '@tierguard/shared/testing'
 import { Webhook } from 'svix'
 import { describe, expect, it } from 'vitest'
-import { createClerkAdapter } from './index.js'
+import { createClerkAdapter, DEVICE_COOKIE_NAME, readOrMintDeviceCookie } from './index.js'
 
 const testCreditPolicy: CreditPolicyEngine = {
   planGrant(input: GrantPlanInput): GrantPlan {
@@ -165,6 +165,49 @@ describe('createClerkAdapter handler', () => {
   })
 })
 
+function makeTestGuardForDb(
+  db: ReturnType<typeof createInMemoryDatabase>,
+  mode: 'shadow' | 'enforce' = 'shadow',
+) {
+  const config = resolveConfig({
+    hmacSecret: TEST_HMAC_SECRET,
+    appId: MAGIC_APP_ID,
+    mode,
+  })
+  const hasher = createHasher(TEST_HMAC_SECRET)
+  return createTierguard({ config, db, creditPolicy: testCreditPolicy, hasher })
+}
+
+async function seedUserWithDevice(
+  db: ReturnType<typeof createInMemoryDatabase>,
+  externalId: string,
+  deviceCookie: string,
+) {
+  const tg = makeTestGuardForDb(db)
+  return tg.evaluate({
+    appId: MAGIC_APP_ID,
+    externalId,
+    email: `${externalId}@tg.test`,
+    browserPayload: { deviceCookie },
+  })
+}
+
+function makeClerkUserPayloadWithDevice(userId: string, deviceId: string): string {
+  return JSON.stringify({
+    type: 'user.created',
+    data: {
+      id: userId,
+      email_addresses: [{ id: 'e1', email_address: `${userId}@tg.test` }],
+      phone_numbers: [],
+      primary_email_address_id: 'e1',
+      primary_phone_number_id: null,
+      external_accounts: [],
+      created_at: Date.now(),
+      unsafe_metadata: { tg_device: deviceId },
+    },
+  })
+}
+
 describe('createClerkAdapter buildContext', () => {
   it('extracts email from primary email address', async () => {
     const adapter = createClerkAdapter(makeTestGuard(), {
@@ -190,5 +233,99 @@ describe('createClerkAdapter buildContext', () => {
     const ctx = await adapter.buildContext({})
     expect(typeof ctx.accountId).toBe('string')
     expect(ctx.email).toBeNull()
+  })
+})
+
+describe('device cookie', () => {
+  it('missing unsafe_metadata.tg_device allows the user without error', async () => {
+    const adapter = createClerkAdapter(makeTestGuard(), {
+      appId: MAGIC_APP_ID,
+      mode: 'shadow',
+      webhookSecret: TEST_WEBHOOK_SECRET,
+    })
+    const body = makeClerkUserPayload('dc-no-meta')
+    const signed = signClerkWebhook(body, TEST_WEBHOOK_SECRET)
+    const req = makeRequest(body, { ...signed, 'content-type': 'application/json' })
+    const res = await adapter.handler(req)
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { received: boolean; decision: { tier: string } }
+    expect(json.received).toBe(true)
+    expect(json.decision.tier).toMatch(/^(allow|allow_reduced|step_up|hold|deny)$/)
+  })
+
+  it('malformed tg_device in unsafe_metadata is ignored and user gets allow', async () => {
+    const adapter = createClerkAdapter(makeTestGuard(), {
+      appId: MAGIC_APP_ID,
+      mode: 'shadow',
+      webhookSecret: TEST_WEBHOOK_SECRET,
+    })
+    const body = JSON.stringify({
+      type: 'user.created',
+      data: {
+        id: 'dc-bad-meta',
+        email_addresses: [{ id: 'e1', email_address: 'dc-bad-meta@tg.test' }],
+        phone_numbers: [],
+        primary_email_address_id: 'e1',
+        primary_phone_number_id: null,
+        external_accounts: [],
+        created_at: Date.now(),
+        unsafe_metadata: { tg_device: '!!!invalid!!!' },
+      },
+    })
+    const signed = signClerkWebhook(body, TEST_WEBHOOK_SECRET)
+    const req = makeRequest(body, { ...signed, 'content-type': 'application/json' })
+    const res = await adapter.handler(req)
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { received: boolean; decision: { tier: string } }
+    expect(json.decision.tier).toBe('allow')
+  })
+
+  it('3 sign-ups sharing one device ID end with the third at step_up in enforce mode', async () => {
+    const db = createInMemoryDatabase()
+    const sharedDevice = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4'
+
+    await seedUserWithDevice(db, 'dc-clerk-1', sharedDevice)
+    await seedUserWithDevice(db, 'dc-clerk-2', sharedDevice)
+
+    // enforce mode: tg returns the real computed tier (shadow always returns 'allow')
+    const tg = makeTestGuardForDb(db, 'enforce')
+    const adapter = createClerkAdapter(tg, {
+      appId: MAGIC_APP_ID,
+      mode: 'enforce',
+      webhookSecret: TEST_WEBHOOK_SECRET,
+    })
+
+    const body = makeClerkUserPayloadWithDevice('dc-clerk-3', sharedDevice)
+    const signed = signClerkWebhook(body, TEST_WEBHOOK_SECRET)
+    const req = makeRequest(body, { ...signed, 'content-type': 'application/json' })
+    const res = await adapter.handler(req)
+    // Clerk always returns 200; decision in body
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { received: boolean; decision: { tier: string } }
+    expect(json.decision.tier).toBe('step_up')
+  })
+})
+
+describe('readOrMintDeviceCookie', () => {
+  it('returns existing device ID when tg_device cookie is present', () => {
+    const existingId = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4'
+    const { deviceId, setCookieHeader } = readOrMintDeviceCookie(
+      `${DEVICE_COOKIE_NAME}=${existingId}`,
+    )
+    expect(deviceId).toBe(existingId)
+    expect(setCookieHeader).toBeNull()
+  })
+
+  it('mints a fresh ID and returns a Set-Cookie header when cookie is absent', () => {
+    const { deviceId, setCookieHeader } = readOrMintDeviceCookie(null)
+    expect(deviceId).toMatch(/^[a-f0-9]{32}$/)
+    expect(setCookieHeader).toContain(`${DEVICE_COOKIE_NAME}=`)
+    expect(setCookieHeader).toContain('HttpOnly')
+  })
+
+  it('mints a fresh ID when the cookie value is malformed', () => {
+    const { deviceId, setCookieHeader } = readOrMintDeviceCookie(`${DEVICE_COOKIE_NAME}=!!!bad!!!`)
+    expect(deviceId).toMatch(/^[a-f0-9]{32}$/)
+    expect(setCookieHeader).not.toBeNull()
   })
 })

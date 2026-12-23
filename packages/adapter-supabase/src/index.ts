@@ -16,6 +16,12 @@ import type {
   EvaluateInput,
   SignalSourceContext,
 } from '@tierguard/shared'
+import {
+  buildDeviceCookieHeader,
+  DEVICE_COOKIE_NAME,
+  mintDeviceId,
+  readDeviceCookie,
+} from '@tierguard/shared'
 
 // ---------------------------------------------------------------------------
 // Standard Webhooks signature verification (node:crypto, no external library)
@@ -106,6 +112,30 @@ interface SupabaseDbWebhookBody {
   /** Auth Hook format */
   event?: { action?: string; email?: string; user_id?: string }
   user?: SupabaseDbWebhookUser
+}
+
+/** HttpOnly cookie name used by the server to identify devices across signups. */
+export { DEVICE_COOKIE_NAME }
+
+/**
+ * Read the existing device ID from a Cookie header, or mint a fresh one if absent.
+ *
+ * Call this in your sign-up route or Next.js middleware. Store the returned
+ * deviceId in Supabase user_metadata as 'tg_device' at sign-up so the tierguard
+ * webhook handler can read it.
+ *
+ * @returns deviceId - the existing or freshly minted device ID
+ * @returns setCookieHeader - non-null only when a new ID was minted; append to
+ *   your response as a Set-Cookie header
+ */
+export function readOrMintDeviceCookie(cookieHeader: string | null): {
+  deviceId: string
+  setCookieHeader: string | null
+} {
+  const existing = readDeviceCookie(cookieHeader)
+  if (existing != null) return { deviceId: existing, setCookieHeader: null }
+  const deviceId = mintDeviceId()
+  return { deviceId, setCookieHeader: buildDeviceCookieHeader(deviceId) }
 }
 
 /** Options for createSupabaseAdapter. */
@@ -212,12 +242,23 @@ export function createSupabaseAdapter(
         return jsonResponse({ received: true }, 200)
       }
 
+      // Extract device ID from user_metadata. Treat as untrusted: validate via
+      // readDeviceCookie which enforces the same VALID_ID pattern as the cookie path.
+      const rawDeviceId =
+        typeof user.user_metadata?.tg_device === 'string' ? user.user_metadata.tg_device : null
+      const deviceCookieValue = readDeviceCookie(
+        rawDeviceId !== null ? `${DEVICE_COOKIE_NAME}=${rawDeviceId}` : null,
+      )
+      const browserPayload: Record<string, unknown> | null =
+        deviceCookieValue !== null ? { deviceCookie: deviceCookieValue } : null
+
       try {
         const result = await tg.evaluate({
           appId,
           externalId: user.id,
           email: user.email ?? null,
           phone: user.phone ?? null,
+          browserPayload,
         })
 
         if (mode === 'shadow') {

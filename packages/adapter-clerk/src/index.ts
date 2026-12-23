@@ -15,6 +15,12 @@ import type {
   EvaluateInput,
   SignalSourceContext,
 } from '@tierguard/shared'
+import {
+  buildDeviceCookieHeader,
+  DEVICE_COOKIE_NAME,
+  mintDeviceId,
+  readDeviceCookie,
+} from '@tierguard/shared'
 import { Webhook, WebhookVerificationError } from 'svix'
 
 // ---------------------------------------------------------------------------
@@ -45,11 +51,36 @@ interface ClerkUserData {
   primary_phone_number_id?: string | null
   external_accounts?: ClerkExternalAccount[]
   created_at?: number
+  unsafe_metadata?: Record<string, unknown>
 }
 
 interface ClerkWebhookEvent {
   type: string
   data: ClerkUserData
+}
+
+/** HttpOnly cookie name used by the server to identify devices across signups. */
+export { DEVICE_COOKIE_NAME }
+
+/**
+ * Read the existing device ID from a Cookie header, or mint a fresh one if absent.
+ *
+ * Call this in your sign-up route or Next.js middleware. Store the returned
+ * deviceId in Clerk unsafeMetadata as 'tg_device' before or right after the
+ * user is created so the tierguard webhook handler can read it.
+ *
+ * @returns deviceId - the existing or freshly minted device ID
+ * @returns setCookieHeader - non-null only when a new ID was minted; append to
+ *   your response as a Set-Cookie header
+ */
+export function readOrMintDeviceCookie(cookieHeader: string | null): {
+  deviceId: string
+  setCookieHeader: string | null
+} {
+  const existing = readDeviceCookie(cookieHeader)
+  if (existing != null) return { deviceId: existing, setCookieHeader: null }
+  const deviceId = mintDeviceId()
+  return { deviceId, setCookieHeader: buildDeviceCookieHeader(deviceId) }
 }
 
 /** Options for createClerkAdapter. */
@@ -158,6 +189,18 @@ export function createClerkAdapter(tg: TierguardInstance, opts: ClerkAdapterOpti
         userData.phone_numbers?.[0]
       const externalAccount = userData.external_accounts?.[0]
 
+      // Extract device ID from unsafeMetadata. Treat as untrusted: validate via
+      // readDeviceCookie which enforces the same VALID_ID pattern as the cookie path.
+      const rawDeviceId =
+        typeof userData.unsafe_metadata?.tg_device === 'string'
+          ? userData.unsafe_metadata.tg_device
+          : null
+      const deviceCookieValue = readDeviceCookie(
+        rawDeviceId !== null ? `${DEVICE_COOKIE_NAME}=${rawDeviceId}` : null,
+      )
+      const browserPayload: Record<string, unknown> | null =
+        deviceCookieValue !== null ? { deviceCookie: deviceCookieValue } : null
+
       try {
         const result = await tg.evaluate({
           appId,
@@ -166,6 +209,7 @@ export function createClerkAdapter(tg: TierguardInstance, opts: ClerkAdapterOpti
           phone: primaryPhone?.phone_number ?? null,
           provider: externalAccount?.provider ?? null,
           providerSub: externalAccount?.provider_user_id ?? null,
+          browserPayload,
         })
 
         // Clerk cannot block signups: always return 200.
