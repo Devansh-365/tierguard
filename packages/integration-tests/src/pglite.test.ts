@@ -11,6 +11,10 @@ import {
   scenarioFarmDetectedLate,
   scenarioIdempotency,
   scenarioLateSignalFarm,
+  scenarioPhase2EnforceGrant,
+  scenarioPhase2Idempotent,
+  scenarioPhase2ScoreMatchesSinglePhase,
+  scenarioPhase2ShadowGrant,
   scenarioRaceCondition,
   scenarioSameBrowserFarm,
   scenarioShadowVerdict,
@@ -79,5 +83,21 @@ describe('PGlite integration', () => {
 
   it('scenario 12: two-phase hard match', async () => {
     await scenarioTwoPhaseHardMatch(makePGliteDb())
+  })
+
+  it('scenario 13: phase-2 enforce mode freezes released grant for soft-signal farm', async () => {
+    await scenarioPhase2EnforceGrant(makePGliteDb())
+  })
+
+  it('scenario 14: shadow mode phase-2 records stricter verdict but leaves grant released', async () => {
+    await scenarioPhase2ShadowGrant(makePGliteDb())
+  })
+
+  it('scenario 15: phase-2 score equals single-phase score for same inputs', async () => {
+    await scenarioPhase2ScoreMatchesSinglePhase(makePGliteDb())
+  })
+
+  it('scenario 16: phase-2 running twice is a no-op (idempotent)', async () => {
+    await scenarioPhase2Idempotent(makePGliteDb())
   })
 })

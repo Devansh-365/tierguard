@@ -329,7 +329,7 @@ export async function evaluateTwoPhase(
           grantId: grant.id,
           amount: grant.amount,
           benefitType: grant.benefitType,
-          status: grant.status,
+          status: grantPlan.status === 'released' ? 'released' : grant.status,
           isNew,
         }
       }
@@ -410,11 +410,32 @@ export async function evaluateTwoPhase(
 }
 
 /**
+ * Tier ordering for grant action comparisons in phase 2.
+ * Higher rank = higher risk (stricter decision).
+ */
+const TIER_RANK: Record<DecisionTier, number> = {
+  allow: 0,
+  allow_reduced: 1,
+  step_up: 2,
+  hold: 3,
+  deny: 4,
+}
+
+/**
  * Phase 2 handler: called by the queue worker with the enqueued job.
  *
- * Processes soft signals, runs full scoring, and updates the account's
- * precomputed risk_score. If the tier changes significantly from phase 1,
- * a new async decision is recorded.
+ * Processes soft signals, runs full scoring with real co-sharing counts for
+ * all signals (fixing the previous bug where hard signals used totalSharingCount=1),
+ * updates the account's precomputed risk_score, records an async_rescore decision,
+ * and applies the verdict to the account's grant in enforce mode.
+ *
+ * Enforce mode: if the new tier is stricter than phase 1, freeze the grant;
+ * if the new tier is better (allow/allow_reduced) and the grant is pending,
+ * release it immediately.
+ *
+ * Shadow mode: record the real verdict but never touch grants.
+ *
+ * Idempotent: a second call for the same phase-1 decisionId is a no-op.
  */
 export async function runPhase2(
   job: AsyncJob,
@@ -430,10 +451,18 @@ export async function runPhase2(
   if (!payload.appId || !payload.accountId) return
 
   await db.transaction(async (tx: Tx) => {
+    // Idempotency: skip if this phase-1 decision was already rescored
+    const idempotencyKey = `phase2:${payload.decisionId}`
+    const existingRescore = await tx.decisions.findByIdempotencyKey(payload.appId, idempotencyKey)
+    if (existingRescore) {
+      await tx.asyncJobs.updateStatus(job.id, 'completed')
+      return
+    }
+
     const account = await tx.accounts.getById(payload.accountId)
     if (!account) return
 
-    // Upsert soft signals
+    // Upsert soft signals and compute soft signal scores with real co-sharing counts
     const softScores: SignalScore[] = []
     for (const sig of payload.softSignals) {
       const signalType = sig.signalType as Parameters<typeof tx.signals.upsert>[0]['signalType']
@@ -480,45 +509,91 @@ export async function runPhase2(
       }
     }
 
-    // Combine with existing hard signals for full scoring
+    // Combine with existing hard signals; query real co-sharing counts for each
+    // (previously these were hardcoded to 1, causing phase 2 to under-score hard-signal farms)
     const hardSignals = await tx.signals.getByAccount(payload.accountId)
-    const hardScores: SignalScore[] = hardSignals
-      .filter((s) => s.linkTier === 'hard')
-      .map((s) => {
-        const entry = SIGNAL_CATALOGUE_MAP.get(s.signalType)
-        return {
-          signalType: s.signalType,
-          confidence: s.confidence,
-          linkable: s.linkable,
-          linkTier: 'hard' as const,
-          category: entry?.category ?? 'IDENTITY',
-          totalSharingCount: 1, // conservative: won't re-query co-sharing
-        }
+    const hardScores: SignalScore[] = []
+    for (const s of hardSignals.filter((sig) => sig.linkTier === 'hard')) {
+      const entry = SIGNAL_CATALOGUE_MAP.get(s.signalType)
+      let totalSharingCount = 1
+      if (s.linkable) {
+        const fanOutCap = entry?.fanOutCap ?? 10
+        const coSharers = await tx.signals.findCoSharing(
+          payload.appId,
+          s.signalType,
+          s.valueHash,
+          fanOutCap + 1,
+        )
+        totalSharingCount = coSharers.length
+      }
+      hardScores.push({
+        signalType: s.signalType,
+        confidence: s.confidence,
+        linkable: s.linkable,
+        linkTier: 'hard' as const,
+        category: entry?.category ?? 'IDENTITY',
+        totalSharingCount,
       })
+    }
 
     const allScores = [...hardScores, ...softScores]
-    const scorerOutput = computeScore({ signals: allScores, hasClusterAbuse: false })
+
+    // Check cluster abuse (3+ cluster members = cluster abuse bonus in scorer)
+    let hasClusterAbuseFlag = false
+    if (account.clusterId) {
+      const cluster = await tx.clusters.getById(account.clusterId)
+      hasClusterAbuseFlag = (cluster?.memberCount ?? 0) >= 3
+    }
+
+    const scorerOutput = computeScore({ signals: allScores, hasClusterAbuse: hasClusterAbuseFlag })
     const tier = scoreToTier(scorerOutput.finalScore)
 
     // Update precomputed score
     await tx.accounts.updateRiskScore(payload.accountId, scorerOutput.finalScore, tier)
 
-    // If tier differs from phase 1 decision, record an async rescore decision
-    const phase1Decision = await tx.decisions.getById(payload.decisionId)
-    if (phase1Decision && phase1Decision.decision !== tier) {
-      await tx.decisions.insert({
-        appId: payload.appId,
-        accountId: payload.accountId,
-        trigger: 'async_rescore',
-        phase: 'async',
-        decision: tier,
-        scoringModelVersion: SCORING_MODEL_VERSION,
-        reasons: [...scorerOutput.reasons],
-        rawScore: scorerOutput.rawScore,
-        finalScore: scorerOutput.finalScore,
-        mode: config.mode,
-        durationMs: 0,
-      })
+    // Always record the async_rescore decision; idempotencyKey prevents double-write
+    await tx.decisions.insert({
+      appId: payload.appId,
+      accountId: payload.accountId,
+      trigger: 'async_rescore',
+      phase: 'async',
+      decision: tier,
+      scoringModelVersion: SCORING_MODEL_VERSION,
+      reasons: [...scorerOutput.reasons],
+      rawScore: scorerOutput.rawScore,
+      finalScore: scorerOutput.finalScore,
+      mode: config.mode,
+      idempotencyKey,
+      durationMs: 0,
+    })
+
+    // Apply grant actions in enforce mode only; shadow mode never touches grants
+    if (config.mode === 'enforce') {
+      const phase1Decision = await tx.decisions.getById(payload.decisionId)
+      if (phase1Decision) {
+        const newRank = TIER_RANK[tier]
+        const phase1Rank = TIER_RANK[phase1Decision.decision]
+
+        const grants = await tx.grants.listForAccount(payload.appId, payload.accountId)
+        const phase1Grant = grants.find((g) => g.decisionId === payload.decisionId) ?? null
+
+        if (phase1Grant) {
+          if (newRank > phase1Rank) {
+            // Phase 2 is stricter. Match single-phase: step_up and hold keep credits pending
+            // (an OTP, card check or human review can still release them), deny freezes them.
+            if (tier === 'deny') {
+              if (phase1Grant.status === 'released' || phase1Grant.status === 'pending') {
+                await tx.grants.setStatus(phase1Grant.id, 'frozen')
+              }
+            } else if (newRank >= TIER_RANK.step_up && phase1Grant.status === 'released') {
+              await tx.grants.setStatus(phase1Grant.id, 'pending')
+            }
+          } else if (newRank < TIER_RANK.step_up && phase1Grant.status === 'pending') {
+            // Phase 2 cleared the account; release the pending grant immediately
+            await tx.grants.setStatus(phase1Grant.id, 'released')
+          }
+        }
+      }
     }
 
     await tx.asyncJobs.updateStatus(job.id, 'completed')

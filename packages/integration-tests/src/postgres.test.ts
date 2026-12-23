@@ -13,6 +13,10 @@ import {
   scenarioFarmDetectedLate,
   scenarioIdempotency,
   scenarioLateSignalFarm,
+  scenarioPhase2EnforceGrant,
+  scenarioPhase2Idempotent,
+  scenarioPhase2ScoreMatchesSinglePhase,
+  scenarioPhase2ShadowGrant,
   scenarioRaceCondition,
   scenarioSameBrowserFarm,
   scenarioShadowVerdict,
@@ -100,5 +104,25 @@ describe.skipIf(!databaseUrl)('Postgres integration', () => {
   it('scenario 12: two-phase hard match', async () => {
     if (!dbHandle) return
     await scenarioTwoPhaseHardMatch(dbHandle.db)
+  })
+
+  it('scenario 13: phase-2 enforce mode freezes released grant for soft-signal farm', async () => {
+    if (!dbHandle) return
+    await scenarioPhase2EnforceGrant(dbHandle.db)
+  })
+
+  it('scenario 14: shadow mode phase-2 records stricter verdict but leaves grant released', async () => {
+    if (!dbHandle) return
+    await scenarioPhase2ShadowGrant(dbHandle.db)
+  })
+
+  it('scenario 15: phase-2 score equals single-phase score for same inputs', async () => {
+    if (!dbHandle) return
+    await scenarioPhase2ScoreMatchesSinglePhase(dbHandle.db)
+  })
+
+  it('scenario 16: phase-2 running twice is a no-op (idempotent)', async () => {
+    if (!dbHandle) return
+    await scenarioPhase2Idempotent(dbHandle.db)
   })
 })

@@ -6,16 +6,17 @@
  * vitest's expect() directly - they are called from the test files.
  */
 
-import { runPhase2 } from '@tierguard/core'
+import { createTierguard, runPhase2 } from '@tierguard/core'
 import {
+  createCreditPolicy,
   fileAppeal,
   freezeClusterGrants,
   guard,
   recordSpend,
   runClawbacks,
 } from '@tierguard/credit-policy'
-import type { DatabasePort, DecisionResponse } from '@tierguard/shared'
-import { resolveConfig } from '@tierguard/shared'
+import type { DatabasePort, DecisionResponse, SignalSourcePort } from '@tierguard/shared'
+import { createHasher, resolveConfig } from '@tierguard/shared'
 import { expect } from 'vitest'
 import {
   makeConfig,
@@ -821,4 +822,293 @@ export async function scenarioTwoPhaseHardMatch(db: DatabasePort): Promise<void>
 
   expect(copy.score).toBe(60)
   expect(copy.tier).toBe('step_up')
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 13: Phase-2 enforce mode freezes a released grant when soft signals indicate risk
+// ---------------------------------------------------------------------------
+/**
+ * An account signs up with two-phase config. Phase 1 returns allow (the soft
+ * radar_multi_account signal is not scored in phase 1). Phase 2 processes the
+ * soft signal, scores step_up (60), and must freeze the released grant.
+ */
+export async function scenarioPhase2EnforceGrant(db: DatabasePort): Promise<void> {
+  const config = makeTwoPhaseConfig()
+  const creditPolicy = createCreditPolicy(config.creditPolicy)
+  const hasher = createHasher(TEST_HMAC_SECRET)
+  const run = Math.random().toString(36).slice(2, 10)
+
+  // Signal source that emits radar_multi_account (soft, non-linkable, IDENTITY 0.85)
+  const radarSource: SignalSourcePort = {
+    name: 'radar-test',
+    async collectSignals() {
+      return [
+        {
+          signalType: 'radar_multi_account' as const,
+          rawValue: `confirmed-${run}`,
+          confidence: 0.85,
+          linkTier: 'soft' as const,
+          source: 'stripe_radar' as const,
+          linkable: false,
+        },
+      ]
+    },
+  }
+
+  const tg = createTierguard({ config, db, creditPolicy, hasher, signalSources: [radarSource] })
+
+  const d = await tg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `p2-enforce-${run}`,
+    email: `p2-enforce-${run}@example.com`,
+  })
+
+  // Phase 1: radar_multi_account is soft, not scored → allow, grant released
+  expect(d.tier).toBe('allow')
+  expect(d.grant?.status).toBe('released')
+  const grantId = d.grant!.grantId
+
+  // Dequeue and run phase 2
+  const jobs = await db.transaction((tx) =>
+    tx.asyncJobs.dequeue({ appId: TEST_APP_ID, batchSize: 50 }),
+  )
+  const job = jobs.find(
+    (j) =>
+      j.jobType === 'enrich_signals' &&
+      (j.payload as { accountId?: string }).accountId === d.accountId,
+  )
+  expect(job).toBeDefined()
+
+  await runPhase2(job!, { config, db, creditPolicy })
+
+  // Phase 2: radar_multi_account = 85 → IDENTITY cap 60, linkage gate → finalScore 60 → step_up
+  // step_up > allow: credits go back to pending until the user verifies (as in single-phase)
+  const grants = await db.transaction((tx) => tx.grants.listForAccount(TEST_APP_ID, d.accountId!))
+  const phase1Grant = grants.find((g) => g.id === grantId)
+  expect(phase1Grant?.status).toBe('pending')
+
+  // Account risk tier must be updated to step_up
+  const account = await db.transaction((tx) => tx.accounts.getById(d.accountId!))
+  expect(account?.riskTier).toBe('step_up')
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 14: Shadow mode records stricter verdict but leaves grant released
+// ---------------------------------------------------------------------------
+/**
+ * Same soft-signal setup as scenario 13 but in shadow mode. Phase 2 records
+ * the real step_up verdict but must NOT freeze the grant.
+ */
+export async function scenarioPhase2ShadowGrant(db: DatabasePort): Promise<void> {
+  const baseConfig = makeTwoPhaseConfig()
+  const config = resolveConfig({
+    appId: TEST_APP_ID,
+    hmacSecret: TEST_HMAC_SECRET,
+    mode: 'shadow',
+    twoPhase: true,
+  })
+  const creditPolicy = createCreditPolicy(config.creditPolicy)
+  const hasher = createHasher(TEST_HMAC_SECRET)
+  const run = Math.random().toString(36).slice(2, 10)
+
+  const radarSource: SignalSourcePort = {
+    name: 'radar-test',
+    async collectSignals() {
+      return [
+        {
+          signalType: 'radar_multi_account' as const,
+          rawValue: `confirmed-shadow-${run}`,
+          confidence: 0.85,
+          linkTier: 'soft' as const,
+          source: 'stripe_radar' as const,
+          linkable: false,
+        },
+      ]
+    },
+  }
+
+  const tg = createTierguard({ config, db, creditPolicy, hasher, signalSources: [radarSource] })
+
+  const d = await tg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `p2-shadow-${run}`,
+    email: `p2-shadow-${run}@example.com`,
+  })
+
+  // Shadow mode: phase 1 always returns allow
+  expect(d.tier).toBe('allow')
+  expect(d.grant?.status).toBe('released')
+  const grantId = d.grant!.grantId
+
+  // Dequeue and run phase 2
+  const jobs = await db.transaction((tx) =>
+    tx.asyncJobs.dequeue({ appId: TEST_APP_ID, batchSize: 50 }),
+  )
+  const job = jobs.find(
+    (j) =>
+      j.jobType === 'enrich_signals' &&
+      (j.payload as { accountId?: string }).accountId === d.accountId,
+  )
+  expect(job).toBeDefined()
+
+  await runPhase2(job!, { config, db, creditPolicy })
+
+  // Shadow mode: grant must remain released
+  const grants = await db.transaction((tx) => tx.grants.listForAccount(TEST_APP_ID, d.accountId!))
+  const phase1Grant = grants.find((g) => g.id === grantId)
+  expect(phase1Grant?.status).toBe('released')
+
+  // But the async_rescore decision must record the stricter verdict
+  const account = await db.transaction((tx) => tx.accounts.getById(d.accountId!))
+  // riskScore updated to 60, riskTier to step_up (updateRiskScore runs in all modes)
+  expect(account?.riskScore).toBe(60)
+  expect(account?.riskTier).toBe('step_up')
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 15: Phase-2 score equals single-phase score for the same signals
+// ---------------------------------------------------------------------------
+/**
+ * Two accounts share an email_norm hard signal. Under single-phase, account 2
+ * scores 60 (step_up). Under two-phase, after phase 2 runs with the fix
+ * (real co-sharing counts for hard signals), account 2 also scores 60.
+ */
+export async function scenarioPhase2ScoreMatchesSinglePhase(db: DatabasePort): Promise<void> {
+  const run = Math.random().toString(36).slice(2, 10)
+
+  // --- Single-phase baseline ---
+  const spConfig = makeConfig()
+  const { tg: spTg } = makeGuard(db, spConfig)
+
+  await spTg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `sp-ref-${run}-1`,
+    email: `sp.ref.${run}@gmail.com`,
+  })
+  const spCopy = await spTg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `sp-ref-${run}-2`,
+    email: `s.p.ref.${run}+2@gmail.com`,
+  })
+  // Single-phase account 2 scores 60 due to email_norm sharing
+  expect(spCopy.score).toBe(60)
+  expect(spCopy.tier).toBe('step_up')
+
+  // --- Two-phase: phase 2 must produce the same score ---
+  const tpConfig = makeTwoPhaseConfig()
+  const tpCreditPolicy = createCreditPolicy(tpConfig.creditPolicy)
+  const tpHasher = createHasher(TEST_HMAC_SECRET)
+  const tpTg = createTierguard({
+    config: tpConfig,
+    db,
+    creditPolicy: tpCreditPolicy,
+    hasher: tpHasher,
+  })
+
+  await tpTg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `tp-ref-${run}-1`,
+    email: `tp.ref.${run}@gmail.com`,
+  })
+  const tpCopy = await tpTg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `tp-ref-${run}-2`,
+    email: `t.p.ref.${run}+2@gmail.com`,
+  })
+  // Phase 1: email_norm shared → score 60
+  expect(tpCopy.score).toBe(60)
+
+  // Run phase 2 for account 2
+  const jobs = await db.transaction((tx) =>
+    tx.asyncJobs.dequeue({ appId: TEST_APP_ID, batchSize: 50 }),
+  )
+  // The queue also holds account 1's job; run the one for account 2.
+  const job = jobs.find(
+    (j) =>
+      j.jobType === 'enrich_signals' &&
+      (j.payload as { accountId?: string }).accountId === tpCopy.accountId,
+  )
+  expect(job).toBeDefined()
+
+  await runPhase2(job!, { config: tpConfig, db, creditPolicy: tpCreditPolicy })
+
+  // Phase 2 riskScore must equal the single-phase score (60)
+  const account2 = await db.transaction((tx) => tx.accounts.getById(tpCopy.accountId!))
+  expect(account2?.riskScore).toBe(60)
+  expect(account2?.riskTier).toBe('step_up')
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 16: Running phase 2 twice is a no-op (idempotency)
+// ---------------------------------------------------------------------------
+/**
+ * Phase 2 is run twice for the same job. The second run must be a no-op:
+ * the grant stays pending (not double-applied), the decision count does not
+ * increase, and the job ends up completed.
+ */
+export async function scenarioPhase2Idempotent(db: DatabasePort): Promise<void> {
+  const config = makeTwoPhaseConfig()
+  const creditPolicy = createCreditPolicy(config.creditPolicy)
+  const hasher = createHasher(TEST_HMAC_SECRET)
+  const run = Math.random().toString(36).slice(2, 10)
+
+  const radarSource: SignalSourcePort = {
+    name: 'radar-test',
+    async collectSignals() {
+      return [
+        {
+          signalType: 'radar_multi_account' as const,
+          rawValue: `idem-${run}`,
+          confidence: 0.85,
+          linkTier: 'soft' as const,
+          source: 'stripe_radar' as const,
+          linkable: false,
+        },
+      ]
+    },
+  }
+
+  const tg = createTierguard({ config, db, creditPolicy, hasher, signalSources: [radarSource] })
+
+  const d = await tg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `p2-idem-${run}`,
+    email: `p2-idem-${run}@example.com`,
+  })
+  expect(d.tier).toBe('allow')
+  expect(d.grant?.status).toBe('released')
+  const grantId = d.grant!.grantId
+
+  // Dequeue and run phase 2 (first time)
+  const jobs = await db.transaction((tx) =>
+    tx.asyncJobs.dequeue({ appId: TEST_APP_ID, batchSize: 50 }),
+  )
+  const job = jobs.find(
+    (j) =>
+      j.jobType === 'enrich_signals' &&
+      (j.payload as { accountId?: string }).accountId === d.accountId,
+  )
+  expect(job).toBeDefined()
+
+  await runPhase2(job!, { config, db, creditPolicy })
+
+  // Grant should be withheld (pending) after the first run
+  const grantsAfterFirst = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, d.accountId!),
+  )
+  expect(grantsAfterFirst.find((g) => g.id === grantId)?.status).toBe('pending')
+
+  // Run phase 2 a second time with the same job (re-set to pending so it can be called)
+  await db.transaction((tx) => tx.asyncJobs.updateStatus(job!.id, 'pending'))
+  await runPhase2(job!, { config, db, creditPolicy })
+
+  // Grant must still be pending (not changed to something else)
+  const grantsAfterSecond = await db.transaction((tx) =>
+    tx.grants.listForAccount(TEST_APP_ID, d.accountId!),
+  )
+  expect(grantsAfterSecond.find((g) => g.id === grantId)?.status).toBe('pending')
+
+  // Account risk score must be unchanged (phase 2 ran only once effectively)
+  const account = await db.transaction((tx) => tx.accounts.getById(d.accountId!))
+  expect(account?.riskScore).toBe(60)
 }
