@@ -998,7 +998,7 @@ export function databasePortConformanceSuite(makeDb: () => DatabasePort): void {
           tx.asyncJobs.enqueue({
             appId: MAGIC_APP_ID,
             jobType: 'rescore',
-            payload: { accountId: 'x' },
+            payload: { accountId: 'x', nested: { n: 1 } },
           }),
         )
         const jobs = await db.transaction((tx) =>
@@ -1006,6 +1006,8 @@ export function databasePortConformanceSuite(makeDb: () => DatabasePort): void {
         )
         expect(jobs.length).toBe(1)
         expect(jobs[0]?.status).toBe('processing')
+        // The payload must come back as the same object, not a JSON string.
+        expect(jobs[0]?.payload).toEqual({ accountId: 'x', nested: { n: 1 } })
       })
 
       it('runAfter: job not dequeued before its run_after time', async () => {

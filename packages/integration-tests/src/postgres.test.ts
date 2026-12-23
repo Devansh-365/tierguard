@@ -106,7 +106,7 @@ describe.skipIf(!databaseUrl)('Postgres integration', () => {
     await scenarioTwoPhaseHardMatch(dbHandle.db)
   })
 
-  it('scenario 13: phase-2 enforce mode freezes released grant for soft-signal farm', async () => {
+  it('scenario 13: phase-2 enforce mode withholds a released grant for a soft-signal farm', async () => {
     if (!dbHandle) return
     await scenarioPhase2EnforceGrant(dbHandle.db)
   })

@@ -85,7 +85,7 @@ describe('PGlite integration', () => {
     await scenarioTwoPhaseHardMatch(makePGliteDb())
   })
 
-  it('scenario 13: phase-2 enforce mode freezes released grant for soft-signal farm', async () => {
+  it('scenario 13: phase-2 enforce mode withholds a released grant for a soft-signal farm', async () => {
     await scenarioPhase2EnforceGrant(makePGliteDb())
   })
 

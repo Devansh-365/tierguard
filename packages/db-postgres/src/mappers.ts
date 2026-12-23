@@ -71,6 +71,26 @@ function bool(v: unknown): boolean {
  * postgres.js with unsafe() can return JSONB columns as JSON strings instead of
  * already-parsed objects. This function handles both cases.
  */
+/**
+ * Coerce a JSONB column to an object. Writes pass JSON.stringify(value), which postgres.js
+ * stores as a JSONB string, so rows read back as '{"a":1}'. Parsing here also repairs rows
+ * already stored that way.
+ */
+function parseJsonbObject(v: unknown): Record<string, unknown> | null {
+  if (v == null) return null
+  if (typeof v === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(v)
+      return parsed != null && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null
+    } catch {
+      return null
+    }
+  }
+  return typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+}
+
 function parseJsonbArray(v: unknown): unknown[] {
   if (Array.isArray(v)) return v
   if (typeof v === 'string') {
@@ -110,7 +130,7 @@ export function mapSignal(row: DbRow): Signal {
     accountId: str(row.account_id),
     signalType: str(row.signal_type) as Signal['signalType'],
     valueHash: str(row.value_hash),
-    valueMeta: (row.value_meta as Record<string, unknown> | null) ?? null,
+    valueMeta: parseJsonbObject(row.value_meta),
     confidence: num(row.confidence),
     linkTier: str(row.link_tier) as Signal['linkTier'],
     source: str(row.source) as Signal['source'],
@@ -162,7 +182,7 @@ export function mapDecision(row: DbRow): Decision {
     reasons: parseJsonbArray(row.reasons) as Decision['reasons'],
     rawScore: num(row.raw_score),
     finalScore: num(row.final_score),
-    creditPolicy: (row.credit_policy as Record<string, unknown> | null) ?? null,
+    creditPolicy: parseJsonbObject(row.credit_policy),
     mode: str(row.mode) as Decision['mode'],
     failureMode: maybeStr(row.failure_mode),
     idempotencyKey: maybeStr(row.idempotency_key),
@@ -227,13 +247,13 @@ export function mapAsyncJob(row: DbRow): AsyncJob {
     id: str(row.id),
     appId: str(row.app_id),
     jobType: str(row.job_type) as AsyncJob['jobType'],
-    payload: (row.payload as Record<string, unknown>) ?? {},
+    payload: parseJsonbObject(row.payload) ?? {},
     status: str(row.status) as AsyncJob['status'],
     attempts: num(row.attempts),
     maxAttempts: num(row.max_attempts),
     lockedUntil: maybeDate(row.locked_until),
     runAfter: maybeDate(row.run_after),
-    cursorState: (row.cursor_state as Record<string, unknown> | null) ?? null,
+    cursorState: parseJsonbObject(row.cursor_state),
     error: maybeStr(row.error),
     createdAt: asDate(row.created_at),
     completedAt: maybeDate(row.completed_at),
@@ -258,7 +278,7 @@ export function mapSweepLease(row: DbRow): SweepLease {
     owner: maybeStr(row.owner),
     startedAt: maybeDate(row.started_at),
     expiresAt: asDate(row.expires_at),
-    cursorState: (row.cursor_state as Record<string, unknown> | null) ?? null,
+    cursorState: parseJsonbObject(row.cursor_state),
   }
 }
 
