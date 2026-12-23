@@ -43,7 +43,7 @@ tierguard links accounts only on clues that really belong to one person: the sam
 | Make a new account with the same Google or GitHub login | Links the accounts on the login's account ID |
 | Add the same card a week later | Links every account that used it. The oldest keeps its credits. The others have their unused credits frozen and lose them after 48 hours unless they appeal |
 | Verify the same phone number | Links the accounts once the OTP check passes |
-| Use a fresh inbox on the same laptop and Wi-Fi | Links the accounts on the browser's cookie. A second account on one browser is fine, since families share laptops. The third has to pass a phone or card check, and the fifth is held for review |
+| Use a fresh inbox on the same laptop and Wi-Fi | Links the accounts on the browser's cookie. A second account on one browser still signs up, since families share laptops, though on the same Wi-Fi it gets reduced credits. The third has to pass a phone or card check, and the fifth is held for review |
 | Sign up from a shared office or college network | Adds a few points. A shared IP address never links two people by itself |
 | Script a burst of sign-ups or drive a headless browser | Adds points for the burst. The optional bot check flags automated browsers |
 | Fire 100 spend requests at once to overdraw | `guard()` checks the balance inside one database transaction, so it never goes below zero |

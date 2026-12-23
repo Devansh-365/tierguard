@@ -46,7 +46,8 @@ Scores are noisy-OR summed per category then capped. Weak signals alone never re
 
 One rule sits on top of the caps. When 3 or more accounts carry the same device cookie, the
 score is raised to at least 60 (`step_up`); at 5 or more, to at least 80 (`hold`). Two accounts
-on one browser, like a shared family laptop, are left alone.
+on one browser, like a shared family laptop, get no floor. If they also share a network, the
+second one can still get reduced credits from those clues.
 
 ## Tiers
 
