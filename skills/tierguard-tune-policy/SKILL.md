@@ -40,7 +40,7 @@ The shadow report shows:
 Review the report output with these questions:
 
 1. **False positive rate**: What fraction of `hold` and `deny` decisions are on accounts you recognise as legitimate? Above 2% is a signal to loosen thresholds.
-2. **Top reason codes**: Are `DEVICE_COOKIE_MATCH` or `IP_MATCH` dominating? These are soft signals with low confidence; they should not outweigh identity signals alone.
+2. **Top reason codes**: Is `IP_MATCH` dominating? It is a soft signal with low confidence and should not outweigh identity signals. If `DEVICE_SHARED` is common, check whether those browsers are shared machines (labs, kiosks) before loosening anything: three or more accounts on one browser cookie is the classic farm pattern.
 3. **Grant amounts**: Are you granting more credits than your cost model allows? Or too few, causing legitimate users to hit the daily cap immediately?
 4. **Model tier routing**: Are you routing `allow_reduced` users to the cheapest model correctly?
 

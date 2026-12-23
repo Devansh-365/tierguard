@@ -59,8 +59,8 @@ get_cluster(cluster_id: "<id>")
 
 For each shared signal, ask:
 
-1. **Is the link tier hard or soft?** Hard signals (OAuth sub, card fingerprint, email hash, phone hash) are near-zero false positive. Soft signals (device cookie, IP, ASN, browser fingerprint) can be shared legitimately.
-2. **Is the fan-out plausible?** A device cookie shared by 3 accounts on the same household IP is plausible. The same cookie shared by 40 accounts from 15 different countries is not.
+1. **Is the link tier hard or soft?** Hard signals (OAuth sub, card fingerprint, email hash, phone hash) are near-zero false positive. The device cookie is also hard, so it groups accounts, but a household can share it. Soft signals (IP, ASN, browser fingerprint) can be shared legitimately.
+2. **Is the fan-out plausible?** A device cookie shared by 3 accounts on the same household IP is plausible, and it only triggers `step_up` (`DEVICE_SHARED`), not a block. The same cookie shared by 40 accounts from 15 different countries is not.
 3. **Is there a high-confidence soft signal driving the score without any hard signal?** A score above 80 driven only by soft signals may be a false positive. The linkage gate caps the score at 60 when no identity or device linkage is present, but check whether the cap was applied.
 4. **Were there any recent merges?** The `merge_log` records merges in the last 15 minutes; a reconciler re-check is automatic. If the cluster is very new, wait for the re-check before acting.
 
@@ -111,6 +111,6 @@ npx tierguard grants unfreeze <grant_id>
 
 **Office network false positives**: Many accounts sharing one IP or ASN is expected for teams using the same corporate network. Check whether the email hashes are distinct. If they are all different and there are no hard-signal matches, the cluster is likely a false positive driven by NETWORK category soft signals.
 
-**Family device false positives**: A device cookie shared by two accounts with distinct email hashes and no other links is a typical household scenario. Approve the cluster or split it.
+**Family device false positives**: A device cookie shared by two accounts with distinct email hashes and no other links is a typical household scenario. Two accounts stay `allow`; from the third, `DEVICE_SHARED` raises the tier to `step_up`. If the group is a real household, approve the cluster or split it.
 
 **Actual abuse pattern**: Multiple accounts share one OAuth sub hash, one card fingerprint hash, or one email hash. These are hard signals; the merge was correct.

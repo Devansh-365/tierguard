@@ -33,7 +33,7 @@ If your product gives away free credits, some people will come back for more. Th
 
 The usual fixes hit the wrong people. Blocking by IP address locks out a whole college hostel, or an office behind one router. Asking for a card at sign-up loses honest sign-ups along with the farmers. Paid fraud APIs send your users' data to someone else's servers and bill you for every check.
 
-tierguard links accounts only on clues that really belong to one person: the same card, Google login, phone number or inbox. Weaker clues, like a shared network or device, add points to a score but never merge two people on their own. It runs inside your app and keeps its data in your own Postgres.
+tierguard links accounts only on clues that really belong to one person: the same card, Google login, phone number, inbox or browser cookie. Weaker clues, like a shared network or a common device model, add points to a score but never merge two people on their own. It runs inside your app and keeps its data in your own Postgres.
 
 ## What it catches
 
@@ -43,7 +43,7 @@ tierguard links accounts only on clues that really belong to one person: the sam
 | Make a new account with the same Google or GitHub login | Links the accounts on the login's account ID |
 | Add the same card a week later | Links every account that used it. The oldest keeps its credits. The others have their unused credits frozen and lose them after 48 hours unless they appeal |
 | Verify the same phone number | Links the accounts once the OTP check passes |
-| Use a fresh inbox on the same laptop and Wi-Fi | Adds points without linking. With the default rules that means half the credits, released after 24 hours |
+| Use a fresh inbox on the same laptop and Wi-Fi | Links the accounts on the browser's cookie. A second account on one browser is fine, since families share laptops. The third has to pass a phone or card check, and the fifth is held for review |
 | Sign up from a shared office or college network | Adds a few points. A shared IP address never links two people by itself |
 | Script a burst of sign-ups or drive a headless browser | Adds points for the burst. The optional bot check flags automated browsers |
 | Fire 100 spend requests at once to overdraw | `guard()` checks the balance inside one database transaction, so it never goes below zero |
@@ -162,7 +162,7 @@ Each sign-up gets a score from 0 to 100 and lands in one of five bands. The amou
 | 80 to 89 | Hold | 1,000, released when you approve it in the review queue |
 | 90 to 100 | Deny | None |
 
-Strong clues put accounts in the same group: card, Google or GitHub login, phone, inbox. Weak clues only raise the score: device, network, browser, sign-up bursts. Clues combine, so the points do not simply add up.
+Strong clues put accounts in the same group: card, Google or GitHub login, phone, inbox, browser cookie. Weak clues only raise the score: device fingerprint, network, browser version, sign-up bursts. Clues combine, so the points do not simply add up. One rule sits on top: three or more accounts on one browser cookie need a phone or card check, and five or more are held, whatever the score says.
 
 When a strong clue shows up late (say a card check a week after sign-up), the oldest account in the group keeps what it has. The others have their unused credits frozen, including credits still waiting to be released. Credits already spent are never charged back.
 

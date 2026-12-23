@@ -318,7 +318,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
       <!-- clue nodes -->
       <rect x="250" y="40" width="130" height="40" rx="8" fill="#2f5d50"/><text x="315" y="65" fill="#fff" font-weight="700">card ••4421</text>
       <rect x="250" y="190" width="130" height="40" rx="8" fill="#2f5d50"/><text x="315" y="215" fill="#fff" font-weight="700">phone +91…</text>
-      <rect x="620" y="40" width="140" height="40" rx="8" fill="#fff" stroke="#b8b2a5" stroke-dasharray="5 4"/><text x="690" y="65">device cookie</text>
+      <rect x="620" y="40" width="140" height="40" rx="8" fill="#fff" stroke="#b8b2a5" stroke-dasharray="5 4"/><text x="690" y="65">fingerprint</text>
       <rect x="620" y="200" width="140" height="40" rx="8" fill="#fff" stroke="#b8b2a5" stroke-dasharray="5 4"/><text x="690" y="225">Jio IP (300 users)</text>
     </g>
     <g stroke="#2f5d50" stroke-width="3" fill="none">
@@ -341,7 +341,7 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
     <tr><td>Same card (Stripe or Razorpay fingerprint)</td><td><span class="hs hard">strong</span></td><td class="num">0.95</td><td class="num">10</td><td class="muted">Company cards shared by a team</td></tr>
     <tr><td>Same email (dots and +tags removed)</td><td><span class="hs hard">strong</span></td><td class="num">0.90</td><td class="num">10</td><td class="muted">Recycled addresses</td></tr>
     <tr><td>Same verified phone (+91 normalized)</td><td><span class="hs hard">strong</span></td><td class="num">0.85</td><td class="num">10</td><td class="muted">Virtual numbers, reassigned numbers</td></tr>
-    <tr><td>Same device cookie</td><td><span class="hs soft">weak</span></td><td class="num">0.75</td><td class="num">15</td><td class="muted">Family laptops, office and lab machines. That is why it is weak now</td></tr>
+    <tr><td>Same device cookie</td><td><span class="hs hard">strong</span></td><td class="num">0.75</td><td class="num">15</td><td class="muted">Family laptops, so 2 accounts on one browser are fine. 3 or more must verify, 5 or more are held</td></tr>
     <tr><td>Same browser fingerprint</td><td><span class="hs soft">weak</span></td><td class="num">0.50</td><td class="num">20</td><td class="muted">Identical phones; changes after updates</td></tr>
     <tr><td>Bot detected, Stripe Radar verdict</td><td><span class="hs nl">points only</span></td><td class="num">0.70 to 0.85</td><td class="num">n/a</td><td class="muted">A verdict about one account, so it adds points but never connects accounts</td></tr>
     <tr><td>Same IP (IPv6 grouped by /64), user agent</td><td><span class="hs soft">weak</span></td><td class="num">0.05 to 0.15</td><td class="num">50</td><td class="muted">Hundreds of Indian mobile users share one IP</td></tr>
@@ -474,17 +474,17 @@ footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid va
         <tr><td>No shared card, phone or device cookie</td><td class="num">0</td></tr>
         <tr class="total"><td>Total</td><td class="num">14</td></tr>
       </table>
-      <p style="margin-top:10px;font-size:14px">Full credits. Even on a shared family laptop, the device cookie is now weak, so it can't merge them into anyone's farm.</p>
+      <p style="margin-top:10px;font-size:14px">Full credits. A shared family laptop is fine too: two accounts on one device cookie stay allowed, and only a third has to verify.</p>
     </div>
     <div class="ex">
-      <h3>One person, 6 Gmail accounts <span class="pill step">VERIFY · 69</span></h3>
+      <h3>One person, 6 Gmail accounts, one browser <span class="pill step">HOLD · 80</span></h3>
       <table>
-        <tr><td>Same device cookie and fingerprint as earlier accounts</td><td class="num">+35</td></tr>
-        <tr><td>6 signups from one network in an hour</td><td class="num">+30</td></tr>
-        <tr><td>Same IP prefix</td><td class="num">+4</td></tr>
-        <tr class="total"><td>Total</td><td class="num">69</td></tr>
+        <tr><td>Same device cookie and fingerprint as earlier accounts (device cap)</td><td class="num">+30</td></tr>
+        <tr><td>Same browser version</td><td class="num">+2</td></tr>
+        <tr><td>Sixth account on one device cookie: raised to the hold floor</td><td class="num">+48</td></tr>
+        <tr class="total"><td>Total</td><td class="num">80</td></tr>
       </table>
-      <p style="margin-top:10px;font-size:14px">No credits until a phone or card check. If they reuse the same card, that is a strong clue: all 6 join one farm, and any credits they already got are frozen.</p>
+      <p style="margin-top:10px;font-size:14px">No credits until a person reviews it. Accounts 3 and 4 already had to pass a phone or card check. If they reuse the same card, that is a strong clue: all 6 join one farm, and any credits they already got are frozen.</p>
     </div>
   </div>
 </section>

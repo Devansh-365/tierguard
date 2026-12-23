@@ -50,14 +50,14 @@ Use this reference to translate reason codes into user-facing language. Never in
 | `OAUTH_SUB_MATCH` | "Your sign-in credentials match another account in our system" |
 | `CARD_FINGERPRINT_MATCH` | "Your payment method has been used on another account" |
 | `EMAIL_NORM_MATCH` | "Your email address matches one already registered" |
-| `PHONE_HASH_MATCH` | "Your phone number is linked to an existing account" |
+| `PHONE_MATCH` | "Your phone number is linked to an existing account" |
 | `DEVICE_COOKIE_MATCH` | "This device has been used to create another account recently" |
+| `DEVICE_SHARED` | "Several accounts have been created from this browser" |
 | `FINGERPRINT_MATCH` | "Your browser profile matches another account" |
 | `IP_MATCH` | "Multiple accounts have been created from your network" |
-| `ASN_MATCH` | "Multiple accounts share your network provider" |
+| `ASN_DATACENTER` | "You signed up from a data centre or VPN network" |
 | `CLUSTER_ABUSE` | "An account cluster linked to yours has a history of policy violations" |
 | `BURST_RATE_LIMIT` | "An unusually high number of accounts were created in a short time from your network" |
-| `DISPOSABLE_EMAIL` | "The email address appears to be a temporary address" |
 | `EMAIL_STEM_MATCH` | "Your email address is similar to one already on file" |
 | `SYSTEM_EVALUATION_FAILED` | "We were unable to complete our security check at this time" |
 

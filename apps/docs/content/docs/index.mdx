@@ -44,6 +44,10 @@ See the [Better Auth quickstart](/docs/quickstart/better-auth) for a complete wa
 
 Scores are noisy-OR summed per category then capped. Weak signals alone never reach `deny`.
 
+One rule sits on top of the caps. When 3 or more accounts carry the same device cookie, the
+score is raised to at least 60 (`step_up`); at 5 or more, to at least 80 (`hold`). Two accounts
+on one browser, like a shared family laptop, are left alone.
+
 ## Tiers
 
 | Score | Tier | Behaviour |

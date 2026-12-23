@@ -72,8 +72,25 @@ Tier boundaries are defined in the shared constants and are not configurable at 
 
 ## Cluster model
 
-Accounts that share at least one hard signal are grouped into a cluster. The cluster uses a
-union-find data structure so it merges incrementally as new hard signals are discovered.
+Accounts that share at least one hard signal are grouped into a cluster. The hard signals are
+the OAuth subject, card fingerprint, normalized email, phone number and device cookie. The
+cluster uses a union-find data structure so it merges incrementally as new hard signals are
+discovered.
+
+## Shared browsers
+
+The device cookie is a first-party ID the browser SDK keeps in one browser profile. Device
+points are capped at 30, which on its own would let one person open any number of accounts
+from one browser with fresh emails. So the device cookie also sets a floor:
+
+| Accounts on one device cookie | Lowest tier |
+|---|---|
+| 1 or 2 | no change (a shared family laptop is normal) |
+| 3 or 4 | `step_up` (score 60) |
+| 5 or more | `hold` (score 80) |
+
+The reason code is `DEVICE_SHARED`. The browser fingerprint does not set a floor, because
+identical devices (the same phone model on the same OS build) share it.
 
 New accounts that join an oversized cluster (default cap: 50 members) receive `hold` instead
 of their natural tier. Fresh merges are rechecked after 15 minutes to give the reconciler time
@@ -108,7 +125,12 @@ clawback.
 ## Shadow mode
 
 In shadow mode, tierguard evaluates every sign-up and logs the decision to `tg_decisions`,
-but it never blocks any user. Shadow mode is the default.
+but it never blocks any user and never holds back or freezes credits. Groups are still
+flagged so you can review them. Shadow mode is the default.
+
+The `evaluate` response answers `allow` with a score of `0`, and adds a `shadow` field with the
+tier, score and reasons enforce mode would have used. Log it to see what would have happened
+to each sign-up.
 
 After running in shadow mode, review the shadow report to understand the decision distribution
 before switching to enforce mode:

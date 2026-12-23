@@ -55,16 +55,22 @@ The server starts on port 3000 by default. Set `PORT` to change it.
 
 ## Evaluate a sign-up (curl)
 
+Call this once per sign-up, from your backend, with whatever you know about the person.
+Every field except `externalId` is optional. `browserPayload` is the object the
+[browser SDK](/docs/quickstart/better-auth) gives you; pass it through unchanged.
+
 ```bash
 curl -X POST http://localhost:3000/v1/evaluate \
-  -H "Authorization: Bearer wk_your_write_key" \
+  -H "Authorization: Bearer $TIERGUARD_READ_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "appId": "my-app",
+    "appId": "default",
     "externalId": "user_123",
-    "email": "user@example.com",
-    "ipAddress": "1.2.3.4",
-    "fingerprintHash": "abc123..."
+    "email": "maya.okafor+trial@gmail.com",
+    "phone": "+14155550123",
+    "ipAddress": "203.0.113.7",
+    "userAgent": "Mozilla/5.0 ...",
+    "browserPayload": { "deviceCookie": "...", "fingerprintHash": "..." }
   }'
 ```
 
@@ -72,64 +78,134 @@ Response:
 
 ```json
 {
-  "decisionId": "d_...",
-  "tier": "allow",
-  "score": 12,
-  "reasons": [],
-  "grantPlan": {
-    "benefitType": "credits",
-    "amount": 100,
-    "delaySeconds": 0
-  }
+  "decisionId": "5d0c1a7e-...",
+  "accountId": "9b3f2c41-...",
+  "tier": "step_up",
+  "score": 60,
+  "reasons": [
+    {
+      "code": "EMAIL_NORM_MATCH",
+      "category": "IDENTITY",
+      "points": 90,
+      "description": "Normalized email matched 1 other account(s)"
+    }
+  ],
+  "phase": "sync",
+  "evaluationDurationMs": 14,
+  "mode": "enforce",
+  "grant": { "grantId": "c2e8...", "amount": 1000, "benefitType": "credits", "status": "pending", "isNew": true },
+  "error": null,
+  "shadow": null
 }
+```
+
+Keep `accountId`. Every other call takes it.
+
+In shadow mode the top-level `tier` is always `allow` and `score` is `0`, so nobody is
+blocked during a trial run. The `shadow` field holds what enforce mode would have done:
+
+```json
+{ "tier": "allow", "score": 0, "mode": "shadow", "shadow": { "tier": "step_up", "score": 60, "reasons": [ ... ] } }
 ```
 
 ## Check credits before an AI call (curl)
 
 ```bash
 curl -X POST http://localhost:3000/v1/guard \
-  -H "Authorization: Bearer wk_your_write_key" \
+  -H "Authorization: Bearer $TIERGUARD_READ_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"appId":"my-app","accountId":"acc_123","benefitType":"credits","cost":1}'
+  -d '{"appId":"default","accountId":"9b3f2c41-...","benefitType":"credits","cost":1}'
 ```
 
 Response when allowed:
 
 ```json
-{ "allowed": true, "remaining": 99 }
+{ "allowed": true, "remainingCredits": 999, "dailyRemaining": 9007199254740991, "modelTier": "standard", "reason": null }
 ```
 
-Response when credits are exhausted:
+Response when the account can't spend:
 
 ```json
-{ "allowed": false, "reason": "insufficient_credits", "remaining": 0 }
+{ "allowed": false, "remainingCredits": 0, "dailyRemaining": 0, "modelTier": "standard", "reason": "INSUFFICIENT_CREDITS" }
+```
+
+`reason` is one of `INSUFFICIENT_CREDITS`, `DAILY_CAP_REACHED`, `GRANT_FROZEN`,
+`GRANT_EXPIRED`, `CLUSTER_BANNED` or `NO_GRANT`. `dailyRemaining` is a very large number when
+no daily cap is set.
+
+After the AI call finishes, record what it actually cost with the write key. The deduction is
+atomic, so parallel requests can never spend more than the grant:
+
+```bash
+curl -X POST http://localhost:3000/v1/record-spend \
+  -H "Authorization: Bearer $TIERGUARD_WRITE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"appId":"default","accountId":"9b3f2c41-...","benefitType":"credits","amount":1}'
+```
+
+## Send clues that arrive later (curl)
+
+Some of the strongest clues only show up after sign-up: a card added at checkout, a phone
+verified by OTP. Send them to `/v1/signals` with the write key. Values are normalised and
+hashed on the server, so a phone sent here matches the same phone sent at sign-up.
+
+```bash
+curl -X POST http://localhost:3000/v1/signals \
+  -H "Authorization: Bearer $TIERGUARD_WRITE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "default",
+    "accountId": "9b3f2c41-...",
+    "signals": [{ "type": "card_fingerprint", "value": "<Stripe card.fingerprint or Razorpay card id>" }]
+  }'
+```
+
+`type` is `card_fingerprint`, `phone`, `email_norm` or `oauth_sub` (sent as
+`provider:sub`). If the clue ties this account to an existing group, the group is flagged and
+the unused credits of every account except the oldest are frozen:
+
+```json
+{ "merged": true, "frozen": true, "clusterId": "...", "frozenGrantIds": ["..."], "tier": "hold", "score": 80, "reasons": [ ... ] }
 ```
 
 ## Python example
 
 ```python
+import os
 import httpx
 
-TIERGUARD_BASE = "http://localhost:3000"
-TIERGUARD_KEY = "wk_your_write_key"
+BASE = "http://localhost:3000"
+READ = {"Authorization": f"Bearer {os.environ['TIERGUARD_READ_KEY']}"}
+WRITE = {"Authorization": f"Bearer {os.environ['TIERGUARD_WRITE_KEY']}"}
 
-def evaluate_signup(external_id: str, email: str) -> dict:
-    r = httpx.post(
-        f"{TIERGUARD_BASE}/v1/evaluate",
-        headers={"Authorization": f"Bearer {TIERGUARD_KEY}"},
-        json={"appId": "my-app", "externalId": external_id, "email": email},
-    )
+def evaluate_signup(external_id: str, email: str, browser_payload: dict | None = None) -> dict:
+    r = httpx.post(f"{BASE}/v1/evaluate", headers=READ, json={
+        "appId": "default", "externalId": external_id, "email": email,
+        "browserPayload": browser_payload,
+    })
     r.raise_for_status()
-    return r.json()
+    return r.json()  # store r.json()["accountId"] on your user
 
-def guard_credits(account_id: str, cost: int = 1) -> bool:
-    r = httpx.post(
-        f"{TIERGUARD_BASE}/v1/guard",
-        headers={"Authorization": f"Bearer {TIERGUARD_KEY}"},
-        json={"appId": "my-app", "accountId": account_id, "benefitType": "credits", "cost": cost},
-    )
+def can_spend(account_id: str, cost: float) -> bool:
+    r = httpx.post(f"{BASE}/v1/guard", headers=READ, json={
+        "appId": "default", "accountId": account_id, "benefitType": "credits", "cost": cost,
+    })
     r.raise_for_status()
     return r.json()["allowed"]
+
+def record_spend(account_id: str, amount: float) -> None:
+    r = httpx.post(f"{BASE}/v1/record-spend", headers=WRITE, json={
+        "appId": "default", "accountId": account_id, "benefitType": "credits", "amount": amount,
+    })
+    r.raise_for_status()
+
+def card_added(account_id: str, card_fingerprint: str) -> dict:
+    r = httpx.post(f"{BASE}/v1/signals", headers=WRITE, json={
+        "appId": "default", "accountId": account_id,
+        "signals": [{"type": "card_fingerprint", "value": card_fingerprint}],
+    })
+    r.raise_for_status()
+    return r.json()
 ```
 
 ## OpenAPI spec

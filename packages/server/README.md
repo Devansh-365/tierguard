@@ -14,6 +14,7 @@ If your backend is TypeScript or JavaScript, import the library directly instead
 | POST | /v1/challenge | read | Issue anti-tamper challenge token |
 | POST | /v1/guard | read | Pre-spend credit check |
 | POST | /v1/record-spend | write | Atomic credit deduction |
+| POST | /v1/signals | write | Record a card, phone, email or OAuth clue learned after sign-up |
 | GET | /v1/accounts/:id | read | Account metadata (PII redacted) |
 | GET | /v1/clusters | read | List clusters |
 | GET | /v1/clusters/:id | read | Get cluster by ID |
@@ -30,7 +31,7 @@ All routes except `/v1/health` and `/openapi.json` require a `Bearer` token in t
 Two key types:
 
 - **Read keys**: Allow non-mutating operations (GET routes + evaluate, guard).
-- **Write keys**: Allow mutating operations (record-spend, split, unfreeze, appeals, sweep). Write keys also satisfy read auth.
+- **Write keys**: Allow mutating operations (record-spend, signals, split, unfreeze, appeals, sweep). Write keys also satisfy read auth.
 
 Comparison is constant-time (`timingSafeEqual`) to prevent timing attacks.
 
@@ -98,26 +99,52 @@ curl -X POST http://localhost:3000/v1/evaluate \
     "externalId": "user_abc123",
     "email": "alice@example.com",
     "ipAddress": "1.2.3.4",
-    "fingerprintHash": "optional-browser-fingerprint",
-    "phoneNumber": "+15550001234",
+    "userAgent": "Mozilla/5.0 ...",
+    "phone": "+15550001234",
     "provider": "google",
-    "providerSub": "google-uid-optional"
+    "providerSub": "google-uid-optional",
+    "browserPayload": { "deviceCookie": "from-the-browser-sdk", "fingerprintHash": "from-the-browser-sdk" }
   }'
 ```
 
-> `email`, `ipAddress`, `fingerprintHash`, `phoneNumber`, `provider`, and `providerSub` are all optional. Omitting them is valid and returns a 200 response with a lower-confidence decision.
+> Only `externalId` is required. Unknown fields are ignored, so check the spelling: it's `phone`, not `phoneNumber`, and device clues go inside `browserPayload`.
 
 ```json
 {
+  "decisionId": "5d0c1a7e-...",
+  "accountId": "9b3f2c41-...",
   "tier": "allow",
-  "decision": "allow",
-  "phase": "sync",
-  "rawScore": 0,
-  "finalScore": 0,
+  "score": 0,
   "reasons": [],
-  "evaluationDurationMs": 12
+  "phase": "sync",
+  "evaluationDurationMs": 12,
+  "mode": "enforce",
+  "grant": { "grantId": "c2e8...", "amount": 1000, "benefitType": "credits", "status": "released", "isNew": true },
+  "error": null,
+  "shadow": null
 }
 ```
+
+In shadow mode `tier` is always `allow` and `score` is `0`; the `shadow` field holds the verdict enforce mode would have given.
+
+### Record a clue that arrived later (write key required)
+
+```bash
+curl -X POST http://localhost:3000/v1/signals \
+  -H "Authorization: Bearer wk_my_write_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "default",
+    "accountId": "uuid-of-account",
+    "signals": [{ "type": "phone", "value": "+15550001234" }]
+  }'
+```
+
+```json
+{ "merged": false, "frozen": false, "clusterId": null, "frozenGrantIds": [], "tier": "allow", "score": 0, "reasons": [] }
+```
+
+`type` is `card_fingerprint`, `phone`, `email_norm` or `oauth_sub` (`provider:sub`). Values are hashed on the server. A clue that links the account to an existing group flags the group and freezes the unused credits of every account except the oldest.
 
 ### Pre-spend guard check
 
@@ -241,10 +268,10 @@ def record_spend(account_id: str, amount: float) -> dict:
 decision = evaluate("user_123", "alice@example.com")
 print(decision["tier"])  # e.g. "allow"
 
-guard_result = guard(decision["grant"]["accountId"], cost=10)
+guard_result = guard(decision["accountId"], cost=10)
 if guard_result["allowed"]:
     # ... run your AI call ...
-    spend_result = record_spend(decision["grant"]["accountId"], amount=10)
+    spend_result = record_spend(decision["accountId"], amount=10)
     print(f"Remaining: {spend_result['remaining']}")
 ```
 
