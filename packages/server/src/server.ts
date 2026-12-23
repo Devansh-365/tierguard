@@ -25,6 +25,7 @@ import { registerGrantsRoutes } from './routes/grants.js'
 import { registerGuardRoute } from './routes/guard.js'
 import { registerHealthRoute } from './routes/health.js'
 import { registerRecordSpendRoute } from './routes/record-spend.js'
+import { registerSignalsRoute } from './routes/signals.js'
 import { registerSweepRoute } from './routes/sweep.js'
 
 export interface ApiKeys {
@@ -51,6 +52,7 @@ export interface ServerOptions {
  *   POST /v1/challenge             (read key)
  *   POST /v1/guard                 (read key)
  *   POST /v1/record-spend          (write key)
+ *   POST /v1/signals               (write key)
  *   GET  /v1/accounts/:id          (read key, PII redacted)
  *   GET  /v1/clusters              (read key)
  *   GET  /v1/clusters/:id          (read key)
@@ -80,6 +82,7 @@ export function createServer(options: ServerOptions): Hono {
   registerChallengeRoute(app, tg, readAuth)
   registerGuardRoute(app, db, readAuth)
   registerRecordSpendRoute(app, db, writeAuth)
+  registerSignalsRoute(app, db, tg, hasher, writeAuth)
   registerAccountsRoute(app, db, readAuth)
   registerClustersRoutes(app, db, tg, readAuth, writeAuth)
 

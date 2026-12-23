@@ -11,6 +11,7 @@ import {
   EvaluateBodySchema,
   FileAppealBodySchema,
   GuardBodySchema,
+  LateSignalsBodySchema,
   RecordSpendBodySchema,
   ResolveAppealBodySchema,
   SplitBodySchema,
@@ -37,19 +38,81 @@ const errorResponseSchema = {
   },
 } as const
 
+const reasonSchema = {
+  type: 'object',
+  required: ['code', 'category', 'points', 'description'],
+  properties: {
+    code: { type: 'string', description: 'Reason code, for example EMAIL_NORM_MATCH.' },
+    category: { type: 'string' },
+    points: { type: 'number' },
+    description: { type: 'string' },
+  },
+} as const
+
+const tierEnum = ['allow', 'allow_reduced', 'step_up', 'hold', 'deny'] as const
+
 const decisionResponseSchema = {
   type: 'object',
   description: 'A decision returned by evaluate().',
+  required: [
+    'decisionId',
+    'accountId',
+    'tier',
+    'score',
+    'reasons',
+    'phase',
+    'evaluationDurationMs',
+    'mode',
+    'grant',
+    'error',
+  ],
   properties: {
-    tier: { type: 'string', enum: ['allow', 'allow_reduced', 'step_up', 'hold', 'deny'] },
-    decision: { type: 'string' },
+    decisionId: { type: 'string' },
+    accountId: {
+      type: ['string', 'null'],
+      description: 'Pass to /v1/guard and /v1/record-spend. Null only when evaluation failed.',
+    },
+    tier: { type: 'string', enum: tierEnum },
+    score: { type: 'number', description: 'Risk score 0 to 100. Always 0 in shadow mode.' },
+    reasons: { type: 'array', items: reasonSchema },
     phase: { type: 'string', enum: ['sync', 'async'] },
-    mode: { type: 'string', enum: ['enforce', 'shadow'] },
-    rawScore: { type: 'number' },
-    finalScore: { type: 'number' },
-    reasons: { type: 'array', items: { type: 'object' } },
     evaluationDurationMs: { type: 'number' },
-    error: { type: 'string', nullable: true },
+    mode: { type: 'string', enum: ['enforce', 'shadow'] },
+    grant: {
+      type: ['object', 'null'],
+      properties: {
+        grantId: { type: 'string' },
+        amount: { type: 'number' },
+        benefitType: { type: 'string' },
+        status: { type: 'string' },
+        isNew: { type: 'boolean' },
+      },
+    },
+    error: { type: ['string', 'null'] },
+    shadow: {
+      type: ['object', 'null'],
+      description:
+        'Shadow mode only: what enforce mode would have decided. In shadow mode the top-level tier is always allow.',
+      properties: {
+        tier: { type: 'string', enum: tierEnum },
+        score: { type: 'number' },
+        reasons: { type: 'array', items: reasonSchema },
+      },
+    },
+  },
+} as const
+
+const lateSignalResultSchema = {
+  type: 'object',
+  description: 'Result of recording clues that arrived after sign-up.',
+  properties: {
+    merged: { type: 'boolean', description: 'True if the account joined another group.' },
+    frozen: { type: 'boolean', description: 'True if any grants were frozen.' },
+    clusterId: { type: ['string', 'null'] },
+    frozenGrantIds: { type: 'array', items: { type: 'string' } },
+    tier: { type: 'string', enum: tierEnum },
+    score: { type: 'number' },
+    reasons: { type: 'array', items: reasonSchema },
   },
 } as const
 
@@ -197,6 +260,7 @@ export function generateOpenApiSpec(): Record<string, unknown> {
         DecisionResponse: decisionResponseSchema,
         GuardResult: guardResultSchema,
         RecordSpendResult: recordSpendResultSchema,
+        LateSignalResult: lateSignalResultSchema,
         Cluster: clusterSchema,
         RedactedAccount: redactedAccountSchema,
         Appeal: appealSchema,
@@ -307,6 +371,25 @@ export function generateOpenApiSpec(): Record<string, unknown> {
             '401': errorResponse('Missing or invalid API key.'),
             '403': errorResponse('Read key used; write key required.'),
             '422': errorResponse('Validation error.'),
+          },
+        },
+      },
+
+      '/v1/signals': {
+        post: {
+          summary: 'Record clues that arrive after sign-up',
+          description:
+            "Send a card fingerprint, verified phone, email or OAuth subject learned after sign-up. Values are normalised and hashed on the server. If the clue links the account to an existing group, the group is flagged and the later accounts' unused grants are frozen. Requires write key.",
+          operationId: 'recordSignals',
+          tags: ['Evaluation'],
+          security: WRITE_SECURITY,
+          requestBody: requestBody(LateSignalsBodySchema),
+          responses: {
+            '200': jsonResponse('LateSignalResult', 'Clues recorded and the account re-scored.'),
+            '401': errorResponse('Missing or invalid API key.'),
+            '403': errorResponse('Read key used; write key required.'),
+            '404': errorResponse('Account not found in this app.'),
+            '422': errorResponse('Validation error, or a value that cannot be parsed.'),
           },
         },
       },

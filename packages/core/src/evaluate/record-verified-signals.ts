@@ -230,10 +230,11 @@ export async function _recordVerifiedSignalsTx(
     // then immediately unfreeze the oldest member's grants so they are not penalized.
     // This avoids calling setStatus() per grant, which does not set frozen_at in
     // the Postgres implementation.
-    await tx.grants.freezeForCluster(currentClusterId, appId)
+    // Shadow mode flags the group and records the verdict but leaves every grant as it is.
+    if (mode === 'enforce') await tx.grants.freezeForCluster(currentClusterId, appId)
 
     // Collect frozen grant IDs for non-oldest members
-    for (const member of members) {
+    for (const member of mode === 'enforce' ? members : []) {
       const memberGrants = await tx.grants.listForAccount(appId, member.id)
       const justFrozen = memberGrants.filter((g) => g.status === 'frozen')
 
@@ -302,8 +303,10 @@ export async function _recordVerifiedSignalsTx(
       if (finalCluster.status !== 'flagged') {
         await tx.clusters.updateStatus(currentClusterId, 'flagged')
       }
-      await tx.grants.freezeForCluster(currentClusterId, appId)
-      frozen = true
+      if (mode === 'enforce') {
+        await tx.grants.freezeForCluster(currentClusterId, appId)
+        frozen = true
+      }
       if (!forcedTier) {
         forcedTier = 'hold'
         forcedReasons.push({

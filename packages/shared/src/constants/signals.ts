@@ -61,7 +61,10 @@ export const SIGNAL_CATALOGUE: readonly SignalCatalogueEntry[] = [
   {
     type: 'device_cookie',
     confidence: 0.75,
-    linkTier: 'soft',
+    // Hard: a first-party cookie shared by several accounts means one browser opened them all,
+    // so it groups accounts like an email does. The fingerprint stays soft because identical
+    // devices (same phone model, same OS build) collide on it.
+    linkTier: 'hard',
     linkable: true,
     fanOutCap: 15,
     category: 'DEVICE',

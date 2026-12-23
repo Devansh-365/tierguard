@@ -26,6 +26,29 @@ export const EvaluateBodySchema = z.object({
 export type EvaluateBody = z.infer<typeof EvaluateBodySchema>
 
 // ---------------------------------------------------------------------------
+// POST /v1/signals
+// ---------------------------------------------------------------------------
+
+export const LateSignalSchema = z.object({
+  type: z
+    .enum(['card_fingerprint', 'phone', 'email_norm', 'oauth_sub'])
+    .describe(
+      'card_fingerprint: the card ID or fingerprint from Stripe or Razorpay. phone: any format, normalised to E.164. email_norm: an email, normalised like at sign-up. oauth_sub: "<provider>:<sub>".',
+    ),
+  value: z.string().min(1).max(512).describe('Raw value. Hashed on the server and never stored.'),
+})
+
+export type LateSignalBody = z.infer<typeof LateSignalSchema>
+
+export const LateSignalsBodySchema = z.object({
+  appId: z.string().default('default'),
+  accountId: z.string().uuid(),
+  signals: z.array(LateSignalSchema).min(1).max(10),
+})
+
+export type LateSignalsBody = z.infer<typeof LateSignalsBodySchema>
+
+// ---------------------------------------------------------------------------
 // POST /v1/challenge
 // ---------------------------------------------------------------------------
 

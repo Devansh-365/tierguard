@@ -13,9 +13,13 @@ const READ_KEY = 'test-read-key-aaaa'
 const WRITE_KEY = 'test-write-key-bbbb'
 const BAD_KEY = 'totally-wrong-key-cc'
 
-function makeApp(): Hono {
+function makeApp(mode?: 'enforce' | 'shadow'): Hono {
   const db = createPGliteDatabase()
-  const config = resolveConfig({ hmacSecret: 'a'.repeat(64), appId: 'test' })
+  const config = resolveConfig({
+    hmacSecret: 'a'.repeat(64),
+    appId: 'test',
+    ...(mode ? { mode } : {}),
+  })
   const creditPolicy = createCreditPolicy(config.creditPolicy)
   return createServer({
     db,
@@ -372,5 +376,111 @@ describe('POST /v1/sweep', () => {
       clawedBackGrants: expect.any(Number),
       recheckedMerges: expect.any(Number),
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// POST /v1/signals (late clues)
+// ---------------------------------------------------------------------------
+
+describe('POST /v1/signals', () => {
+  async function signUp(app: Hono, externalId: string, email: string): Promise<string> {
+    const { body } = await req(app, 'POST', '/v1/evaluate', {
+      body: { appId: 'test', externalId, email },
+    })
+    return body.accountId as string
+  }
+
+  it('requires write key', async () => {
+    const app = makeApp('enforce')
+    const accountId = await signUp(app, 'late-1', 'late.one@fastmail.com')
+    const { status } = await req(app, 'POST', '/v1/signals', {
+      body: { appId: 'test', accountId, signals: [{ type: 'card_fingerprint', value: 'card_x' }] },
+    })
+    expect(status).toBe(403)
+  })
+
+  it('returns 404 for an account that does not exist in this app', async () => {
+    const app = makeApp('enforce')
+    const accountId = await signUp(app, 'late-2', 'late.two@fastmail.com')
+    const missing = await req(app, 'POST', '/v1/signals', {
+      headers: writeHeaders(),
+      body: {
+        appId: 'test',
+        accountId: '00000000-0000-4000-8000-000000000000',
+        signals: [{ type: 'card_fingerprint', value: 'card_x' }],
+      },
+    })
+    expect(missing.status).toBe(404)
+    const otherApp = await req(app, 'POST', '/v1/signals', {
+      headers: writeHeaders(),
+      body: { appId: 'other', accountId, signals: [{ type: 'card_fingerprint', value: 'card_x' }] },
+    })
+    expect(otherApp.status).toBe(404)
+  })
+
+  it('returns 422 for a phone that cannot be parsed', async () => {
+    const app = makeApp('enforce')
+    const accountId = await signUp(app, 'late-3', 'late.three@fastmail.com')
+    const { status, body } = await req(app, 'POST', '/v1/signals', {
+      headers: writeHeaders(),
+      body: { appId: 'test', accountId, signals: [{ type: 'phone', value: 'not a phone' }] },
+    })
+    expect(status).toBe(422)
+    expect(body.error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('links two accounts that add the same card and freezes the later one', async () => {
+    const app = makeApp('enforce')
+    const first = await signUp(app, 'card-1', 'card.owner@fastmail.com')
+    const second = await signUp(app, 'card-2', 'different.person@proton.me')
+    const card = { type: 'card_fingerprint', value: 'pm_card_fingerprint_7Kq2' }
+
+    const a = await req(app, 'POST', '/v1/signals', {
+      headers: writeHeaders(),
+      body: { appId: 'test', accountId: first, signals: [card] },
+    })
+    expect(a.status).toBe(200)
+    expect(a.body.merged).toBe(false)
+
+    const b = await req(app, 'POST', '/v1/signals', {
+      headers: writeHeaders(),
+      body: { appId: 'test', accountId: second, signals: [card] },
+    })
+    expect(b.status).toBe(200)
+    expect(b.body.merged).toBe(true)
+    expect(b.body.frozen).toBe(true)
+    expect(b.body.tier).toBe('hold')
+
+    // The first (oldest) account keeps its credits; the second can no longer spend.
+    const g1 = await req(app, 'POST', '/v1/guard', {
+      body: { appId: 'test', accountId: first, cost: 1 },
+    })
+    const g2 = await req(app, 'POST', '/v1/guard', {
+      body: { appId: 'test', accountId: second, cost: 1 },
+    })
+    expect(g1.body.allowed).toBe(true)
+    expect(g2.body.allowed).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Shadow mode verdict
+// ---------------------------------------------------------------------------
+
+describe('shadow mode', () => {
+  it('answers allow but reports what enforce mode would have done', async () => {
+    const app = makeApp('shadow')
+    await req(app, 'POST', '/v1/evaluate', {
+      body: { appId: 'test', externalId: 'sh-1', email: 'ravi.menon@gmail.com' },
+    })
+    const { body } = await req(app, 'POST', '/v1/evaluate', {
+      body: { appId: 'test', externalId: 'sh-2', email: 'r.avi.menon+trial@gmail.com' },
+    })
+    expect(body.tier).toBe('allow')
+    expect(body.score).toBe(0)
+    expect(body.grant.status).toBe('released')
+    expect(body.shadow.tier).toBe('step_up')
+    expect(body.shadow.reasons[0].code).toBe('EMAIL_NORM_MATCH')
   })
 })

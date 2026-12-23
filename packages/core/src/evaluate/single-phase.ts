@@ -11,6 +11,7 @@ import type {
   InsertDecisionData,
   InsertGrantData,
   RawSignalInput,
+  ShadowVerdict,
   SignalSourcePort,
   SignalType,
   TierguardConfig,
@@ -102,6 +103,7 @@ function buildDecisionResponse(params: {
   mode: 'enforce' | 'shadow'
   grant: GrantSummary | null
   error: string | null
+  shadow?: ShadowVerdict | null
 }): DecisionResponse {
   return {
     decisionId: params.decisionId,
@@ -114,6 +116,7 @@ function buildDecisionResponse(params: {
     mode: params.mode,
     grant: params.grant,
     error: params.error,
+    shadow: params.shadow ?? null,
   }
 }
 
@@ -275,7 +278,9 @@ export async function evaluateSinglePhase(
         config.scoring.burstWindowSeconds,
       )
 
-      if (burstResult.fired) {
+      // Shadow mode never blocks: a burst is folded into the recorded verdict further down.
+      const shadowBurst = burstResult.fired && mode === 'shadow'
+      if (burstResult.fired && mode === 'enforce') {
         // Short-circuit to hold with BURST_RATE_LIMIT reason
         const account = await tx.accounts.upsert({
           appId,
@@ -401,8 +406,9 @@ export async function evaluateSinglePhase(
       }
 
       // Step 5: cluster union-find for hard signals with co-sharers
-      let forcedTier: DecisionTier | null = null
-      const forcedReasons: DecisionReason[] = []
+      let forcedTier: DecisionTier | null = shadowBurst ? 'hold' : null
+      const forcedReasons: DecisionReason[] =
+        shadowBurst && burstResult.reason ? [burstResult.reason] : []
 
       let currentClusterId = account.clusterId
 
@@ -482,7 +488,8 @@ export async function evaluateSinglePhase(
           } else if (finalCluster.memberCount > config.scoring.clusterCap) {
             // Exceeded cap: flag the cluster, freeze grants
             await tx.clusters.updateStatus(currentClusterId, 'flagged')
-            await tx.grants.freezeForCluster(currentClusterId, appId)
+            // Shadow mode flags the group for review but leaves everyone's credits alone.
+            if (mode === 'enforce') await tx.grants.freezeForCluster(currentClusterId, appId)
             forcedTier = 'hold'
             forcedReasons.push({
               code: ReasonCode.CLUSTER_OVERSIZED,
@@ -505,12 +512,15 @@ export async function evaluateSinglePhase(
       // Step 7: credit policy
       const now = new Date()
       const grantPeriod = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+      // Shadow mode records the real tier but grants credits as if the account were allowed.
+      const shadow = mode === 'shadow'
+      const actedTier: DecisionTier = shadow ? 'allow' : tier
       const grantPlan: GrantPlan = creditPolicy.planGrant({
         appId,
         accountId: account.id,
-        tier,
-        score: scorerOutput.finalScore,
-        reasons,
+        tier: actedTier,
+        score: shadow ? 0 : scorerOutput.finalScore,
+        reasons: shadow ? [] : reasons,
         benefitType: 'credits',
         grantPeriod,
         now,
@@ -602,59 +612,21 @@ export async function evaluateSinglePhase(
       // Update precomputed score on account
       await tx.accounts.updateRiskScore(account.id, scorerOutput.finalScore, tier)
 
-      // Shadow mode: record the real decision but return an allow response
-      if (mode === 'shadow') {
-        const shadowTier: DecisionTier = 'allow'
-        const shadowGrantPlan = creditPolicy.planGrant({
-          appId,
-          accountId: account.id,
-          tier: shadowTier,
-          score: 0,
-          reasons: [],
-          benefitType: 'credits',
-          grantPeriod,
-          now,
-        })
-
-        let shadowGrant: GrantSummary | null = null
-        if (shadowGrantPlan.status !== 'none' && shadowGrantPlan.amount > 0 && !grantSummary) {
-          const grantData: InsertGrantData = {
-            appId,
-            accountId: account.id,
-            benefitType: shadowGrantPlan.benefitType,
-            grantPeriod: shadowGrantPlan.grantPeriod ?? undefined,
-            amount: shadowGrantPlan.amount,
-            currency: config.creditPolicy.currency,
-            dailyCap: shadowGrantPlan.dailyCap ?? undefined,
-            modelTier: shadowGrantPlan.modelTier,
-            expiresAt: shadowGrantPlan.expiresAt ?? undefined,
-            decisionId: decision.id,
-            releaseAt: shadowGrantPlan.releaseAt ?? undefined,
-          }
-          const { grant: sg, isNew: sgNew } = await tx.grants.insert(grantData)
-          if (shadowGrantPlan.status === 'released' && sgNew) {
-            await tx.grants.setStatus(sg.id, 'released')
-          }
-          shadowGrant = {
-            grantId: sg.id,
-            amount: sg.amount,
-            benefitType: sg.benefitType,
-            status: sg.status,
-            isNew: sgNew,
-          }
-        }
-
+      // Shadow mode: the decision row holds the real verdict; the caller sees allow.
+      if (shadow) {
         return buildDecisionResponse({
           decisionId: decision.id,
           accountId: account.id,
-          tier: 'allow', // shadow: always return allow
-          score: 0, // shadow: score hidden
-          reasons: [], // shadow: no reasons exposed
+          tier: 'allow',
+          score: 0,
+          reasons: [],
           phase: 'sync',
           durationMs: Date.now() - startTime,
           mode: 'shadow',
-          grant: shadowGrant ?? grantSummary,
+          grant: grantSummary,
           error: null,
+          // What enforce mode would have done, so callers can log it during a trial run.
+          shadow: { tier, score: scorerOutput.finalScore, reasons },
         })
       }
 

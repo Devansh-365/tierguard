@@ -37,6 +37,8 @@ export {
   CLAWBACK_HOURS,
   CLUSTER_CAP_DEFAULT,
   DEFAULT_RETENTION_DAYS,
+  DEVICE_SHARE_HOLD_AT,
+  DEVICE_SHARE_STEP_UP_AT,
   EVALUATE_TIMEOUT_MS,
   LINKAGE_GATE_CAP,
   MERGE_RECHECK_MINUTES,
@@ -103,6 +105,7 @@ export type {
   EvaluationPhase,
   GrantSummary,
   InsertDecisionData,
+  ShadowVerdict,
 } from './types/decision.js'
 export { ReasonCode } from './types/decision.js'
 export type {

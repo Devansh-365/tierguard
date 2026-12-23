@@ -24,6 +24,16 @@ export const TIER_THRESHOLDS = {
  */
 export const LINKAGE_GATE_CAP = 60
 
+/**
+ * Shared-browser floor. When this many accounts (including the new one) carry the same
+ * device cookie, the score is raised to at least the step-up threshold. Two accounts on
+ * one browser (a shared family laptop) stay below it.
+ */
+export const DEVICE_SHARE_STEP_UP_AT = 3
+
+/** When this many accounts carry the same device cookie, the score is raised to at least hold. */
+export const DEVICE_SHARE_HOLD_AT = 5
+
 /** Default burst rate limit: max signups sharing one hard signal per window. */
 export const BURST_RATE_LIMIT_DEFAULT = 10
 
@@ -52,4 +62,4 @@ export const SIGNAL_LAST_SEEN_THROTTLE_HOURS = 6
 export const DEFAULT_RETENTION_DAYS = 365
 
 /** Current scoring model version string. */
-export const SCORING_MODEL_VERSION = '1.0.0'
+export const SCORING_MODEL_VERSION = '1.1.0'

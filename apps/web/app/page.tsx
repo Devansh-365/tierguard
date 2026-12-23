@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Browser,
+  Cookie,
   CreditCard,
   Database,
   EnvelopeSimple,
@@ -94,9 +95,14 @@ const STRONG = [
     detail: 'Same address once dots and +tags are gone',
   },
   { icon: Phone, name: 'Phone number', detail: 'Same number after an OTP check' },
+  {
+    icon: Cookie,
+    name: 'Browser cookie',
+    detail: 'Three accounts from one browser must verify, five are held',
+  },
 ]
 const WEAK = [
-  { icon: Browser, name: 'Device', detail: 'Same browser fingerprint or device cookie' },
+  { icon: Browser, name: 'Device', detail: 'Same browser fingerprint or device model' },
   { icon: WifiHigh, name: 'Network', detail: 'Same IP or home network' },
   { icon: Robot, name: 'Behaviour', detail: 'Bursts of sign-ups, automated browsers' },
 ]

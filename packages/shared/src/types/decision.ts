@@ -48,6 +48,7 @@ export enum ReasonCode {
   PHONE_MATCH = 'PHONE_MATCH',
   // Device signals
   DEVICE_COOKIE_MATCH = 'DEVICE_COOKIE_MATCH',
+  DEVICE_SHARED = 'DEVICE_SHARED',
   FINGERPRINT_MATCH = 'FINGERPRINT_MATCH',
   BOTD_AUTOMATION = 'BOTD_AUTOMATION',
   STYTCH_VISITOR_MATCH = 'STYTCH_VISITOR_MATCH',
@@ -124,6 +125,19 @@ export interface DecisionResponse {
   readonly grant: GrantSummary | null
   /** Set when evaluation failed and failureMode='open'. */
   readonly error: string | null
+  /**
+   * Shadow mode only: what enforce mode would have decided. The top-level tier is always
+   * 'allow' in shadow mode, so log this field to see what tierguard would have done.
+   * Null or absent in enforce mode.
+   */
+  readonly shadow?: ShadowVerdict | null
+}
+
+/** The verdict shadow mode recorded but did not act on. */
+export interface ShadowVerdict {
+  readonly tier: DecisionTier
+  readonly score: number
+  readonly reasons: readonly DecisionReason[]
 }
 
 /** Minimal grant info included in a DecisionResponse. */

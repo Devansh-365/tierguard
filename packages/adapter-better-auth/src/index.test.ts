@@ -277,6 +277,41 @@ describe('device cookie', () => {
     expect(setCookieHeader).toContain('SameSite=Lax')
   })
 
+  it('scores the first sign-up with the same device ID the response sets', async () => {
+    const db = makeDb()
+    const plugin = tierguard(makePluginOptions(db, 'shadow'))
+    const before = (plugin.init as Function)({})?.options?.databaseHooks?.user?.create?.before
+    const request = buildRequest() // a browser that has never signed up
+
+    await before({ id: 'first-in-browser', email: 'first.browser@tg.test' }, { request })
+
+    const responseHeaders = new Headers()
+    const handler = plugin.hooks!.after![0]!.handler as unknown as (ctx: unknown) => Promise<void>
+    await handler({ request, context: { responseHeaders }, path: '/sign-up/email' })
+
+    const deviceId = /tg_device=([a-f0-9]+)/.exec(responseHeaders.get('set-cookie') ?? '')?.[1]
+    expect(deviceId).toBeTruthy()
+
+    // The account created by this request carries the device cookie that was just set.
+    const first = await db.transaction((tx) =>
+      tx.accounts.getByExternalId(MAGIC_APP_ID, 'first-in-browser'),
+    )
+    const signals = await db.transaction((tx) => tx.signals.getByAccount(first!.id))
+    expect(signals.some((sig) => sig.signalType === 'device_cookie')).toBe(true)
+
+    // A second sign-up from the same browser now shares that cookie and joins the first.
+    const next = buildRequest({ cookie: `${DEVICE_COOKIE_NAME}=${deviceId}` })
+    await before({ id: 'second-in-browser', email: 'second.browser@tg.test' }, { request: next })
+    const [a, b] = await db.transaction(async (tx) =>
+      Promise.all([
+        tx.accounts.getByExternalId(MAGIC_APP_ID, 'first-in-browser'),
+        tx.accounts.getByExternalId(MAGIC_APP_ID, 'second-in-browser'),
+      ]),
+    )
+    expect(b?.clusterId).toBeTruthy()
+    expect(a?.clusterId).toBe(b?.clusterId)
+  })
+
   it('does not overwrite an existing device cookie', async () => {
     const db = makeDb()
     const plugin = tierguard(makePluginOptions(db, 'shadow'))

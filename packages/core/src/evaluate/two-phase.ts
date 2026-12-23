@@ -3,6 +3,7 @@ import type {
   CreditPolicyEngine,
   DatabasePort,
   DecisionResponse,
+  DecisionTier,
   EvaluateInput,
   HashingPort,
   InsertDecisionData,
@@ -164,7 +165,9 @@ export async function evaluateTwoPhase(
         config.scoring.burstWindowSeconds,
       )
 
-      if (burstResult.fired) {
+      // Shadow mode never blocks: a burst only shows up in the recorded verdict.
+      const shadowBurst = burstResult.fired && mode === 'shadow'
+      if (burstResult.fired && mode === 'enforce') {
         const account = await tx.accounts.upsert({
           appId,
           externalId: evaluateInput.externalId,
@@ -258,10 +261,17 @@ export async function evaluateTwoPhase(
 
       // Phase 1 score: use precomputed risk_score + hard signal contributions
       const hardScorerOutput = computeScore({ signals: hardSignalScores, hasClusterAbuse: false })
-      // Blend precomputed score (soft) with fresh hard signal score
+      // Take the stronger of the precomputed (soft) score and the fresh hard-signal score.
+      // Averaging halved every hard match on a new account, whose precomputed score is 0.
       const precomputed = account.riskScore
-      const phase1Score = Math.min(100, Math.round((precomputed + hardScorerOutput.finalScore) / 2))
-      const tier = scoreToTier(phase1Score)
+      const phase1Score = Math.min(100, Math.max(precomputed, hardScorerOutput.finalScore))
+      const tier: DecisionTier = shadowBurst ? 'hold' : scoreToTier(phase1Score)
+      const phase1Reasons =
+        shadowBurst && burstResult.reason
+          ? [burstResult.reason, ...hardScorerOutput.reasons]
+          : hardScorerOutput.reasons
+      // Shadow mode records the real tier but grants and answers as if the account were allowed.
+      const actedTier: DecisionTier = mode === 'shadow' ? 'allow' : tier
 
       const grantPeriod = (() => {
         const n = new Date()
@@ -271,9 +281,10 @@ export async function evaluateTwoPhase(
       const grantPlan = creditPolicy.planGrant({
         appId,
         accountId: account.id,
-        tier,
-        score: phase1Score,
-        reasons: hardScorerOutput.reasons as typeof hardScorerOutput.reasons,
+        tier: actedTier,
+        score: mode === 'shadow' ? 0 : phase1Score,
+        reasons:
+          mode === 'shadow' ? [] : (hardScorerOutput.reasons as typeof hardScorerOutput.reasons),
         benefitType: 'credits',
         grantPeriod,
         now: new Date(),
@@ -286,7 +297,7 @@ export async function evaluateTwoPhase(
         phase: 'sync',
         decision: tier,
         scoringModelVersion: SCORING_MODEL_VERSION,
-        reasons: [...hardScorerOutput.reasons],
+        reasons: [...phase1Reasons],
         rawScore: hardScorerOutput.rawScore,
         finalScore: phase1Score,
         mode,
@@ -336,17 +347,19 @@ export async function evaluateTwoPhase(
         payload: phase2Payload as unknown as Record<string, unknown>,
       })
 
+      const shadow = mode === 'shadow'
       return {
         decisionId: decision.id,
         accountId: account.id,
-        tier,
-        score: phase1Score,
-        reasons: hardScorerOutput.reasons,
+        tier: actedTier,
+        score: shadow ? 0 : phase1Score,
+        reasons: shadow ? [] : hardScorerOutput.reasons,
         phase: 'sync',
         evaluationDurationMs: Date.now() - startTime,
         mode,
         grant: grantSummary,
         error: null,
+        shadow: shadow ? { tier, score: phase1Score, reasons: phase1Reasons } : null,
       } satisfies DecisionResponse
     })
 

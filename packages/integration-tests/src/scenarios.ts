@@ -14,9 +14,17 @@ import {
   recordSpend,
   runClawbacks,
 } from '@tierguard/credit-policy'
-import type { DatabasePort } from '@tierguard/shared'
+import type { DatabasePort, DecisionResponse } from '@tierguard/shared'
+import { resolveConfig } from '@tierguard/shared'
 import { expect } from 'vitest'
-import { makeConfig, makeGuard, makeQueue, makeTwoPhaseConfig, TEST_APP_ID } from './helpers.js'
+import {
+  makeConfig,
+  makeGuard,
+  makeQueue,
+  makeTwoPhaseConfig,
+  TEST_APP_ID,
+  TEST_HMAC_SECRET,
+} from './helpers.js'
 
 // ---------------------------------------------------------------------------
 // Scenario 1: Signup to spend
@@ -716,4 +724,101 @@ export async function scenarioStatementTimeout(_db: DatabasePort): Promise<void>
     await holderDb.end()
     await waiterDb.end()
   }
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 10: Same-browser farm
+// ---------------------------------------------------------------------------
+/**
+ * One person opens five accounts from one browser with five different emails and networks.
+ * The shared device cookie groups them and raises the floor: accounts 1 and 2 (a shared
+ * family laptop) are allowed, account 3 needs step-up, account 5 is held for review.
+ */
+export async function scenarioSameBrowserFarm(db: DatabasePort): Promise<void> {
+  const { tg } = makeGuard(db)
+  const run = Math.random().toString(36).slice(2, 10)
+
+  const decisions: DecisionResponse[] = []
+  for (let i = 1; i <= 5; i++) {
+    decisions.push(
+      await tg.evaluate({
+        appId: TEST_APP_ID,
+        externalId: `browser-farm-${run}-${i}`,
+        email: `farmer${i}.${run}@outlook.com`,
+        ipAddress: `198.51.100.${i}`,
+        userAgent: `UA-browser-farm-${run}`,
+        browserPayload: { deviceCookie: `cookie-${run}`, fingerprintHash: `fp-${run}` },
+      }),
+    )
+  }
+
+  expect(decisions.map((d) => d.tier)).toEqual(['allow', 'allow', 'step_up', 'step_up', 'hold'])
+  expect(decisions[2]?.reasons.some((r) => r.code === 'DEVICE_SHARED')).toBe(true)
+
+  // Grants for the flagged accounts must not be spendable straight away.
+  expect(decisions[0]?.grant?.status).toBe('released')
+  for (const d of decisions.slice(2)) {
+    expect(d.grant?.status ?? 'none').not.toBe('released')
+  }
+
+  // All five accounts end up in one group.
+  const accounts = await db.transaction(async (tx) =>
+    Promise.all(decisions.map((d) => tx.accounts.getById(d.accountId as string))),
+  )
+  const clusterIds = new Set(accounts.map((a) => a?.clusterId))
+  expect(clusterIds.size).toBe(1)
+  expect([...clusterIds][0]).toBeTruthy()
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 11: Shadow mode reports the verdict it did not act on
+// ---------------------------------------------------------------------------
+export async function scenarioShadowVerdict(db: DatabasePort): Promise<void> {
+  const config = resolveConfig({
+    appId: TEST_APP_ID,
+    hmacSecret: TEST_HMAC_SECRET,
+    mode: 'shadow',
+    twoPhase: false,
+  })
+  const { tg } = makeGuard(db, config)
+  const run = Math.random().toString(36).slice(2, 10)
+
+  const first = await tg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `shadow-${run}-1`,
+    email: `shadow.${run}@gmail.com`,
+  })
+  const copy = await tg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `shadow-${run}-2`,
+    email: `s.hadow.${run}+free@gmail.com`,
+  })
+
+  // Shadow mode never blocks: the caller sees allow with credits released.
+  expect(first.tier).toBe('allow')
+  expect(copy.tier).toBe('allow')
+  expect(copy.score).toBe(0)
+  expect(copy.grant?.status).toBe('released')
+  // ...but the response says what enforce mode would have done.
+  expect(copy.shadow?.tier).toBe('step_up')
+  expect(copy.shadow?.score).toBe(60)
+  expect(copy.shadow?.reasons.some((r) => r.code === 'EMAIL_NORM_MATCH')).toBe(true)
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 12: Two-phase does not halve a hard match on a new account
+// ---------------------------------------------------------------------------
+export async function scenarioTwoPhaseHardMatch(db: DatabasePort): Promise<void> {
+  const { tg } = makeGuard(db, makeTwoPhaseConfig())
+  const run = Math.random().toString(36).slice(2, 10)
+
+  await tg.evaluate({ appId: TEST_APP_ID, externalId: `tp-${run}-1`, email: `tp.${run}@gmail.com` })
+  const copy = await tg.evaluate({
+    appId: TEST_APP_ID,
+    externalId: `tp-${run}-2`,
+    email: `t.p.${run}+2@gmail.com`,
+  })
+
+  expect(copy.score).toBe(60)
+  expect(copy.tier).toBe('step_up')
 }

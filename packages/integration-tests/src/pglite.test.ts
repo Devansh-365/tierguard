@@ -12,8 +12,11 @@ import {
   scenarioIdempotency,
   scenarioLateSignalFarm,
   scenarioRaceCondition,
+  scenarioSameBrowserFarm,
+  scenarioShadowVerdict,
   scenarioSignupToSpend,
   scenarioTwoPhase,
+  scenarioTwoPhaseHardMatch,
 } from './scenarios.js'
 
 describe('PGlite integration', () => {
@@ -65,5 +68,16 @@ describe('PGlite integration', () => {
   it('scenario 9: late signal farm (recordVerifiedSignals)', async () => {
     const db = makePGliteDb()
     await scenarioLateSignalFarm(db)
+  })
+  it('scenario 10: same-browser farm', async () => {
+    await scenarioSameBrowserFarm(makePGliteDb())
+  })
+
+  it('scenario 11: shadow verdict', async () => {
+    await scenarioShadowVerdict(makePGliteDb())
+  })
+
+  it('scenario 12: two-phase hard match', async () => {
+    await scenarioTwoPhaseHardMatch(makePGliteDb())
   })
 })

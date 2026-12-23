@@ -14,9 +14,12 @@ import {
   scenarioIdempotency,
   scenarioLateSignalFarm,
   scenarioRaceCondition,
+  scenarioSameBrowserFarm,
+  scenarioShadowVerdict,
   scenarioSignupToSpend,
   scenarioStatementTimeout,
   scenarioTwoPhase,
+  scenarioTwoPhaseHardMatch,
 } from './scenarios.js'
 
 const databaseUrl = process.env.DATABASE_URL
@@ -83,5 +86,19 @@ describe.skipIf(!databaseUrl)('Postgres integration', () => {
   it('scenario 9: late signal farm (recordVerifiedSignals)', async () => {
     if (!dbHandle) return
     await scenarioLateSignalFarm(dbHandle.db)
+  })
+  it('scenario 10: same-browser farm', async () => {
+    if (!dbHandle) return
+    await scenarioSameBrowserFarm(dbHandle.db)
+  })
+
+  it('scenario 11: shadow verdict', async () => {
+    if (!dbHandle) return
+    await scenarioShadowVerdict(dbHandle.db)
+  })
+
+  it('scenario 12: two-phase hard match', async () => {
+    if (!dbHandle) return
+    await scenarioTwoPhaseHardMatch(dbHandle.db)
   })
 })

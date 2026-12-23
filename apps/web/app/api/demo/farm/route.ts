@@ -73,6 +73,8 @@ export async function POST(request: Request) {
     creditPolicy: createCreditPolicy(config.creditPolicy),
   })
   const sharedCard = hasher.hash('card-4242-shared', 1)
+  // The cookie the Better Auth adapter would set in this visitor's browser.
+  const thisBrowserCookie = randomBytes(16).toString('hex')
 
   try {
     const ids: string[] = []
@@ -89,11 +91,13 @@ export async function POST(request: Request) {
         ipAddress: s.network === 'vpn' ? `198.51.100.${20 + i}` : HOME_IP,
         // A fresh browser profile looks like a different browser build too.
         userAgent: fresh ? `${userAgent} Profile/${i + 1}` : userAgent,
+        // A fresh browser profile has its own cookie and fingerprint.
         browserPayload: fresh
-          ? { fingerprintHash: randomBytes(16).toString('hex') }
-          : fp
-            ? { fingerprintHash: fp }
-            : null,
+          ? {
+              deviceCookie: randomBytes(16).toString('hex'),
+              fingerprintHash: randomBytes(16).toString('hex'),
+            }
+          : { deviceCookie: thisBrowserCookie, ...(fp ? { fingerprintHash: fp } : {}) },
       })
       const id = await db.transaction(async (tx) => {
         const a = await tx.accounts.getByExternalId(APP, `user-${i + 1}`)

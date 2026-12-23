@@ -49,7 +49,29 @@
       "DecisionResponse": {
         "type": "object",
         "description": "A decision returned by evaluate().",
+        "required": [
+          "decisionId",
+          "accountId",
+          "tier",
+          "score",
+          "reasons",
+          "phase",
+          "evaluationDurationMs",
+          "mode",
+          "grant",
+          "error"
+        ],
         "properties": {
+          "decisionId": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass to /v1/guard and /v1/record-spend. Null only when evaluation failed."
+          },
           "tier": {
             "type": "string",
             "enum": [
@@ -60,8 +82,36 @@
               "deny"
             ]
           },
-          "decision": {
-            "type": "string"
+          "score": {
+            "type": "number",
+            "description": "Risk score 0 to 100. Always 0 in shadow mode."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "category",
+                "points",
+                "description"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Reason code, for example EMAIL_NORM_MATCH."
+                },
+                "category": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "phase": {
             "type": "string",
@@ -70,6 +120,9 @@
               "async"
             ]
           },
+          "evaluationDurationMs": {
+            "type": "number"
+          },
           "mode": {
             "type": "string",
             "enum": [
@@ -77,24 +130,83 @@
               "shadow"
             ]
           },
-          "rawScore": {
-            "type": "number"
-          },
-          "finalScore": {
-            "type": "number"
-          },
-          "reasons": {
-            "type": "array",
-            "items": {
-              "type": "object"
+          "grant": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "grantId": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "number"
+              },
+              "benefitType": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "isNew": {
+                "type": "boolean"
+              }
             }
           },
-          "evaluationDurationMs": {
-            "type": "number"
-          },
           "error": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shadow": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Shadow mode only: what enforce mode would have decided. In shadow mode the top-level tier is always allow.",
+            "properties": {
+              "tier": {
+                "type": "string",
+                "enum": [
+                  "allow",
+                  "allow_reduced",
+                  "step_up",
+                  "hold",
+                  "deny"
+                ]
+              },
+              "score": {
+                "type": "number"
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "category",
+                    "points",
+                    "description"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Reason code, for example EMAIL_NORM_MATCH."
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "points": {
+                      "type": "number"
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -144,6 +256,72 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "LateSignalResult": {
+        "type": "object",
+        "description": "Result of recording clues that arrived after sign-up.",
+        "properties": {
+          "merged": {
+            "type": "boolean",
+            "description": "True if the account joined another group."
+          },
+          "frozen": {
+            "type": "boolean",
+            "description": "True if any grants were frozen."
+          },
+          "clusterId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "frozenGrantIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "allow_reduced",
+              "step_up",
+              "hold",
+              "deny"
+            ]
+          },
+          "score": {
+            "type": "number"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "category",
+                "points",
+                "description"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Reason code, for example EMAIL_NORM_MATCH."
+                },
+                "category": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -726,6 +904,132 @@
           },
           "422": {
             "description": "Validation error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/signals": {
+      "post": {
+        "summary": "Record clues that arrive after sign-up",
+        "description": "Send a card fingerprint, verified phone, email or OAuth subject learned after sign-up. Values are normalised and hashed on the server. If the clue links the account to an existing group, the group is flagged and the later accounts' unused grants are frozen. Requires write key.",
+        "operationId": "recordSignals",
+        "tags": [
+          "Evaluation"
+        ],
+        "security": [
+          {
+            "writeKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "appId": {
+                    "default": "default",
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "signals": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "card_fingerprint",
+                            "phone",
+                            "email_norm",
+                            "oauth_sub"
+                          ],
+                          "description": "card_fingerprint: the card ID or fingerprint from Stripe or Razorpay. phone: any format, normalised to E.164. email_norm: an email, normalised like at sign-up. oauth_sub: \"<provider>:<sub>\"."
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "description": "Raw value. Hashed on the server and never stored."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "appId",
+                  "accountId",
+                  "signals"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Clues recorded and the account re-scored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateSignalResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Read key used; write key required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found in this app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error, or a value that cannot be parsed.",
             "content": {
               "application/json": {
                 "schema": {

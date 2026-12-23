@@ -1,5 +1,12 @@
 import type { DecisionReason, SignalCategory, SignalType } from '@tierguard/shared'
-import { CATEGORY_CAPS, LINKAGE_GATE_CAP, ReasonCode } from '@tierguard/shared'
+import {
+  CATEGORY_CAPS,
+  DEVICE_SHARE_HOLD_AT,
+  DEVICE_SHARE_STEP_UP_AT,
+  LINKAGE_GATE_CAP,
+  ReasonCode,
+  TIER_THRESHOLDS,
+} from '@tierguard/shared'
 
 /**
  * Per-signal input to the scoring engine.
@@ -106,6 +113,8 @@ function describe(code: ReasonCode, n: number): string {
  *   2. Category aggregation with per-category caps
  *   3. Cluster abuse bonus (+20 to IDENTITY, within cap)
  *   4. Linkage gate: cap at LINKAGE_GATE_CAP when no IDENTITY or DEVICE linkage found
+ *   5. Shared-browser floor: 3+ accounts on one device cookie score at least step-up,
+ *      5+ at least hold (DEVICE_SHARE_STEP_UP_AT / DEVICE_SHARE_HOLD_AT)
  */
 export function computeScore(input: ScorerInput): ScorerOutput {
   const reasons: DecisionReason[] = []
@@ -189,5 +198,36 @@ export function computeScore(input: ScorerInput): ScorerOutput {
     finalScore = LINKAGE_GATE_CAP
   }
 
+  // Step 5: shared-browser floor. Category caps keep device points at 30 or less, so without
+  // this a farm run from one browser with fresh emails would never leave 'allow'.
+  const deviceShare = sharedBrowserFloor(input.signals)
+  if (deviceShare && deviceShare.floor > finalScore) {
+    reasons.push({
+      code: ReasonCode.DEVICE_SHARED,
+      category: 'DEVICE',
+      points: deviceShare.floor - finalScore,
+      description: `${deviceShare.accounts} accounts signed up from this browser`,
+    })
+    finalScore = deviceShare.floor
+  }
+
   return { rawScore, finalScore, reasons, hasIdentityLinkage, hasDeviceLinkage }
+}
+
+/**
+ * Minimum score implied by how many accounts share one device cookie.
+ * Returns null below DEVICE_SHARE_STEP_UP_AT, so two accounts on a family laptop are unaffected.
+ */
+export function sharedBrowserFloor(
+  signals: readonly SignalScore[],
+): { accounts: number; floor: number } | null {
+  let accounts = 0
+  for (const sig of signals) {
+    if (sig.signalType === 'device_cookie' && sig.linkable) {
+      accounts = Math.max(accounts, sig.totalSharingCount)
+    }
+  }
+  if (accounts >= DEVICE_SHARE_HOLD_AT) return { accounts, floor: TIER_THRESHOLDS.HOLD_MIN }
+  if (accounts >= DEVICE_SHARE_STEP_UP_AT) return { accounts, floor: TIER_THRESHOLDS.STEP_UP_MIN }
+  return null
 }

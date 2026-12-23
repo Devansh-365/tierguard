@@ -71,6 +71,17 @@ export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
   const creditPolicy = options.creditPolicy ?? createCreditPolicy(config.creditPolicy)
   const tg = createTierguard({ config, db, creditPolicy, hasher })
 
+  // A browser's first sign-up has no device cookie yet. Mint its ID before scoring so the
+  // first account records it too, then set that same ID on the response in the after hook.
+  const mintedDeviceIds = new WeakMap<Request, string>()
+  function deviceIdFor(request: Request): string {
+    const existing = readDeviceCookie(request) ?? mintedDeviceIds.get(request)
+    if (existing) return existing
+    const minted = randomBytes(16).toString('hex')
+    mintedDeviceIds.set(request, minted)
+    return minted
+  }
+
   /**
    * In-memory store for decisions pending retrieval (keyed by externalId).
    * Cleared on first GET to avoid unbounded growth.
@@ -106,7 +117,7 @@ export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
                   const userAgent = request?.headers.get('user-agent') ?? null
                   const fingerprintHash = request?.headers.get('x-tg-fingerprint') ?? null
                   const challengeToken = request?.headers.get('x-tg-challenge') ?? null
-                  const deviceCookieValue = request != null ? readDeviceCookie(request) : null
+                  const deviceCookieValue = request != null ? deviceIdFor(request) : null
 
                   const browserPayload: Record<string, unknown> | null =
                     fingerprintHash != null || deviceCookieValue != null
@@ -229,7 +240,8 @@ export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
             if (!req) return
             if (readDeviceCookie(req) != null) return // already has one
 
-            const deviceId = randomBytes(16).toString('hex')
+            // Reuse the ID the sign-up was scored with, so the first account stays linked.
+            const deviceId = mintedDeviceIds.get(req) ?? randomBytes(16).toString('hex')
             const cookieStr = buildDeviceCookieHeader(deviceId)
             // ctx.context.responseHeaders is set by Better Auth for hooks
             const headers: Headers | undefined = (

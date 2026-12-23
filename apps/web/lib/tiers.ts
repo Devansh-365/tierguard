@@ -76,6 +76,7 @@ export const REASON_TEXT: Record<string, string> = {
   EMAIL_NORM_MATCH: 'Same inbox as another account (dots or +tags removed)',
   PHONE_MATCH: 'Same phone number as another account',
   DEVICE_COOKIE_MATCH: 'Same browser cookie as another account',
+  DEVICE_SHARED: 'Several accounts opened from this one browser',
   FINGERPRINT_MATCH: 'Same device as another account',
   BOTD_AUTOMATION: 'Browser looks automated',
   STYTCH_VISITOR_MATCH: 'Same device ID as another account',

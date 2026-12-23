@@ -250,6 +250,74 @@ describe('computeScore', () => {
     expect(out.rawScore).toBe(30)
   })
 
+  describe('shared-browser floor', () => {
+    const cookie = (n: number) => ({
+      signalType: 'device_cookie' as const,
+      confidence: 0.75,
+      linkable: true,
+      linkTier: 'hard' as const,
+      category: 'DEVICE' as const,
+      totalSharingCount: n,
+    })
+
+    it('leaves two accounts on one browser alone (shared family laptop)', () => {
+      const out = computeScore({ signals: [cookie(2)], hasClusterAbuse: false })
+      expect(out.finalScore).toBe(30)
+      expect(out.reasons.map((r) => r.code)).not.toContain(ReasonCode.DEVICE_SHARED)
+    })
+
+    it('raises the third account on one browser to step-up', () => {
+      const out = computeScore({ signals: [cookie(3)], hasClusterAbuse: false })
+      expect(out.finalScore).toBe(60)
+      const floor = out.reasons.find((r) => r.code === ReasonCode.DEVICE_SHARED)
+      expect(floor?.points).toBe(30)
+      expect(floor?.description).toBe('3 accounts signed up from this browser')
+    })
+
+    it('raises the fifth account on one browser to hold, and stays there', () => {
+      expect(computeScore({ signals: [cookie(4)], hasClusterAbuse: false }).finalScore).toBe(60)
+      expect(computeScore({ signals: [cookie(5)], hasClusterAbuse: false }).finalScore).toBe(80)
+      expect(computeScore({ signals: [cookie(16)], hasClusterAbuse: false }).finalScore).toBe(80)
+    })
+
+    it('never lowers a score that is already higher', () => {
+      const out = computeScore({
+        signals: [
+          cookie(3),
+          {
+            signalType: 'email_norm',
+            confidence: 0.9,
+            linkable: true,
+            linkTier: 'hard',
+            category: 'IDENTITY',
+            totalSharingCount: 2,
+          },
+        ],
+        hasClusterAbuse: false,
+      })
+      // IDENTITY 60 + DEVICE 30 = 90, above the step-up floor
+      expect(out.finalScore).toBe(90)
+      expect(out.reasons.map((r) => r.code)).not.toContain(ReasonCode.DEVICE_SHARED)
+    })
+
+    it('ignores the fingerprint, which identical devices share', () => {
+      const out = computeScore({
+        signals: [
+          {
+            signalType: 'fingerprint',
+            confidence: 0.5,
+            linkable: true,
+            linkTier: 'soft',
+            category: 'DEVICE',
+            totalSharingCount: 8,
+          },
+        ],
+        hasClusterAbuse: false,
+      })
+      expect(out.finalScore).toBeLessThan(40)
+    })
+  })
+
   it('no crowding decay for hard signals', () => {
     const out = computeScore({
       signals: [
@@ -662,7 +730,7 @@ describe('createTierguard (single-phase)', () => {
   })
 
   // --- Six Gmail accounts on one laptop: device cookie is soft (no merge) ---
-  it('six Gmail accounts: step_up range, no cluster merge from device_cookie', async () => {
+  it('sixth account on one browser: held for review and grouped by the device cookie', async () => {
     const deviceCookieHash = hasher.hash('shared-laptop-cookie-abc', 1)
     const fingerprintHash = hasher.hash('shared-laptop-fingerprint-abc', 1)
     const emailStemHash = hasher.hash('gmail+1', 1) // simulate similar email stems
@@ -703,17 +771,16 @@ describe('createTierguard (single-phase)', () => {
       },
     })
 
-    // All device_cookie and fingerprint signals are SOFT: no cluster merge
-    // Check that no cluster was created (no hard signals to trigger merge)
+    // The device cookie is a grouping clue: the new account joins the earlier five.
     const accounts = Array.from(db.store.accounts.values())
     const newAccount = accounts.find((a) => a.externalId === 'gmail-acc-6')
-    expect(newAccount?.clusterId).toBeNull()
+    expect(newAccount?.clusterId).toBeTruthy()
 
-    // With 6 accounts sharing device_cookie + fingerprint, score should be in allow_reduced or higher
-    // device_cookie (n=6): 75/sqrt(5) ≈ 33.5, DEVICE cap 30
-    // fingerprint (n=6): 50/sqrt(5) ≈ 22.4, DEVICE total 55.9, capped at 30
-    // Score = 30 (allow_reduced range: device cookie doesn't trigger merge but does score)
-    expect(['allow', 'allow_reduced', 'step_up']).toContain(response.tier)
+    // Device points stay capped at 30, but six accounts on one cookie hits the shared-browser
+    // floor (DEVICE_SHARE_HOLD_AT = 5), so the account is held for review.
+    expect(response.tier).toBe('hold')
+    expect(response.score).toBe(80)
+    expect(response.reasons.map((r) => r.code)).toContain(ReasonCode.DEVICE_SHARED)
     expect(response.error).toBeNull()
   })
 
