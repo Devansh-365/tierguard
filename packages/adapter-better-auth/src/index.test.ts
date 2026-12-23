@@ -8,7 +8,7 @@ import {
   MAGIC_APP_ID,
   TEST_HMAC_SECRET,
 } from '@tierguard/shared/testing'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createBetterAuthAdapter, DEVICE_COOKIE_NAME, tierguard } from './index.js'
 
 // ---------------------------------------------------------------------------
@@ -430,5 +430,51 @@ describe('tierguardClient', () => {
     // No headers should be added for non-signup paths
     const headers = (result?.options as any)?.headers
     expect(headers?.['x-tg-fingerprint']).toBeUndefined()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// HMAC secret: never a random one per process
+// ---------------------------------------------------------------------------
+
+describe('hmac secret', () => {
+  const saved = { secret: process.env.TIERGUARD_HMAC_SECRET, env: process.env.NODE_ENV }
+  afterEach(() => {
+    if (saved.secret === undefined) delete process.env.TIERGUARD_HMAC_SECRET
+    else process.env.TIERGUARD_HMAC_SECRET = saved.secret
+    process.env.NODE_ENV = saved.env
+  })
+
+  it('throws in production when no secret is configured', () => {
+    delete process.env.TIERGUARD_HMAC_SECRET
+    process.env.NODE_ENV = 'production'
+    expect(() => tierguard({ db: makeDb() })).toThrow(/TIERGUARD_HMAC_SECRET/)
+    expect(() => createBetterAuthAdapter({ db: makeDb() })).toThrow(/TIERGUARD_HMAC_SECRET/)
+  })
+
+  it('links accounts across restarts in development without a secret', async () => {
+    delete process.env.TIERGUARD_HMAC_SECRET
+    process.env.NODE_ENV = 'development'
+    const db = makeDb()
+    // Two plugin instances stand in for two server processes sharing one database.
+    const first = createBetterAuthAdapter({
+      db,
+      config: { appId: MAGIC_APP_ID, mode: 'enforce' } as never,
+    })
+    const second = createBetterAuthAdapter({
+      db,
+      config: { appId: MAGIC_APP_ID, mode: 'enforce' } as never,
+    })
+    await first.evaluate({
+      appId: MAGIC_APP_ID,
+      externalId: 'restart-1',
+      email: 'same.person@tg.test',
+    })
+    const again = await second.evaluate({
+      appId: MAGIC_APP_ID,
+      externalId: 'restart-2',
+      email: 'same.person@tg.test',
+    })
+    expect(again.reasons.some((r) => r.code === 'EMAIL_NORM_MATCH')).toBe(true)
   })
 })

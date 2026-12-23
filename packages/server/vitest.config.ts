@@ -5,6 +5,9 @@ export default defineConfig({
     globals: true,
     // PGlite runs in-process; forks pool prevents WebAssembly sharing issues
     pool: 'forks',
+    // Each test boots its own PGlite (WebAssembly Postgres). Under a full parallel run of
+    // every package that can take longer than the 5s default.
+    testTimeout: 30_000,
   },
   resolve: {
     alias: {

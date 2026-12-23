@@ -126,6 +126,14 @@ export type {
   SignalType,
   UpsertSignalData,
 } from './types/signal.js'
+// Device cookie shared by the server-side adapters
+export {
+  buildDeviceCookieHeader,
+  DEVICE_COOKIE_MAX_AGE_SECONDS,
+  DEVICE_COOKIE_NAME,
+  mintDeviceId,
+  readDeviceCookie,
+} from './utils/device-cookie.js'
 export { createHasher, hmacHash, hmacVerify, NodeCryptoHasher } from './utils/hmac.js'
 // Utilities
 export { ipv6Prefix64, normalizeEmail, normalizePhone, stableId } from './utils/normalize.js'

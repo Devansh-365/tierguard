@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto'
 import { createTierguard } from '@tierguard/core'
 import { createCreditPolicy } from '@tierguard/credit-policy'
 import type {
@@ -10,22 +9,54 @@ import type {
   SignalSourceContext,
   TierguardConfigInput,
 } from '@tierguard/shared'
-import { createHasher, resolveConfig } from '@tierguard/shared'
+import {
+  buildDeviceCookieHeader,
+  createHasher,
+  DEVICE_COOKIE_NAME,
+  mintDeviceId,
+  readDeviceCookie as readDeviceCookieHeader,
+  resolveConfig,
+} from '@tierguard/shared'
 import type { BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthEndpoint, createAuthMiddleware } from 'better-auth/api'
 
 /** HttpOnly cookie name used by the server to identify devices across signups. */
-export const DEVICE_COOKIE_NAME = 'tg_device'
+export { DEVICE_COOKIE_NAME }
 
-/** Cookie lifetime in seconds (1 year). */
-const DEVICE_COOKIE_MAX_AGE = 365 * 24 * 3600
+/**
+ * Fixed secret used only outside production when none is configured. It keeps links stable
+ * across dev restarts. A random secret per process would silently break every link on restart.
+ */
+const DEV_ONLY_HMAC_SECRET = 'tierguard-dev-only-secret-do-not-use-in-production'
+let warnedDevSecret = false
+
+/**
+ * The HMAC secret decides which hashes match, so it must stay the same across restarts and
+ * instances. Missing in production: throw. Missing elsewhere: use a fixed dev secret and warn.
+ */
+function resolveHmacSecret(configured: string | undefined): string {
+  const secret = configured ?? process.env.TIERGUARD_HMAC_SECRET
+  if (secret) return secret
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'tierguard: TIERGUARD_HMAC_SECRET is not set. Set it to a fixed random value of at least 32 characters (openssl rand -hex 32). Without it, accounts cannot be linked across restarts.',
+    )
+  }
+  if (!warnedDevSecret) {
+    warnedDevSecret = true
+    console.warn(
+      'tierguard: TIERGUARD_HMAC_SECRET is not set, using a fixed development secret. Set it before deploying.',
+    )
+  }
+  return DEV_ONLY_HMAC_SECRET
+}
 
 export interface TierguardPluginOptions {
   /** DatabasePort implementation (required). */
   db: DatabasePort
   /**
-   * Config input. Defaults to shadow mode with HMAC secret from TIERGUARD_HMAC_SECRET
-   * env var, or a randomly generated one (safe for development).
+   * Config input. Defaults to shadow mode with the HMAC secret from the TIERGUARD_HMAC_SECRET
+   * env var. With no secret, it throws in production and uses a fixed dev secret elsewhere.
    */
   config?: TierguardConfigInput
   /** Credit policy engine. If omitted, default tier rules are used. */
@@ -59,11 +90,11 @@ export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
   const { db } = options
 
   const configInput: TierguardConfigInput = {
-    hmacSecret: process.env.TIERGUARD_HMAC_SECRET ?? randomBytes(32).toString('hex'),
     appId: 'default',
     mode: 'shadow',
     ...options.config,
     ...(options.mode ? { mode: options.mode } : {}),
+    hmacSecret: resolveHmacSecret(options.config?.hmacSecret),
   }
 
   const config = resolveConfig(configInput)
@@ -77,7 +108,7 @@ export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
   function deviceIdFor(request: Request): string {
     const existing = readDeviceCookie(request) ?? mintedDeviceIds.get(request)
     if (existing) return existing
-    const minted = randomBytes(16).toString('hex')
+    const minted = mintDeviceId()
     mintedDeviceIds.set(request, minted)
     return minted
   }
@@ -241,7 +272,7 @@ export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
             if (readDeviceCookie(req) != null) return // already has one
 
             // Reuse the ID the sign-up was scored with, so the first account stays linked.
-            const deviceId = mintedDeviceIds.get(req) ?? randomBytes(16).toString('hex')
+            const deviceId = mintedDeviceIds.get(req) ?? mintDeviceId()
             const cookieStr = buildDeviceCookieHeader(deviceId)
             // ctx.context.responseHeaders is set by Better Auth for hooks
             const headers: Headers | undefined = (
@@ -296,11 +327,11 @@ export function tierguard(options: TierguardPluginOptions): BetterAuthPlugin {
  */
 export function createBetterAuthAdapter(options: TierguardPluginOptions): AuthAdapterContract {
   const configInput: TierguardConfigInput = {
-    hmacSecret: process.env.TIERGUARD_HMAC_SECRET ?? randomBytes(32).toString('hex'),
     appId: 'default',
     mode: 'shadow',
     ...options.config,
     ...(options.mode ? { mode: options.mode } : {}),
+    hmacSecret: resolveHmacSecret(options.config?.hmacSecret),
   }
 
   const config = resolveConfig(configInput)
@@ -338,26 +369,5 @@ function extractIp(request: Request): string | null {
 
 /** Read the tg_device cookie value from a Request, or null if absent. */
 function readDeviceCookie(request: Request): string | null {
-  const cookieHeader = request.headers.get('cookie') ?? ''
-  for (const part of cookieHeader.split(';')) {
-    const trimmed = part.trim()
-    const eqIdx = trimmed.indexOf('=')
-    if (eqIdx === -1) continue
-    const name = trimmed.slice(0, eqIdx).trim()
-    const value = trimmed.slice(eqIdx + 1).trim()
-    if (name === DEVICE_COOKIE_NAME) return value || null
-  }
-  return null
-}
-
-/** Build a Set-Cookie header string for the HttpOnly device cookie. */
-function buildDeviceCookieHeader(deviceId: string): string {
-  return [
-    `${DEVICE_COOKIE_NAME}=${deviceId}`,
-    `Max-Age=${DEVICE_COOKIE_MAX_AGE}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    'Secure',
-  ].join('; ')
+  return readDeviceCookieHeader(request.headers.get('cookie'))
 }
