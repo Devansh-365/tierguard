@@ -8,7 +8,13 @@ import {
   TEST_HMAC_SECRET,
 } from '@tierguard/shared/testing'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createExpressAdapter, guardMiddleware } from './index.js'
+import {
+  createExpressAdapter,
+  DEVICE_COOKIE_NAME,
+  type EvaluatedRequest,
+  guardMiddleware,
+  signupEvaluateMiddleware,
+} from './index.js'
 
 const testCreditPolicy: CreditPolicyEngine = {
   planGrant(input: GrantPlanInput): GrantPlan {
@@ -217,6 +223,208 @@ describe('guardMiddleware', () => {
       })
       expect(nextCalled).toBe(true)
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// signupEvaluateMiddleware - device cookie tests
+// ---------------------------------------------------------------------------
+
+function makeSignupReq(
+  overrides: { cookie?: string; fingerprintHash?: string; challengeToken?: string } = {},
+) {
+  return {
+    headers: {
+      ...(overrides.cookie ? { cookie: overrides.cookie } : {}),
+      ...(overrides.fingerprintHash ? { 'x-tg-fingerprint': overrides.fingerprintHash } : {}),
+      ...(overrides.challengeToken ? { 'x-tg-challenge': overrides.challengeToken } : {}),
+      'user-agent': 'vitest/1.0 (test)',
+    },
+    ip: '127.0.0.1',
+    method: 'POST',
+  } as unknown as import('express').Request
+}
+
+function makeSignupRes() {
+  const cookies: string[] = []
+  let _status = 200
+  let _body: unknown = null
+  const res = {
+    append(name: string, value: string) {
+      if (name === 'Set-Cookie') cookies.push(value)
+      return res
+    },
+    status(code: number) {
+      _status = code
+      return res
+    },
+    json(body: unknown) {
+      _body = body
+      return res
+    },
+    getCookies: () => cookies,
+    getStatus: () => _status,
+    getBody: () => _body,
+  }
+  return res as unknown as import('express').Response & {
+    getCookies: () => string[]
+    getStatus: () => number
+    getBody: () => unknown
+  }
+}
+
+function makeSignupTg(db = createInMemoryDatabase(), mode: 'shadow' | 'enforce' = 'shadow') {
+  const config = resolveConfig({
+    hmacSecret: TEST_HMAC_SECRET,
+    appId: MAGIC_APP_ID,
+    mode,
+  })
+  const hasher = createHasher(TEST_HMAC_SECRET)
+  return { tg: createTierguard({ config, db, creditPolicy: testCreditPolicy, hasher }), db }
+}
+
+describe('signupEvaluateMiddleware - device cookie', () => {
+  it('(a) reads existing tg_device cookie and passes it as browserPayload.deviceCookie', async () => {
+    const { tg } = makeSignupTg()
+    const capture = {
+      payload: null as { deviceCookie?: unknown; fingerprintHash?: unknown } | null,
+    }
+    const originalEval = tg.evaluate.bind(tg)
+    tg.evaluate = async (input) => {
+      capture.payload = (input.browserPayload as typeof capture.payload) ?? null
+      return originalEval(input)
+    }
+
+    const deviceId = 'existing-device-abc123'
+    const req = makeSignupReq({ cookie: `${DEVICE_COOKIE_NAME}=${deviceId}` })
+    const res = makeSignupRes()
+    let nextCalled = false
+    const mw = signupEvaluateMiddleware({
+      tg,
+      appId: MAGIC_APP_ID,
+      getExternalId: () => 'user-a',
+    })
+    await mw(req, res, () => {
+      nextCalled = true
+    })
+
+    expect(nextCalled).toBe(true)
+    expect(capture.payload?.deviceCookie).toBe(deviceId)
+  })
+
+  it('(b) mints a new ID when no cookie, uses it for scoring and sets it on the response', async () => {
+    const { tg } = makeSignupTg()
+    const capture = {
+      payload: null as { deviceCookie?: unknown; fingerprintHash?: unknown } | null,
+    }
+    const originalEval = tg.evaluate.bind(tg)
+    tg.evaluate = async (input) => {
+      capture.payload = (input.browserPayload as typeof capture.payload) ?? null
+      return originalEval(input)
+    }
+
+    const req = makeSignupReq() // no cookie
+    const res = makeSignupRes()
+    let nextCalled = false
+    const mw = signupEvaluateMiddleware({
+      tg,
+      appId: MAGIC_APP_ID,
+      getExternalId: () => 'user-b',
+    })
+    await mw(req, res, () => {
+      nextCalled = true
+    })
+
+    expect(nextCalled).toBe(true)
+    // A Set-Cookie header was appended
+    const setCookies = res.getCookies()
+    expect(setCookies.length).toBe(1)
+    const match = /tg_device=([A-Za-z0-9_-]+)/.exec(setCookies[0]!)
+    expect(match).toBeTruthy()
+    const mintedId = match![1]!
+    // The same ID was used for evaluation
+    expect(capture.payload?.deviceCookie).toBe(mintedId)
+  })
+
+  it('(c) does not overwrite an existing cookie on the response', async () => {
+    const { tg } = makeSignupTg()
+    const deviceId = 'do-not-overwrite-me'
+    const req = makeSignupReq({ cookie: `${DEVICE_COOKIE_NAME}=${deviceId}` })
+    const res = makeSignupRes()
+
+    const mw = signupEvaluateMiddleware({
+      tg,
+      appId: MAGIC_APP_ID,
+      getExternalId: () => 'user-c',
+    })
+    await mw(req, res, () => {})
+
+    expect(res.getCookies()).toHaveLength(0)
+  })
+
+  it('(d) passes x-tg-fingerprint through as browserPayload.fingerprintHash', async () => {
+    const { tg } = makeSignupTg()
+    const capture = {
+      payload: null as { deviceCookie?: unknown; fingerprintHash?: unknown } | null,
+    }
+    const originalEval = tg.evaluate.bind(tg)
+    tg.evaluate = async (input) => {
+      capture.payload = (input.browserPayload as typeof capture.payload) ?? null
+      return originalEval(input)
+    }
+
+    const req = makeSignupReq({ fingerprintHash: 'fp-hash-xyz' })
+    const mw = signupEvaluateMiddleware({
+      tg,
+      appId: MAGIC_APP_ID,
+      getExternalId: () => 'user-d',
+    })
+    await mw(req, makeSignupRes(), () => {})
+
+    expect(capture.payload?.fingerprintHash).toBe('fp-hash-xyz')
+  })
+
+  it('(e) one browser and IP, five sign-ups: 2nd reduced, 3rd and 4th step_up, 5th held', async () => {
+    const { tg } = makeSignupTg(createInMemoryDatabase(), 'enforce')
+    let cookie: string | undefined // the browser starts with no tg_device cookie
+    const outcomes: Array<{ tier?: string; nextCalled: boolean; status: number }> = []
+
+    for (let i = 1; i <= 5; i++) {
+      const mw = signupEvaluateMiddleware({
+        tg,
+        appId: MAGIC_APP_ID,
+        mode: 'enforce',
+        getExternalId: () => `farm-${i}`,
+        getEmail: () => `farm.person${i}@tg.test`,
+      })
+      const req = makeSignupReq(cookie ? { cookie } : {})
+      const res = makeSignupRes()
+      let nextCalled = false
+      await mw(req, res, () => {
+        nextCalled = true
+      })
+      // The browser keeps whatever cookie the first response set.
+      const set = res.getCookies()[0]
+      if (!cookie && set) cookie = set.split(';')[0]
+      outcomes.push({
+        tier: (req as EvaluatedRequest).tgDecision?.tier,
+        nextCalled,
+        status: res.getStatus(),
+      })
+    }
+
+    // Same browser and same IP: the 2nd account gets reduced credits from the shared
+    // network and browser clues; the browser floor starts at the 3rd.
+    expect(outcomes.map((o) => o.tier)).toEqual([
+      'allow',
+      'allow_reduced',
+      'step_up',
+      'step_up',
+      'hold',
+    ])
+    // step_up continues so the app can ask for an OTP; hold is refused.
+    expect(outcomes.map((o) => o.nextCalled)).toEqual([true, true, true, true, false])
+    expect(outcomes[4]?.status).toBe(403)
   })
 })
 

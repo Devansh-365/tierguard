@@ -30,6 +30,34 @@ app.post(
 
 When credits are exhausted, the middleware responds with `402 Payment Required`. In `shadow` mode it always calls `next()` regardless of credits.
 
+## Sign-up evaluation and the device cookie
+
+Put `signupEvaluateMiddleware` in front of your sign-up route. It scores the sign-up and manages the `tg_device` cookie, a first-party HttpOnly cookie that groups accounts opened from the same browser. Three or more accounts on one cookie score at least `step_up`; five or more score at least `hold`.
+
+```ts
+import { signupEvaluateMiddleware, type EvaluatedRequest } from '@tierguard/adapter-express'
+
+app.post(
+  '/auth/signup',
+  signupEvaluateMiddleware({
+    tg,
+    appId: 'my-app',
+    mode: 'enforce',
+    getExternalId: (req) => req.body.userId,
+    getEmail: (req) => req.body.email,
+  }),
+  (req, res) => {
+    const decision = (req as EvaluatedRequest).tgDecision
+    if (decision?.tier === 'step_up') return res.json({ next: 'verify_phone' })
+    res.json({ ok: true })
+  },
+)
+```
+
+When the browser has no cookie yet, the middleware creates an ID, scores the sign-up with it and sets it on the response with `res.append`, so other cookies you set are kept. The first account from a browser is grouped with the ones after it. It also forwards the `x-tg-fingerprint` and `x-tg-challenge` headers from the browser SDK.
+
+In `enforce` mode, `deny` and `hold` get a 403 and your handler does not run. `step_up` reaches your handler with its credits pending until the account verifies. In `shadow` mode every sign-up goes through. If scoring throws, the request goes through too.
+
 ## Quickstart (Fastify)
 
 ```ts

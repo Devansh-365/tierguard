@@ -14,6 +14,9 @@ import type {
   EvaluateInput,
   SignalSourceContext,
 } from '@tierguard/shared'
+import { DEVICE_COOKIE_NAME, readDeviceCookie, readOrMintDeviceCookie } from '@tierguard/shared'
+
+export { DEVICE_COOKIE_NAME, readOrMintDeviceCookie }
 
 // Minimal inline types matching Auth.js v5 hook shapes.
 // The peer dependency is next-auth; we do not import from it here to keep the
@@ -60,15 +63,19 @@ export interface AuthJsAdapter extends AuthAdapterContract {
   /**
    * Returns a partial NextAuthConfig to merge into NextAuth({}).
    *
+   * Pass the request (NextAuth's lazy init form, `NextAuth((request) => ...)`) so the
+   * adapter can read the browser's tg_device cookie and x-tg-fingerprint header. Auth.js
+   * callbacks do not receive the request themselves, so without it no device clue is sent.
+   *
    * @example
    * ```ts
-   * export const { handlers, auth } = NextAuth({
-   *   ...tgAdapter.plugin(),
+   * export const { handlers, auth } = NextAuth((request) => ({
+   *   ...tgAdapter.plugin(request),
    *   providers: [GitHub],
-   * })
+   * }))
    * ```
    */
-  plugin(): AuthJsPluginResult
+  plugin(request?: Request | null): AuthJsPluginResult
 }
 
 /**
@@ -83,8 +90,8 @@ export interface AuthJsAdapter extends AuthAdapterContract {
  *   returning users. For low-traffic apps this is fine.
  * - Auth.js does not expose isNewUser in callbacks.signIn. Use the
  *   events.createUser hook for new-user-only audit logging.
- * - step_up and hold tiers are treated as deny in enforce mode. No built-in
- *   step-up UI is included; implement your own redirect or add a redirect URL.
+ * - In enforce mode deny and hold block the sign-in. step_up signs in, and the
+ *   account's credits stay pending until it verifies (OTP or card).
  * - Two-phase mode is not supported in the callback path (single-phase only).
  */
 export function createAuthJsAdapter(
@@ -113,7 +120,21 @@ export function createAuthJsAdapter(
       }
     },
 
-    plugin(): AuthJsPluginResult {
+    plugin(request?: Request | null): AuthJsPluginResult {
+      // Read once per request. The cookie itself is set by readOrMintDeviceCookie in
+      // middleware on the sign-in page, so it is already present when the OAuth callback lands.
+      const deviceCookie = request ? readDeviceCookie(request.headers.get('cookie')) : null
+      const fingerprintHash = request?.headers.get('x-tg-fingerprint') ?? null
+      const challengeToken = request?.headers.get('x-tg-challenge') ?? null
+      const browserPayload: Record<string, unknown> | null =
+        deviceCookie != null || fingerprintHash != null
+          ? {
+              ...(deviceCookie != null ? { deviceCookie } : {}),
+              ...(fingerprintHash != null ? { fingerprintHash } : {}),
+              ...(challengeToken != null ? { challengeToken } : {}),
+            }
+          : null
+
       return {
         callbacks: {
           async signIn({ user, account }: AuthJsSignInParams): Promise<boolean | string> {
@@ -125,12 +146,14 @@ export function createAuthJsAdapter(
                 email: user.email ?? null,
                 provider: account?.provider ?? null,
                 providerSub: account?.providerAccountId ?? null,
+                browserPayload,
               })
 
               // Shadow mode: always allow, decision logged for analysis
               if (mode === 'shadow') return true
 
-              // deny and hold block access in enforce mode
+              // deny and hold block access in enforce mode. step_up signs in with its
+              // credits pending until it verifies.
               if (result.tier === 'deny' || result.tier === 'hold') return false
               return true
             } catch {

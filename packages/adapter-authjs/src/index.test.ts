@@ -9,7 +9,7 @@ import {
   TEST_HMAC_SECRET,
 } from '@tierguard/shared/testing'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createAuthJsAdapter } from './index.js'
+import { createAuthJsAdapter, DEVICE_COOKIE_NAME, readOrMintDeviceCookie } from './index.js'
 
 // Minimal CreditPolicyEngine mock for tests
 const testCreditPolicy: CreditPolicyEngine = {
@@ -157,5 +157,100 @@ describe('createAuthJsAdapter', () => {
       expect(ctx.email).toBe('test@example.com')
       expect(ctx.ipAddress).toBe('1.2.3.4')
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// device cookie: read from the request passed to plugin() (NextAuth lazy init)
+// ---------------------------------------------------------------------------
+
+function makeWebRequest(options: { cookie?: string; fingerprintHash?: string } = {}): Request {
+  const headers = new Headers()
+  if (options.cookie) headers.set('cookie', options.cookie)
+  if (options.fingerprintHash) headers.set('x-tg-fingerprint', options.fingerprintHash)
+  headers.set('user-agent', 'vitest/1.0 (test)')
+  return new Request('http://localhost/api/auth/callback/github', { headers })
+}
+
+type Captured = { deviceCookie?: unknown; fingerprintHash?: unknown } | null
+
+function captureEvaluate(tg: ReturnType<typeof makeTestGuard>) {
+  const seen: { payload: Captured; tier: string | null } = { payload: null, tier: null }
+  const original = tg.evaluate.bind(tg)
+  tg.evaluate = async (input) => {
+    seen.payload = (input.browserPayload as Captured) ?? null
+    const result = await original(input)
+    seen.tier = result.tier
+    return result
+  }
+  return seen
+}
+
+describe('device cookie', () => {
+  it('reads tg_device from the request given to plugin()', async () => {
+    const tg = makeTestGuard()
+    const seen = captureEvaluate(tg)
+    const request = makeWebRequest({ cookie: `${DEVICE_COOKIE_NAME}=existing-cookie-aabbcc` })
+    const { callbacks } = createAuthJsAdapter(tg, { appId: MAGIC_APP_ID }).plugin(request)
+    await callbacks.signIn({ user: { id: 'u-a', email: 'a@tg.test' } })
+    expect(seen.payload?.deviceCookie).toBe('existing-cookie-aabbcc')
+  })
+
+  it('passes x-tg-fingerprint through as fingerprintHash', async () => {
+    const tg = makeTestGuard()
+    const seen = captureEvaluate(tg)
+    const request = makeWebRequest({ fingerprintHash: 'fp-aabbccdd' })
+    const { callbacks } = createAuthJsAdapter(tg, { appId: MAGIC_APP_ID }).plugin(request)
+    await callbacks.signIn({ user: { id: 'u-b', email: 'b@tg.test' } })
+    expect(seen.payload?.fingerprintHash).toBe('fp-aabbccdd')
+    expect(seen.payload?.deviceCookie).toBeUndefined()
+  })
+
+  it('sends no browser payload when plugin() gets no request', async () => {
+    const tg = makeTestGuard()
+    const seen = captureEvaluate(tg)
+    const { callbacks } = createAuthJsAdapter(tg, { appId: MAGIC_APP_ID }).plugin()
+    await callbacks.signIn({ user: { id: 'u-c', email: 'c@tg.test' } })
+    expect(seen.payload).toBeNull()
+  })
+
+  it('ignores a malformed cookie value', async () => {
+    const tg = makeTestGuard()
+    const seen = captureEvaluate(tg)
+    const request = makeWebRequest({ cookie: `${DEVICE_COOKIE_NAME}=<bad>` })
+    const { callbacks } = createAuthJsAdapter(tg, { appId: MAGIC_APP_ID }).plugin(request)
+    await callbacks.signIn({ user: { id: 'u-d', email: 'd@tg.test' } })
+    expect(seen.payload).toBeNull()
+  })
+
+  it('re-exports readOrMintDeviceCookie for the sign-in page middleware', () => {
+    const minted = readOrMintDeviceCookie(null)
+    expect(minted.setCookieHeader).toContain(`${DEVICE_COOKIE_NAME}=${minted.deviceId}`)
+  })
+
+  it('one browser in enforce mode: 3rd sign-in is step_up but allowed, 5th is held and blocked', async () => {
+    const db = createInMemoryDatabase()
+    const tg = createTierguard({
+      config: resolveConfig({ hmacSecret: TEST_HMAC_SECRET, appId: MAGIC_APP_ID, mode: 'enforce' }),
+      db,
+      creditPolicy: testCreditPolicy,
+      hasher: createHasher(TEST_HMAC_SECRET),
+    })
+    const seen = captureEvaluate(tg as ReturnType<typeof makeTestGuard>)
+    const adapter = createAuthJsAdapter(tg, { appId: MAGIC_APP_ID, mode: 'enforce' })
+    const cookie = `${DEVICE_COOKIE_NAME}=farm-authjs-device-001`
+
+    const results: Array<{ allowed: boolean | string; tier: string | null }> = []
+    for (let i = 1; i <= 5; i++) {
+      // A fresh plugin per request, as NextAuth's lazy init does.
+      const { callbacks } = adapter.plugin(makeWebRequest({ cookie }))
+      const allowed = await callbacks.signIn({
+        user: { id: `authjs-farm-${i}`, email: `farm.person${i}@tg.test` },
+      })
+      results.push({ allowed, tier: seen.tier })
+    }
+
+    expect(results.map((r) => r.tier)).toEqual(['allow', 'allow', 'step_up', 'step_up', 'hold'])
+    expect(results.map((r) => r.allowed)).toEqual([true, true, true, true, false])
   })
 })

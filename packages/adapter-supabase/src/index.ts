@@ -16,12 +16,7 @@ import type {
   EvaluateInput,
   SignalSourceContext,
 } from '@tierguard/shared'
-import {
-  buildDeviceCookieHeader,
-  DEVICE_COOKIE_NAME,
-  mintDeviceId,
-  readDeviceCookie,
-} from '@tierguard/shared'
+import { DEVICE_COOKIE_NAME, readDeviceCookie, readOrMintDeviceCookie } from '@tierguard/shared'
 
 // ---------------------------------------------------------------------------
 // Standard Webhooks signature verification (node:crypto, no external library)
@@ -115,28 +110,7 @@ interface SupabaseDbWebhookBody {
 }
 
 /** HttpOnly cookie name used by the server to identify devices across signups. */
-export { DEVICE_COOKIE_NAME }
-
-/**
- * Read the existing device ID from a Cookie header, or mint a fresh one if absent.
- *
- * Call this in your sign-up route or Next.js middleware. Store the returned
- * deviceId in Supabase user_metadata as 'tg_device' at sign-up so the tierguard
- * webhook handler can read it.
- *
- * @returns deviceId - the existing or freshly minted device ID
- * @returns setCookieHeader - non-null only when a new ID was minted; append to
- *   your response as a Set-Cookie header
- */
-export function readOrMintDeviceCookie(cookieHeader: string | null): {
-  deviceId: string
-  setCookieHeader: string | null
-} {
-  const existing = readDeviceCookie(cookieHeader)
-  if (existing != null) return { deviceId: existing, setCookieHeader: null }
-  const deviceId = mintDeviceId()
-  return { deviceId, setCookieHeader: buildDeviceCookieHeader(deviceId) }
-}
+export { DEVICE_COOKIE_NAME, readOrMintDeviceCookie }
 
 /** Options for createSupabaseAdapter. */
 export interface SupabaseAdapterOptions extends AdapterOptions {

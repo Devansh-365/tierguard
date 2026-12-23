@@ -18,8 +18,16 @@ import type {
   GuardResult,
   SignalSourceContext,
 } from '@tierguard/shared'
+import {
+  buildDeviceCookieHeader,
+  DEVICE_COOKIE_NAME,
+  mintDeviceId,
+  readDeviceCookie,
+} from '@tierguard/shared'
 import type { NextFunction, Request, Response } from 'express'
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from 'fastify'
+
+export { DEVICE_COOKIE_NAME }
 
 // ---------------------------------------------------------------------------
 // Express guardMiddleware
@@ -209,6 +217,128 @@ export async function fastifyTierguard(
 }
 
 // ---------------------------------------------------------------------------
+// signupEvaluateMiddleware: device-cookie-aware signup evaluation
+// ---------------------------------------------------------------------------
+
+/**
+ * Options for signupEvaluateMiddleware.
+ */
+export interface SignupEvaluateOptions {
+  /** TierguardInstance from @tierguard/core. Required. */
+  tg: TierguardInstance
+  /** Tierguard app ID. Default: 'default'. */
+  appId?: string
+  /**
+   * Operating mode. Default: 'shadow'.
+   * In shadow mode evaluation always calls next(). In enforce mode deny and hold
+   * respond 403 and do not call next(). step_up calls next(): the account's credits
+   * stay pending until it verifies, so check req.tgDecision.tier and ask for an OTP.
+   */
+  mode?: 'shadow' | 'enforce'
+  /**
+   * Extract the external user ID from the request.
+   * Return null or undefined to skip evaluation for this request.
+   */
+  getExternalId: (req: Request) => string | null | undefined
+  /** Extract the email from the request. Optional. */
+  getEmail?: (req: Request) => string | null | undefined
+}
+
+/** Extended Express Request with tgDecision attached after signup evaluation. */
+export type EvaluatedRequest = Request & { tgDecision?: DecisionResponse }
+
+/**
+ * Express middleware for signup evaluation with device cookie tracking.
+ *
+ * On each request it reads tg_device from the incoming Cookie header. When the
+ * browser has no cookie it mints a fresh ID, uses it for scoring so the first
+ * account is grouped correctly, and sets it on the response via Set-Cookie.
+ * When the browser already has a cookie it is passed through as-is and the
+ * response cookie is not overwritten.
+ *
+ * The evaluated decision is attached to req.tgDecision for downstream handlers.
+ *
+ * @example
+ * ```ts
+ * import { signupEvaluateMiddleware } from '@tierguard/adapter-express'
+ *
+ * router.post('/auth/signup',
+ *   signupEvaluateMiddleware({
+ *     tg,
+ *     appId: 'my-app',
+ *     mode: 'enforce',
+ *     getExternalId: (req) => req.body.userId,
+ *     getEmail: (req) => req.body.email,
+ *   }),
+ *   async (req, res) => {
+ *     const { tgDecision } = req as EvaluatedRequest
+ *     res.json({ tier: tgDecision?.tier })
+ *   },
+ * )
+ * ```
+ */
+export function signupEvaluateMiddleware(opts: SignupEvaluateOptions) {
+  const { appId = 'default', mode = 'shadow' } = opts
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const externalId = opts.getExternalId(req)
+    if (!externalId) {
+      next()
+      return
+    }
+
+    const headers = req.headers
+    const cookieRaw = headers['cookie']
+    const cookieHeader = typeof cookieRaw === 'string' ? cookieRaw : null
+    const existingId = readDeviceCookie(cookieHeader)
+
+    // Mint before scoring so the browser's first account records the same ID we set below.
+    const deviceId = existingId ?? mintDeviceId()
+
+    const fpRaw = headers['x-tg-fingerprint']
+    const fingerprintHash = typeof fpRaw === 'string' ? fpRaw : null
+    const challengeRaw = headers['x-tg-challenge']
+    const challengeToken = typeof challengeRaw === 'string' ? challengeRaw : null
+
+    const browserPayload: Record<string, unknown> = { deviceCookie: deviceId }
+    if (fingerprintHash != null) browserPayload.fingerprintHash = fingerprintHash
+    if (challengeToken != null) browserPayload.challengeToken = challengeToken
+
+    try {
+      const email = opts.getEmail?.(req) ?? null
+      const ipAddress = req.ip ?? null
+      const uaRaw = headers['user-agent']
+      const userAgent = typeof uaRaw === 'string' ? uaRaw : null
+
+      const decision = await opts.tg.evaluate({
+        appId,
+        externalId,
+        email,
+        ipAddress,
+        userAgent,
+        browserPayload,
+      })
+
+      ;(req as EvaluatedRequest).tgDecision = decision
+
+      if (existingId == null) {
+        res.append('Set-Cookie', buildDeviceCookieHeader(deviceId))
+      }
+
+      if (mode === 'enforce') {
+        if (decision.tier === 'deny' || decision.tier === 'hold') {
+          res.status(403).json({ error: 'signup_blocked', tier: decision.tier })
+          return
+        }
+      }
+
+      next()
+    } catch {
+      next()
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // AuthAdapterContract implementation (for adapter-test-suite conformance)
 // ---------------------------------------------------------------------------
 
@@ -243,14 +373,30 @@ export function createExpressAdapter(
 
     async buildContext(request: unknown): Promise<SignalSourceContext> {
       const req = (request ?? {}) as Partial<Request> & Record<string, unknown>
-      const headers = req.headers as Record<string, string> | undefined
+      const headers = req.headers as Record<string, string | string[] | undefined> | undefined
+      const cookieRaw = headers?.['cookie']
+      const cookieHeader = typeof cookieRaw === 'string' ? cookieRaw : null
+      const deviceCookie = readDeviceCookie(cookieHeader)
+      const fpRaw = headers?.['x-tg-fingerprint']
+      const fingerprintHash = typeof fpRaw === 'string' ? fpRaw : null
+      const challengeRaw = headers?.['x-tg-challenge']
+      const challengeToken = typeof challengeRaw === 'string' ? challengeRaw : null
+      const browserPayload: Record<string, unknown> | null =
+        deviceCookie != null || fingerprintHash != null
+          ? {
+              ...(deviceCookie != null ? { deviceCookie } : {}),
+              ...(fingerprintHash != null ? { fingerprintHash } : {}),
+              ...(challengeToken != null ? { challengeToken } : {}),
+            }
+          : null
+      const uaRaw = headers?.['user-agent']
       return {
         appId,
         accountId: (req['userId'] as string | undefined) ?? 'unknown',
         email: null,
         ipAddress: (req['ip'] as string | undefined) ?? null,
-        userAgent: headers?.['user-agent'] ?? null,
-        browserPayload: null,
+        userAgent: typeof uaRaw === 'string' ? uaRaw : null,
+        browserPayload,
         extra: null,
       }
     },

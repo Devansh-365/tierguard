@@ -53,3 +53,17 @@ export function buildDeviceCookieHeader(
   if (options.secure !== false) parts.push('Secure')
   return parts.join('; ')
 }
+
+/**
+ * For app middleware: return the browser's device ID, minting a new one when it has none.
+ * `setCookieHeader` is the Set-Cookie value to send when an ID was minted, otherwise null.
+ */
+export function readOrMintDeviceCookie(
+  cookieHeader: string | null | undefined,
+  options: { secure?: boolean } = {},
+): { deviceId: string; setCookieHeader: string | null } {
+  const existing = readDeviceCookie(cookieHeader)
+  if (existing != null) return { deviceId: existing, setCookieHeader: null }
+  const deviceId = mintDeviceId()
+  return { deviceId, setCookieHeader: buildDeviceCookieHeader(deviceId, options) }
+}

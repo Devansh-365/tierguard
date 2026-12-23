@@ -133,6 +133,7 @@ export {
   DEVICE_COOKIE_NAME,
   mintDeviceId,
   readDeviceCookie,
+  readOrMintDeviceCookie,
 } from './utils/device-cookie.js'
 export { createHasher, hmacHash, hmacVerify, NodeCryptoHasher } from './utils/hmac.js'
 // Utilities

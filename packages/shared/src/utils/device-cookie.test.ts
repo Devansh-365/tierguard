@@ -4,6 +4,7 @@ import {
   DEVICE_COOKIE_NAME,
   mintDeviceId,
   readDeviceCookie,
+  readOrMintDeviceCookie,
 } from './device-cookie.js'
 
 describe('device cookie', () => {
@@ -34,5 +35,15 @@ describe('device cookie', () => {
     expect(header).toContain('SameSite=Lax')
     expect(header).toContain('Secure')
     expect(buildDeviceCookieHeader('abc123def456', { secure: false })).not.toContain('Secure')
+  })
+
+  it('readOrMintDeviceCookie returns an existing ID or mints one with its Set-Cookie', () => {
+    expect(readOrMintDeviceCookie(`${DEVICE_COOKIE_NAME}=abc123def456`)).toEqual({
+      deviceId: 'abc123def456',
+      setCookieHeader: null,
+    })
+    const minted = readOrMintDeviceCookie(null)
+    expect(minted.deviceId).toMatch(/^[a-f0-9]{32}$/)
+    expect(minted.setCookieHeader).toContain(`${DEVICE_COOKIE_NAME}=${minted.deviceId}`)
   })
 })
