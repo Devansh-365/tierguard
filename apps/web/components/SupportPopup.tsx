@@ -1,13 +1,10 @@
 'use client'
 
-import { GithubLogo, Star, X, XLogo } from '@phosphor-icons/react'
+import { GithubLogo, Star, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Mark } from './ui'
 
 const REPO = 'https://github.com/Devansh-365/tierguard'
-// The repo is private until launch. Flip this when it goes public to show the Star button.
-const REPO_PUBLIC = false
-const X_PROFILE = 'https://x.com/devansh_0718'
 const KEY = 'tg-support-dismissed'
 
 /**
@@ -74,21 +71,18 @@ export function SupportPopup() {
       <Mark size={34} />
       <p className="mt-3.5 text-[17px] font-semibold tracking-[-0.02em]">Like tierguard?</p>
       <p className="mt-1 text-[14px] leading-[1.5]" style={{ color: 'var(--text)' }}>
-        It&apos;s free and open source. Follow along for what ships next.
+        It&apos;s free and open source. A star on GitHub helps other teams find it.
       </p>
-      <div className={`mt-4 grid gap-2 ${REPO_PUBLIC ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        {REPO_PUBLIC && (
-          <a href={REPO} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-            <GithubLogo size={15} weight="fill" />
-            Star
-            <Star size={12} weight="fill" style={{ color: 'var(--accent)' }} />
-          </a>
-        )}
-        <a href={X_PROFILE} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-          <XLogo size={14} weight="bold" />
-          Follow
-        </a>
-      </div>
+      <a
+        href={REPO}
+        target="_blank"
+        rel="noreferrer"
+        className="btn btn-secondary btn-sm mt-4 w-full"
+      >
+        <GithubLogo size={15} weight="fill" />
+        Star on GitHub
+        <Star size={12} weight="fill" style={{ color: 'var(--accent)' }} />
+      </a>
     </aside>
   )
 }

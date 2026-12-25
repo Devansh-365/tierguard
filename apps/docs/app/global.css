@@ -458,3 +458,8 @@ html {
   width: auto;
   margin: 0;
 }
+
+/* The GitHub star button keeps its icons still on hover. */
+.tg-star:hover svg {
+  transform: none;
+}

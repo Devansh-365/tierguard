@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight, List, X, XLogo } from '@phosphor-icons/react'
+import { ArrowRight, GithubLogo, List, Star, X } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Mark } from './ui'
 
@@ -10,7 +10,7 @@ const LINKS = [
   { href: '/#integrate', id: 'integrate', label: 'Integrate' },
   { href: '/docs', id: 'docs', label: 'Docs' },
 ]
-const X_PROFILE = 'https://x.com/devansh_0718'
+const REPO = 'https://github.com/Devansh-365/tierguard'
 
 /**
  * Sticky header. Transparent at the top of the page, a frosted bar once you scroll.
@@ -84,13 +84,15 @@ export function SiteHeader() {
 
         <div className="ml-auto md:ml-0 flex items-center gap-2">
           <a
-            href={X_PROFILE}
+            href={REPO}
             target="_blank"
             rel="noreferrer"
-            className="icon-btn hidden sm:grid"
-            aria-label="tierguard on X"
+            className="btn btn-secondary btn-sm hidden sm:inline-flex"
+            aria-label="Star tierguard on GitHub"
           >
-            <XLogo size={15} weight="bold" />
+            <GithubLogo size={15} weight="fill" />
+            Star
+            <Star size={12} weight="fill" style={{ color: 'var(--accent)' }} />
           </a>
           <a href="/demo" className="btn btn-primary btn-sm hidden sm:inline-flex">
             Try the demo <ArrowRight size={13} weight="bold" />
@@ -121,14 +123,9 @@ export function SiteHeader() {
             ))}
           </ul>
           <div className="pad pb-5">
-            <a
-              href={X_PROFILE}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-secondary w-full"
-            >
-              <XLogo size={15} weight="bold" />
-              Follow on X
+            <a href={REPO} target="_blank" rel="noreferrer" className="btn btn-secondary w-full">
+              <GithubLogo size={15} weight="fill" />
+              Star on GitHub
             </a>
           </div>
         </div>
